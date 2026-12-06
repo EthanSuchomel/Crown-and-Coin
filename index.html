@@ -636,6 +636,36 @@ html,body{height:100%;overflow:hidden}
 #scrOnline .ol-box{background:rgba(12,9,6,.6);border:1px solid #6b4d1c;border-radius:4px}
 #scrOnline .ol-note{background:rgba(12,9,6,.72);border:1px solid var(--brz);border-radius:4px;color:var(--parch)}
 #scrOnline .ol-last{display:flex;align-items:center;gap:.7em}
+#scrOnline .ol-lobby{display:flex;flex-direction:column;gap:.8em}
+#scrOnline .lb-top{display:flex;align-items:center;gap:1.2em;flex-wrap:wrap}
+#scrOnline .lb-top .sub{margin:0}
+#scrOnline .lb-top .ol-bigcode{margin:0}
+#scrOnline .lb-info{display:flex;flex-direction:column;gap:.2em;flex:1;min-width:14em}
+#scrOnline .lb-info b{font-family:var(--cz);letter-spacing:.03em}
+#scrOnline .lb-info small{color:#bfae88}
+#scrOnline .lb-seats{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35em}
+#scrOnline .lb-seat{display:flex;align-items:center;gap:.7em;background:rgba(12,9,6,.6);border:1px solid #6b4d1c;border-radius:4px;padding:.3em .7em}
+#scrOnline .lb-seat.me{border-color:#d9b25a}
+#scrOnline .lb-seat .fs-castle{width:3.4em;height:2.4em;background-size:contain;background-repeat:no-repeat;background-position:center bottom;flex:none}
+#scrOnline .lb-txt{display:flex;flex-direction:column;flex:1;min-width:0}
+#scrOnline .lb-txt small{display:flex;align-items:center;gap:.4em;color:#bfae88}
+#scrOnline .lb-dot{width:.8em;height:.8em;border-radius:50%;background:var(--sw);display:inline-block;box-shadow:0 0 0 1px #000}
+#scrOnline .lb-st{font-size:.9em;color:#bfae88;white-space:nowrap}
+#scrOnline .lb-st.ok{color:#9fe07a;font-weight:700}
+#scrOnline .lb-pick{display:flex;flex-direction:column;gap:.45em}
+#scrOnline .lb-pick .fsx-facs{grid-template-columns:repeat(4,minmax(0,1fr))}
+#scrOnline .lb-pick button.fsx-fac{flex-direction:column;gap:.2em;padding:.4em .3em}
+#scrOnline .lb-pick button.fsx-fac[aria-pressed="true"]{border-color:#e9c46a;box-shadow:0 0 0 2px #120c06,0 0 0 4px #e9c46a}
+#scrOnline .lb-pick .fsx-fac .fs-castle{width:100%;height:2.8em;background-size:contain;background-repeat:no-repeat;background-position:center bottom}
+#scrOnline .lb-pick .fsx-fac b{font-size:.95em;color:var(--pc)}
+#scrOnline .lb-pick button.cp-sw{width:2.1em;height:2.1em;padding:0;border-radius:50%;background:var(--sw);border:2px solid #120c06;box-shadow:0 0 0 2px #6b4d1c}
+#scrOnline .lb-pick button.cp-sw:hover:not(:disabled){background:var(--sw)}
+#scrOnline .lb-pick button.cp-sw[aria-pressed="true"]{box-shadow:0 0 0 2px #120c06,0 0 0 4px #e4d6b4}
+#scrOnline .lb-pick button:disabled{opacity:.35}
+#scrOnline .lb-btns{align-items:center;gap:.8em;flex-wrap:wrap}
+#scrOnline .lb-btns .hint{margin:0}
+@media (max-width:600px){ #scrOnline .lb-pick .fsx-facs{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
 #scrOnline .ol-last .fs-castle{display:block;width:4.2em;height:3em;background-size:contain;background-repeat:no-repeat;background-position:center bottom;flex:none}
 #scrOnline .ol-last b{display:block;font-family:var(--cz);font-weight:700;letter-spacing:.03em;text-shadow:0 1px 0 #000}
 #scrOnline .ol-last small{color:#bfae88}
@@ -5494,6 +5524,7 @@ function mapThumb(m,cols){
   return `<svg viewBox="${(x0-.3).toFixed(2)} ${(y0-.3).toFixed(2)} ${(x1-x0+.6).toFixed(2)} ${(y1-y0+.6).toFixed(2)}" aria-hidden="true">${pts.join('')}</svg>`;
 }
 function renderFactionScreen(){
+  if(fsOnline) return renderOnlineSetup();
   const {facs,cols}=fsSides(), lv=prefLevel;
   $('#fsxTabs').innerHTML=FSX_TABS.map((t,i)=>`<button class="fsx-tab" role="tab" data-fstab="${i}" aria-selected="${i===fsTab}"><span class="n">${i+1}</span><span class="lg">${i===1&&fsNP===3?'Opponents':t[0]}</span><span class="sm">${t[1]}</span></button>`).join('');
   let h='';
@@ -6015,8 +6046,8 @@ $('#stage').addEventListener('click',e=>{
   const fx=e.target.closest('button[data-fsx]'); if(fx){ const k=fx.dataset.fsx;
     if(k==='close') closeModal(); else if(k==='info') fsxInfo(); else if(k==='level') fsxLevel();
     else if(k==='next'){ fsTab=Math.min(2,fsTab+1); renderFactionScreen(); }
-    else if(k==='back'){ if(fsTab) { fsTab--; renderFactionScreen(); } else if(fsOnline){ fsLeaveOnline(); openOnline(); } else showScreen('scrTitle'); }
-    else if(k==='create'){ NETX.map=(mapById(fsMap)||{}).players===fsNP?fsMap:''; NETX.cols=fsSides().cols; fsLeaveOnline(); openOnline(); netCreate(); }
+    else if(k==='back'){ if(fsTab&&!fsOnline) { fsTab--; renderFactionScreen(); } else if(fsOnline){ fsLeaveOnline(); openOnline(); } else showScreen('scrTitle'); }
+    else if(k==='create'){ NETX.map=(mapById(fsMap)||{}).players===fsNP?fsMap:''; fsLeaveOnline(); openOnline(); netCreate(); }
     return; }
   const flv=e.target.closest('button[data-fslv]'); if(flv){ setPrefLevel(flv.dataset.fslv); closeModal(); renderFactionScreen(); return; }
   const fof=e.target.closest('button[data-ofac]'); if(fof){ const [k,f]=fof.dataset.ofac.split(':');
@@ -6178,6 +6209,8 @@ function askSeat(g){
   if(g.np===3){ const mine=[0,1,2].filter(i=>seatIds(g)[i]===NETX.uid);
     openInfo('Which side is this device?',`<p>More than one side of game ${escH(g.code)} is played from your account. Pick the side you play on this device.</p>`,
       mine.map((i,k)=>({label:FACTIONS[(g.factions||[])[i]]?FACTIONS[g.factions[i]].name:'Seat '+(i+1),primary:k===mine.length-1,fn:()=>{ netOpen(g.code,i); renderOnline(); }}))); return; }
+  if(g.lobby&&g.status==='waiting'){ openInfo('Which side is this device?',`<p>Both seats of game ${escH(g.code)} are played from your account. Pick the seat you play on this device.</p>`,
+    [{label:'Seat 1 (made the game)',fn:()=>{ NETX.view='wait'; netOpen(g.code,0); renderOnline(); }},{label:'Seat 2',primary:true,fn:()=>{ NETX.view='wait'; netOpen(g.code,1); renderOnline(); }}]); return; }
   const fh=FACTIONS[g.hostFaction], fg=FACTIONS[guestFac(g)];
   openInfo('Which side is this device?',`<p>Both sides of game ${escH(g.code)} are played from your account. Pick the side you play on this device.</p>`,
     [{label:fh.name,fn:()=>{ netOpen(g.code,0); renderOnline(); }},{label:fg.name,primary:true,fn:()=>{ netOpen(g.code,1); renderOnline(); }}]);
@@ -6257,7 +6290,7 @@ function netApply(d){
   net.uids=d.np===3?[d.host,d.guest,d.guest2]:(net.seat===0?[d.host,d.guest]:[d.host,d.guest]);
   if(opp&&opp!==net.oppId){ net.oppId=opp; netName(); }
   if(d.np===3&&JSON.stringify(net.uids)!==net.uidsSeen){ net.uidsSeen=JSON.stringify(net.uids); netNames(); }
-  if(d.status==='waiting'){ NETX.view='wait'; renderOnline(); return; }
+  if(d.status==='waiting'){ NETX.view='wait'; renderOnline(); if(d.lobby) netLobbyTry(); return; }
   if(!fresh||!d.state) return;
   const before=S;
   net.applying=true;
@@ -6356,6 +6389,7 @@ function netWatchGames(){
 }
 function openOnline(){ showScreen('scrOnline'); if(NETX.view!=='wait') NETX.view='menu'; renderOnline(); netInit(); }
 function gameLine(g){
+  if(g.lobby&&g.status==='waiting') return lobbyLine(g);
   if(g.np===3) return gameLine3(g);
   const seat=seatOf(g)??0, mine=g.cur===seat;
   const myF=seat===0?g.hostFaction:guestFac(g);
@@ -6389,6 +6423,7 @@ function renderOnline(){
     :`<div class="ol-note"><b>Your account can't play online on this page yet.</b> The game's owner needs to invite you by email as an <b>Editor</b> in the page's Share menu, with "Anyone with the link" turned off. Then open the game again, signed in with that same email.</div><p class="hint">You can still play against the computer.</p>`); return; }
   const noWrite=NETX.canWrite===false?`<div class="ol-note">You can look around, but to create or join a game the game's owner needs to give you edit access to this page.</div>`:'';
   const msg=NETX.msg?`<div class="ol-note" role="status">${escH(NETX.msg)}</div>`:'';
+  if(NETX.view==='wait'&&NET&&NET.doc&&NET.doc.lobby){ B.innerHTML=head+msg+lobbyHtml(NET.doc); return; }
   if(NETX.view==='wait'&&NET){
     const code=NET.code;
     const d3=NET.doc&&NET.doc.np===3?NET.doc:null, left=d3?openSeats(d3).length:1;
@@ -6402,8 +6437,7 @@ function renderOnline(){
   const games=Object.values(NETX.games).sort((a,b)=>(b.updated||0)-(a.updated||0));
   const pick=NETX.pick;
   B.innerHTML=head+msg+noWrite+`<div class="ol-cols">
-    <section class="ol-box"><h3>New game</h3><p class="hint">Set it up like a game against the computer: your side and color, who your friend plays, then the map.</p>
-      <div class="ol-last"><span class="fs-castle px-c-${pick}" aria-hidden="true"></span><span><b style="color:${FACTIONS[pick].ink}">${FACTIONS[pick].name}</b><small>${NETX.np===3?'3 players':'2 players'}</small></span></div>
+    <section class="ol-box"><h3>New game</h3><p class="hint">Pick the number of players and the map. Then you and your friend each choose your own faction and color.</p>
       <button class="primary ol-go" data-ol="setup" ${NETX.busy||NETX.canWrite===false?'disabled':''}>${NETX.busy?'Creating…':'Set up a new game'}</button></section>
     <section class="ol-box"><h3>Join a game</h3><p class="hint">Enter the 4-letter code your friend sent you.</p>
       <form id="olJoin" class="ol-join"><label class="vh" for="olCode">Game code</label><input id="olCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" value="${escH(NETX.code||'')}">
@@ -6411,32 +6445,143 @@ function renderOnline(){
   </div>
   <section class="ol-list"><h3>Your games</h3>${games.length?`<ul>${games.map(gameLine).join('')}</ul>`:`<p class="hint">Games you create or join show up here, so you can come back to them from any device.</p>`}</section>`;
 }
+// ---- the online lobby (Ethan, 2026-12-05: "you create the game/choose the map then you and the opponent choose
+// factions and colors"). The game is made with just its players and map; everyone then picks their own side and
+// color on the lobby screen (the creator also picks for any computer seats), and it starts once everyone's ready.
+// Each seat's choice is its own field (pick0, pick1, pick2: {f, c, ready}) so two players picking at once can't
+// overwrite each other.
+const lobbyNP=d=>d.np===3?3:2;
+const lobbyKind=(d,i)=>i===0?'me':lobbyNP(d)===3?((d.kinds||[])[i]==='cpu'?'cpu':'friend'):'friend';
+const lobbyPick=(d,i)=>d['pick'+i]||null;
+// a first suggestion for seat i: your usual faction and color, if nobody else has them
+function lobbyPrefill(d,i,fav,cpu){
+  const np=lobbyNP(d), others=[...Array(np).keys()].filter(j=>j!==i).map(j=>lobbyPick(d,j)).filter(Boolean);
+  const tf=others.map(p=>p.f), tc=others.map(p=>p.c);
+  const f=fav&&FACTIONS[fav]&&!tf.includes(fav)?fav:(FACTION_ORDER.find(x=>!tf.includes(x))||FACTION_ORDER[0]);
+  const want=cpu?FAC_COLOR[f]:myColorFor(f), c=want&&COLORS[want]&&!tc.includes(want)?want:otherColor(tc,f);
+  return {f,c,ready:!!cpu};
+}
+function lobbyReady(d){
+  if(!d||!d.lobby||d.status!=='waiting') return false;
+  const np=lobbyNP(d), P=[...Array(np).keys()].map(i=>lobbyPick(d,i)), ids=seatIds(d);
+  for(let i=0;i<np;i++){ if(lobbyKind(d,i)!=='cpu'&&!ids[i]) return false; const p=P[i]; if(!p||!p.ready||!FACTIONS[p.f]||!COLORS[p.c]) return false; }
+  return new Set(P.map(p=>p.f)).size===np&&new Set(P.map(p=>p.c)).size===np;
+}
+// everyone's ready: make the starting board (as the creator's side) and the update that starts the game
+function lobbyStart(d){
+  const np=lobbyNP(d), P=[...Array(np).keys()].map(i=>lobbyPick(d,i)), facs=P.map(p=>p.f), cols=P.map(p=>p.c);
+  const kinds=[...Array(np).keys()].map(i=>lobbyKind(d,i)), map=d.map&&(mapById(d.map)||{}).players===np?d.map:'';
+  const keep=S;
+  if(np===3) newGame(facs[0],{online:true,np:3,opps:[facs[1],facs[2]],map,cols});
+  else newGame(facs[0],{online:true,opp:facs[1],map,cols});
+  S.players.forEach((q,i)=>applyColor(q,cols[i]));
+  S.first=0; S.pendingBegin=true; S.log=[];
+  if(np===3){
+    S.players.forEach((q,i)=>{ if(i>0&&kinds[i]==='cpu'){ q.cpu=true; q.diff=prefLevel; } });
+    const nm=i=>`the ${FACTIONS[S.players[i].faction].name}${kinds[i]==='cpu'?' (computer)':''}`;
+    addLog(`A new age begins: the ${FACTIONS[S.players[0].faction].name}, ${nm(1)} and ${nm(2)}${S.mapName?' on '+S.mapName:''}. Take a side's home castle, or wipe them off the map, and they're out. The last side standing wins.`);
+    for(let i=1;i<3;i++){ const q=S.players[i], my=q.faction==='mythical'; addLog(`The ${FACTIONS[q.faction].name} start with ${catchUp(i,my?MYTH.secondMagic:SECOND_PLAYER_GOLD,3)} extra ${my?'magic':'gold'} to offset moving ${i===1?'second':'third'}.`); }
+  } else {
+    addLog(`A new age begins: the ${FACTIONS[S.players[0].faction].name} against the ${FACTIONS[S.players[1].faction].name}${S.mapName?' on '+S.mapName:''}. Win by taking the enemy home castle, holding ${winCastles()} castles, or wiping them off the map.`);
+    if(SECOND_PLAYER_GOLD) addLog(`The ${FACTIONS[S.players[1].faction].name} start with ${SECOND_PLAYER_GOLD} extra gold to offset moving second.`);
+  }
+  const canon=toCanon(S,0); S=keep; if(S){ useBoard(S.players.length); syncShape(true); }
+  const up={state:JSON.stringify(canon),rev:(d.rev||1)+1,status:'playing',cur:0,turn:1,hostFaction:facs[0],guestFaction:facs[1],updated:Date.now()};
+  if(np===3) up.factions=facs;
+  return up;
+}
+// whoever sees everyone ready starts the game (a lease so only one device does)
+async function netLobbyTry(){
+  const net=NET; if(!net||net.starting||!lobbyReady(net.doc)) return;
+  net.starting=true;
+  try{
+    const l=await net.ref.acquire({holder:NETX.uid+':'+DEVICE,ttlMs:8000});
+    if(l&&l.acquired){ const snap=await net.ref.get(), d=snap.exists?snap.data():null; if(d&&lobbyReady(d)) await net.ref.update(lobbyStart(d)); }
+  }catch(e){ if(NET===net){ NETX.msg='The game could not be started. Check your connection; it starts once everyone is ready.'; renderOnline(); } }
+  net.starting=false;
+}
+// change a seat's choice (yours, or a computer seat if you made the game)
+async function netLobbySet(i,ch){
+  const net=NET; if(!net||!net.doc||!net.doc.lobby) return;
+  const d=net.doc, cur=lobbyPick(d,i)||lobbyPrefill(d,i,null,lobbyKind(d,i)==='cpu'), p={...cur,...ch};
+  if(lobbyKind(d,i)==='cpu') p.ready=true;
+  d['pick'+i]=p; renderOnline();   // shown at once; the store catches up
+  try{ await net.ref.update({['pick'+i]:p,updated:Date.now()}); }catch(e){ NETX.msg='That choice could not be saved. Check your connection and try again.'; renderOnline(); return; }
+  netLobbyTry();
+}
+async function netLobbyLeave(){
+  const net=NET; if(!net||!net.doc) return; const s=net.seat, k=s===1?'guest':'guest2';
+  try{ await net.ref.update({[k]:null,[k+'Dev']:null,['pick'+s]:null,updated:Date.now()}); }catch(e){}
+  netClose(); NETX.view='menu'; NETX.msg=''; renderOnline();
+}
+function lobbyHtml(d){
+  const np=lobbyNP(d), me=NET.seat, ids=seatIds(d), P=[...Array(np).keys()].map(i=>lobbyPick(d,i));
+  const mp=d.map?mapById(d.map):null, open=[...Array(np).keys()].filter(i=>lobbyKind(d,i)==='friend'&&!ids[i]).length;
+  const who=i=>i===me?'You':lobbyKind(d,i)==='cpu'?'The computer':!ids[i]?'Waiting for a friend to join':(np===3?(NET.names&&NET.names[i]):NET.oppName)||'Your friend';
+  const rows=P.map((p,i)=>{ const F=p&&FACTIONS[p.f], C=p&&COLORS[p.c], here=lobbyKind(d,i)==='cpu'||ids[i];
+    return `<li class="lb-seat${i===me?' me':''}"><span class="fs-castle ${F?'px-c-'+p.f:''}" aria-hidden="true"></span><span class="lb-txt"><b>${escH(who(i))}</b>
+      <small>${here&&F?`<span class="lb-dot" style="--sw:${C?C.color:'#888'}"></span><span style="color:${C?C.ink:'inherit'}">${F.name}</span>`:'—'}</small></span>
+      <span class="lb-st ${p&&p.ready?'ok':''}">${!here?'':p&&p.ready?'✓ Ready':'Choosing…'}</span></li>`; }).join('');
+  const picker=(i,label)=>{ const p=P[i]||lobbyPrefill(d,i,null,lobbyKind(d,i)==='cpu'), locked=i===me&&p.ready;
+    const tf=P.filter((q,j)=>j!==i&&q).map(q=>q.f), tc=P.filter((q,j)=>j!==i&&q).map(q=>q.c);
+    return `<div class="lb-pick"><div class="fsx-l">${label}</div>
+      <div class="fsx-facs sm">${FACTION_ORDER.map(fid=>{ const F=FACTIONS[fid], t=tf.includes(fid);
+        return `<button class="fsx-fac" data-ol="lf" data-seat="${i}" data-fid="${fid}" aria-pressed="${fid===p.f}" style="--pc:${F.ink}" ${t||locked?'disabled':''} title="${t?'Taken':F.name}"><span class="fs-castle px-c-${fid}" aria-hidden="true"></span><b>${F.name}</b></button>`; }).join('')}</div>
+      <div class="fsx-cols" role="group" aria-label="Color">${COLOR_ORDER.map(c=>`<button class="cp-sw" data-ol="lc" data-seat="${i}" data-c="${c}" aria-pressed="${c===p.c}" aria-label="${COLORS[c].name}" title="${COLORS[c].name}" style="--sw:${COLORS[c].color}" ${tc.includes(c)||locked?'disabled':''}></button>`).join('')}<span class="cp-n">${COLORS[p.c]?COLORS[p.c].name:''}</span></div></div>`; };
+  const mine=P[me], clash=mine&&P.some((q,j)=>j!==me&&q&&(q.f===mine.f||q.c===mine.c));
+  const waitOn=[...Array(np).keys()].filter(i=>i!==me&&lobbyKind(d,i)!=='cpu'&&(!ids[i]||!(P[i]&&P[i].ready)));
+  return `<div class="ol-lobby">
+    <div class="lb-top"><div><p class="sub">Game code</p><p class="ol-bigcode" aria-label="Game code ${d.code.split('').join(' ')}">${escH(d.code)}</p></div>
+      <div class="lb-info"><b>${np} players · ${mp?escH(mp.name):'Random map'}</b>
+      <small>${open?`Send your friend${open>1?'s':''} the link to this game and this code. They tap <b>Play online</b> and enter it.`:'Everyone is here. Pick your side and color, then tap Ready.'}</small></div></div>
+    <ul class="lb-seats">${rows}</ul>
+    ${picker(me,'Your faction and color')}
+    ${me===0?[1,2].filter(i=>i<np&&lobbyKind(d,i)==='cpu').map(i=>picker(i,`The computer's side <small>seat ${i+1}</small>`)).join(''):''}
+    <div class="btns lb-btns">${mine&&mine.ready
+      ?`<button data-ol="lunready">Change my picks</button><span class="hint">${waitOn.length?`Waiting for ${waitOn.length>1?'the others':'your friend'}… The game starts once everyone is ready.`:'Starting…'}</span>`
+      :`<button class="primary" data-ol="lready" ${!mine||clash?'disabled':''}>Ready</button>${clash?'<span class="hint">Someone else has that faction or color. Pick another.</span>':''}`}</div>
+    <div class="btns"><button data-ol="menu">Back to Play online</button>${me===0?`<button data-ol="del" data-code="${escH(d.code)}">Cancel this game</button>`:`<button data-ol="lleave">Leave this game</button>`}</div>
+  </div>`;
+}
+// a lobby game in Your games
+function lobbyLine(g){
+  const np=lobbyNP(g), seat=seatOf(g)??0, ids=seatIds(g), mp=g.map?mapById(g.map):null;
+  const open=[...Array(np).keys()].filter(i=>lobbyKind(g,i)==='friend'&&!ids[i]).length, mine=lobbyPick(g,seat);
+  const st=open?`Waiting for ${open} more player${open>1?'s':''}`:mine&&mine.ready?'Waiting for the others to be ready':'Pick your side';
+  return `<li class="ol-game${!open&&!(mine&&mine.ready)?' due':''}"><span class="ol-code">${escH(g.code)}</span>
+    <span class="ol-gtxt"><b>New game · choosing sides</b><small>${np} players · ${mp?escH(mp.name):'Random map'} · <span class="ol-st">${st}</span></small></span>
+    <span class="ol-gbtns"><button data-ol="open" data-code="${escH(g.code)}" class="${!open&&!(mine&&mine.ready)?'primary':''}">Open</button><button class="ghost" data-ol="del" data-code="${escH(g.code)}" aria-label="Remove game ${escH(g.code)}">Remove</button></span></li>`;
+}
+// the online setup screen: just the players and the map (sides and colors are picked in the lobby)
+function renderOnlineSetup(){
+  $('#fsxTabs').innerHTML=`<button class="fsx-tab" role="tab" aria-selected="true"><span class="n">1</span><span class="lg">Players &amp; map</span><span class="sm">Setup</span></button>`;
+  const list=CUSTOM_MAPS.filter(m=>m.players===fsNP), sel=list.some(m=>m.id===fsMap)?fsMap:'', tc=['red','blue','green'];
+  const win=m=>{ const n=winCastlesFor(fsNP,m?m.id:''); return n?`${n} castles to win`:'last side standing'; };
+  const cpu=fsNP===3&&[0,1].some(k=>fsKind(k)==='cpu');
+  $('#fsxBody').innerHTML=`<div class="fsx-sec"><div class="fsx-l">Players</div><div class="fsx-np">${[2,3].map(n=>`<button class="op-b" data-np="${n}" aria-pressed="${n===fsNP}" style="--pc:var(--bone)">${n}</button>`).join('')}<span class="hint">${fsNP===3?'You and two others':'You and a friend'}</span></div></div>
+    ${fsNP===3?`<div class="fsx-sec"><div class="fsx-l">Who plays the other seats</div>${[0,1].map(k=>`<div class="opick fsx-kind" role="group" aria-label="Who plays seat ${k+2}"><span class="cp-l">Seat ${k+2}</span>${[['friend','A friend'],['cpu','The computer']].map(([kk,l])=>`<button class="op-b" data-okind="${k}:${kk}" aria-pressed="${fsKind(k)===kk}" style="--pc:var(--bone)">${l}</button>`).join('')}</div>`).join('')}
+      ${cpu?`<button class="fsx-more" data-fsx="level"><span class="ic">!</span><span>Difficulty: ${AI_LEVEL_NAME[prefLevel]} <small>${AI_LEVEL_NOTE[prefLevel]}</small></span></button>`:''}</div>`:''}
+    <div class="fsx-sec"><div class="fsx-l">Map <small>${fsNP} players</small></div><div class="fsx-maps">
+      <button class="fsx-map" data-map="" aria-pressed="${!sel}"><span class="rnd" aria-hidden="true">?</span><b>Random</b><small>a new map each game</small></button>
+      ${list.map(m=>`<button class="fsx-map" data-map="${m.id}" aria-pressed="${m.id===sel}">${mapThumb(m,tc)}<b>${escH(m.name)}</b><small>${win(m)}</small></button>`).join('')}</div></div>
+    <p class="hint">Once the game is made, you${fsNP===3?' and the others':' and your friend'} each pick a faction and color before it starts.</p>`;
+  $('#scrFaction').classList.add('online');
+  $('#fsxFoot').innerHTML=`<button data-fsx="back">Online</button><span class="sum"><b class="ol-tag">Online</b> ${fsNP} players${cpu?' · '+AI_LEVEL_NAME[prefLevel]:''} · ${sel?escH(mapById(sel).name):'Random map'}</span>`
+    +`<button class="primary fs-go" data-fsx="create" ${NETX.busy||NETX.canWrite===false?'disabled':''}>Create game</button>`;
+}
 async function netCreate(){
   if(NETX.busy) return; NETX.busy=true; NETX.msg=''; renderOnline();
   try{
     const db=NETX.db; let code='', ref=null;
     for(let i=0;i<8;i++){ code=Array.from({length:4},()=>CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]).join(''); ref=db.doc('games/'+code); if(!(await ref.get()).exists) break; }
-    const keep=S, np=NETX.np===3?3:2, kinds=['me',...NETX.kinds];
-    const map=NETX.map&&(mapById(NETX.map)||{}).players===np?NETX.map:'', cols=NETX.cols||null;
-    if(np===3) newGame(NETX.pick,{online:true,np:3,opps:threeOpps(NETX.pick,NETX.opps),map,cols});
-    else newGame(NETX.pick,{online:true,opp:NETX.opp,map,cols});
-    S.first=0; S.pendingBegin=true;
-    S.log=[];
-    if(np===3){
-      S.players.forEach((q,i)=>{ if(i>0&&kinds[i]==='cpu'){ q.cpu=true; q.diff=prefLevel; } });
-      const nm=i=>`the ${FACTIONS[S.players[i].faction].name}${kinds[i]==='cpu'?' (computer)':''}`;
-      addLog(`A new age begins: the ${FACTIONS[S.players[0].faction].name}, ${nm(1)} and ${nm(2)}. Take a side's home castle, or wipe them off the map, and they're out. The last side standing wins.`);
-      for(let i=1;i<3;i++){ const q=S.players[i], my=q.faction==='mythical'; addLog(`The ${FACTIONS[q.faction].name} start with ${catchUp(i,my?MYTH.secondMagic:SECOND_PLAYER_GOLD,3)} extra ${my?'magic':'gold'} to offset moving ${i===1?'second':'third'}.`); }
-    } else {
-      addLog(`A new age begins: the ${FACTIONS[S.players[0].faction].name} against the ${FACTIONS[S.players[1].faction].name}${S.mapName?' on '+S.mapName:''}. Win by taking the enemy home castle, holding ${winCastles()} castles, or wiping them off the map.`);
-      if(SECOND_PLAYER_GOLD) addLog(`The ${FACTIONS[S.players[1].faction].name} start with ${SECOND_PLAYER_GOLD} extra gold to offset moving second.`);
-    }
-    const canon=toCanon(S,0); S=keep; if(S){ useBoard(S.players.length); syncShape(true); }
-    const now=Date.now(), friends=np===3?kinds.filter(k=>k==='friend').length:1;
-    const doc={code,host:NETX.uid,hostDev:DEVICE,guest:null,guestDev:null,hostFaction:NETX.pick,guestFaction:canon.players[1].faction,status:friends?'waiting':'playing',rev:1,state:JSON.stringify(canon),cur:0,turn:1,winner:null,created:now,updated:now};
-    if(np===3) Object.assign(doc,{np:3,guest2:null,guest2Dev:null,factions:canon.players.map(q=>q.faction),kinds});
+    const np=NETX.np===3?3:2, kinds=np===3?['me',...NETX.kinds.slice(0,2).map(k=>k==='cpu'?'cpu':'friend')]:['me','friend'];
+    const map=NETX.map&&(mapById(NETX.map)||{}).players===np?NETX.map:'', now=Date.now();
+    const doc={code,host:NETX.uid,hostDev:DEVICE,guest:null,guestDev:null,lobby:1,np,kinds,map,status:'waiting',rev:1,state:null,cur:0,turn:0,winner:null,created:now,updated:now};
+    if(np===3) Object.assign(doc,{guest2:null,guest2Dev:null});
+    doc.pick0=lobbyPrefill(doc,0,NETX.pick,false);
+    for(let i=1;i<np;i++) if(kinds[i]==='cpu') doc['pick'+i]=lobbyPrefill(doc,i,null,true);
     await ref.set(doc);
-    NETX.view=friends?'wait':'menu'; netOpen(code,0);
+    NETX.view='wait'; netOpen(code,0);
   }catch(e){ NETX.msg=e&&e.code==='invalid_argument'?'You need edit access to this page to create an online game.':'The game could not be created. Check your connection and try again.'; }
   NETX.busy=false; renderOnline();
 }
@@ -6461,6 +6606,8 @@ async function netJoin(raw){
         else{
           d=(await ref.get()).data();
           if(d.guest) NETX.msg=`Game ${code} already has two players.`;
+          else if(d.lobby){ const up={guest:NETX.uid,guestDev:DEVICE,updated:Date.now()}; up.pick1=lobbyPrefill({...d,pick1:null},1,NETX.pick,false);
+            await ref.update(up); NETX.code=''; NETX.view='wait'; netOpen(code,1); }
           else{
             const up={guest:NETX.uid,guestDev:DEVICE,status:'playing',updated:Date.now()};
             try{ const st=JSON.parse(d.state), h=st.players[0], g=st.players[1], hc=h.col||FAC_COLOR[h.faction], want=myColorFor(g.faction);
@@ -6482,8 +6629,9 @@ async function netJoin3(ref,d,code){
   d=(await ref.get()).data(); const open=openSeats(d);
   if(!open.length){ NETX.msg=`Game ${code} already has all its players.`; return; }
   const i=open[0], k=i===1?'guest':'guest2', up={[k]:NETX.uid,[k+'Dev']:DEVICE,updated:Date.now()};
-  if(open.length===1){ up.status='playing'; up.rev=(d.rev||1)+1; }   // the last seat filled: the game starts on everyone's screen
-  await ref.update(up); NETX.code=''; netOpen(code,i);
+  if(d.lobby) up['pick'+i]=lobbyPrefill({...d,['pick'+i]:null},i,NETX.pick,false);   // a lobby: pick your side there
+  else if(open.length===1){ up.status='playing'; up.rev=(d.rev||1)+1; }   // the last seat filled: the game starts on everyone's screen
+  await ref.update(up); NETX.code=''; if(d.lobby) NETX.view='wait'; netOpen(code,i);
 }
 async function netDelete(code){
   try{ await NETX.db.doc('games/'+code).delete(); }catch(e){ NETX.msg='That game could not be removed.'; }
@@ -6507,6 +6655,11 @@ $('#scrOnline').addEventListener('click',e=>{
   else if(k==='setup') fsEnterOnline();
   else if(k==='open'){ const g=NETX.games[b.dataset.code]; if(!g) return; NETX.msg=''; NETX.view=g.status==='waiting'?'wait':'menu'; const s=seatOf(g); if(s==null){ askSeat(g); return; } netOpen(g.code,s); renderOnline(); }
   else if(k==='del') netDelete(b.dataset.code);
+  else if(k==='lf'||k==='lc'){ const i=+b.dataset.seat; if(!NET||!NET.doc) return; if(i!==NET.seat&&!(NET.seat===0&&lobbyKind(NET.doc,i)==='cpu')) return;
+    netLobbySet(i,k==='lf'?{f:b.dataset.fid,ready:false}:{c:b.dataset.c,ready:false}); }
+  else if(k==='lready'&&NET) netLobbySet(NET.seat,{ready:true});
+  else if(k==='lunready'&&NET) netLobbySet(NET.seat,{ready:false});
+  else if(k==='lleave') netLobbyLeave();
 });
 $('#scrOnline').addEventListener('submit',e=>{ if(e.target.id==='olJoin'){ e.preventDefault(); netJoin($('#olCode').value); } });
 $('#scrOnline').addEventListener('input',e=>{ if(e.target.id==='olCode'){ const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,''); if(v!==e.target.value) e.target.value=v; NETX.code=v; } });
