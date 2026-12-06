@@ -2566,10 +2566,39 @@ function setOrderSide(){   // Flee sits on the side of the field your army retre
   const onRight=ME===1;   // Blue's edge is always on the left of the screen, Red's on the right (a map Red holds is drawn mirrored)
   document.getElementById('orders').classList.toggle('rtl',onRight);
 }
+// ---- loading a battle's pictures before it starts (2026-12-05) ----
+// The sprites are files (myth/, dino/) or built-in pictures. They used to load only when a unit first appeared, so on
+// an iPad units could pop in late or not at all. Each picture is loaded and decoded once and then kept for the visit.
+const ART_KEEP={};
+function artLoad(u){
+  if(ART_KEEP[u]) return ART_KEEP[u].p;
+  const im=new Image(), p=new Promise(res=>{ im.onload=()=>{ (im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(res); }; im.onerror=()=>res(); });
+  im.src=u; ART_KEEP[u]={im,p}; return p;
+}
+let _cssArt=null;
+function cssArt(){   // every picture file the style sheet names (the animation sheets)
+  if(_cssArt) return _cssArt; const out=new Set();
+  try{ for(const ss of document.styleSheets){ let rs; try{ rs=ss.cssRules; }catch(e){ continue; } for(const r of rs){ const t=r.cssText||''; for(const m of t.matchAll(/url\(["']?((?:myth|dino)\/[^"')]+)["']?\)/g)) out.add(m[1]); } } }catch(e){}
+  return _cssArt=[...out];
+}
+function battleArt(){
+  const urls=new Set(), stems=new Set();
+  const walk=v=>{ if(typeof v==='string'){ if(/^(data:image|myth\/|dino\/)/.test(v)) urls.add(v); const m=v.match(/^((?:myth|dino)\/[a-z]+)_/); if(m) stems.add(m[1]); } else if(v&&typeof v==='object') for(const k in v) walk(v[k]); };
+  for(let t=0;t<2;t++) for(const k of ORDER) if(COUNTS[t][k]>0){ walk(IMG[k]); if(k==='mage') for(let l=0;l<4;l++) walk(IMG['mage'+l]); if(k==='dragon') stems.add('myth/flame'); }
+  for(const u of cssArt()) if([...stems].some(st=>u.startsWith(st+'_'))) urls.add(u);
+  return [...urls];
+}
+function artReady(cb){
+  const urls=battleArt(), todo=urls.filter(u=>!ART_KEEP[u]||!ART_KEEP[u].done);
+  if(!todo.length){ cb(); return; }
+  let fired=false; const go=()=>{ if(fired) return; fired=true; cb(); };
+  Promise.all(todo.map(u=>artLoad(u).then(()=>{ ART_KEEP[u].done=true; }))).then(go);
+  setTimeout(go,8000);   // never hold a battle back for long
+}
 let SNAP_T=0, END_SENT=false, ENDED=null, HOSTCLK=null;
 function embSetup(m){
   if(m.cols&&m.cols.length===2){ let st=document.getElementById('ccCols'); if(!st){ st=document.createElement('style'); st.id='ccCols'; document.head.appendChild(st); } const a=m.cols[0], b=m.cols[1]; st.textContent=`:root{--blue:${a.i}!important;--red:${b.i}!important} .hp-fill.b{background:${a.c}!important} .hp-fill.r{background:${b.c}!important} .embtop .you.b{background:${a.c}!important;color:${a.t}!important} .embtop .you.r{background:${b.c}!important;color:${b.t}!important}`; NAMES[0]=a.n; NAMES[1]=b.n; }
-  EMB={role:m.role,seed:m.seed>>>0,go:false,rate:1,title:m.title||'Battle',me:m.me};
+  EMB={role:m.role,seed:m.seed>>>0,go:false,rate:1,title:m.title||'Battle',me:m.me,art:false,goWait:false};
   ME=m.me; AI_TEAMS=m.ai||[]; AI_LV=m.lvl||'medium';
   { const md=m.mods||{}; SNEAK=(md.sneak===0||md.sneak===1)?md.sneak:null; SNEAK_HIT=false; VOLLEY=(md.volley===0||md.volley===1)?md.volley:null; VOLLEY_DONE=false;
     MOD_PLUS=[0,1].map(t=>+((md.plus||[])[t])||0); MOD_MULT=[0,1].map(t=>+((md.mult||[])[t])||1); MOD_HP=[0,1].map(t=>+((md.hp||[])[t])||1); } MAP_PICK=null; MAP=(m.map&&m.map!=='fortress'&&m.map!=='walls')?m.map:'open';   // no Fortress or Walls map any more (Ethan, 2026-11-24)
@@ -2584,8 +2613,9 @@ function embSetup(m){
   top.querySelector('.you').textContent='You: '+NAMES[ME]+' ('+TEAM_FACTION[ME]+')';
   document.getElementById('orders').setAttribute('aria-label','Your orders');
   document.getElementById('arena').setAttribute('aria-label','Battle: '+EMB.title);
-  clearOverlays(); overlay('embwait',m.role==='local'?'':'Waiting for both armies…');
-  if(m.role==='local') embGo();
+  clearOverlays(); const ow=overlay('embwait','Getting the armies ready…');
+  const emb=EMB; artReady(()=>{ if(EMB!==emb) return; emb.art=true; if(ow) ow.remove();
+    if(m.role==='local'||emb.goWait) embGo(); else overlay('embwait','Waiting for both armies…'); });
   embLayout(); fitBattle();
 }
 function embLayout(){
@@ -2596,7 +2626,7 @@ function embLayout(){
 addEventListener('resize',embLayout);
 function overlay(cls,text){ if(!text) return null; const d=document.createElement('div'); d.className=cls; d.textContent=text; document.getElementById('bbox').appendChild(d); return d; }
 function clearOverlays(){ document.querySelectorAll('.embwait,.embend').forEach(e=>e.remove()); }
-function embGo(){ if(!EMB||EMB.go) return; EMB.go=true; ACC=0; last=performance.now(); clearOverlays(); }
+function embGo(){ if(!EMB||EMB.go) return; if(EMB.art===false){ EMB.goWait=true; return; } EMB.go=true; ACC=0; last=performance.now(); clearOverlays(); }
 // the computer's side: Attack, but it falls back when it is clearly beaten so it keeps what it can
 function aiOrders(){
   if(over) return;
