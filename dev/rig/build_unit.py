@@ -147,6 +147,12 @@ if C.get('farLegFromNear'):
     fl=np.zeros_like(full)
     for nn in ('nearLeg','nearThigh'):
         sh=shift(layers[nn],FDX,FDY); put=sh[...,3]>0; fl[put]=sh[put]
+    if C.get('farCopyShinOnly'):
+        # one smooth silhouette: dark lines inside the leg (where the thigh's outline crosses the knee) are painted
+        # over with the colour next to them; only the outer outline stays
+        lm=fl[...,3]>0; lumc=fl[...,:3].astype(int)@np.array([.3,.59,.11])
+        inner=ndimage.binary_erosion(lm,iterations=3); seam=inner&(lumc<85)&(ys<KY+FDY+30)&(ys>KY+FDY-60)
+        ok=lm&~seam; _,(iy,ix)=ndimage.distance_transform_edt(~ok,return_indices=True); fl[seam]=fl[iy[seam],ix[seam]]
     fl[...,3]=np.where(fl[...,3]>0,255,0).astype(np.uint8)
     fl[...,:3]=(fl[...,:3]*C.get('farLegShade',0.8)).astype(np.uint8)
     layers['farLeg']=fl
