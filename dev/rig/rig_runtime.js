@@ -36,7 +36,8 @@ class Rig {
     this.flash = new PIXI.ColorMatrixFilter(); this.flashAmt = 0; this.body.filters = null;
     this.bonesG = new PIXI.Graphics(); this.body.addChild(this.bonesG); this.showBones = false;
     this.body.scale.set(scale);
-    this.body.pivot.set(224, 190);   // the feet line under the hips is the unit's origin
+    const pv = (data.feet && data.feet.pivot) || [224, 190]; this.body.pivot.set(pv[0], pv[1]);   // the feet line under the hips is the unit's origin
+    useFeet(data);
   }
   setFacing(dir) { this.body.scale.x = this.scale * dir; }
   // pose: {rx, ry, rr, sx, sy, rot:{bone:angle}}
@@ -113,8 +114,9 @@ function legIK(rig, pose, thigh, shin, foot, tx, ty, footAng) {
 
 // ---- the animations ----
 // every state returns a pose for time t (seconds since it began); the controller blends between states
-const GROUND_N = 158, GROUND_F = 163;   // ankle heights when planted (picture pixels)
-const HIP_N = 224, HIP_F = 232;
+let GROUND_N = 158, GROUND_F = 163;   // ankle heights when planted (rig units); set from the rig's data
+let HIP_N = 224, HIP_F = 232;
+function useFeet(d) { if (d.feet) { GROUND_N = d.feet.groundN; GROUND_F = d.feet.groundF; HIP_N = d.feet.hipN; HIP_F = d.feet.hipF; } }
 function basePose() { return { rx: 0, ry: 0, rr: 0, sx: 1, sy: 1, rot: {}, feet: null }; }
 function gait(t, o) {
   // o: {cycle, stride, lift, stance, bob, pitch, tail, head}
@@ -151,7 +153,7 @@ const ANIM = {
     p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22, y: GROUND_F, a: 0 }, phase: 0, speed: 0 };
     return p; } },
   walk: { loop: true, pose: t => gait(t, { cycle: 0.95, stride: 74, lift: 18, stance: 0.6, bob: 2.5, drop: 2, lean: 0, pitch: 0.02, pitchAmp: 0.015, tail: 0.05, tailUp: 0, head: 0.03, arm: 0.12, jaw: 0.03 }) },
-  run: { loop: true, pose: t => gait(t, { cycle: 0.52, stride: 108, lift: 26, stance: 0.42, bob: 5, drop: 6, lean: 6, pitch: 0.09, pitchAmp: 0.03, tail: 0.07, tailUp: -0.04, head: 0.05, arm: 0.28, jaw: 0.08 }) },
+  run: { loop: true, pose: t => gait(t, { cycle: 0.52, stride: 98, lift: 26, stance: 0.42, bob: 5, drop: 6, lean: 6, pitch: 0.09, pitchAmp: 0.03, tail: 0.07, tailUp: -0.04, head: 0.05, arm: 0.28, jaw: 0.08 }) },
   attack: { loop: false, dur: 0.78, hitAt: 0.36, pose(t) {
     const u = t / 0.78, p = basePose();
     // wind up (lean back, head up, jaws open) → lunge and snap → recover
