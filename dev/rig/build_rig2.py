@@ -4,7 +4,7 @@ import sys, json, base64, io, math
 import numpy as np
 from PIL import Image, ImageDraw
 sys.path.insert(0, __file__.rsplit('/',1)[0])
-from regions2 import PARTS, HEAD, JAW, BONES, SPINE, K
+from regions2 import PARTS, HEAD, JAW, BONES, SPINE, K, LOWER_JAW
 D=__file__.rsplit('/',1)[0]+'/art/'
 full=np.array(Image.open(D+'full_s.png').convert('RGBA')); body=np.array(Image.open(D+'body_s.png').convert('RGBA'))
 H,W=full.shape[:2]; BI={b[0]:i for i,b in enumerate(BONES)}
@@ -87,8 +87,37 @@ bb=body.copy()
 bb[M['farLeg']&(ys>203)]=0
 bb[M['farArm']&((xs>742)|(ys>150))]=0
 bb[pm(ARM_CUT)]=0
+# the lower jaw: its own piece. The upper teeth stay on the head. Behind it, the body gets the inside of the mouth.
+lj=pm(LOWER_JAW)&ba
+lumb=body[...,:3].astype(int)@np.array([.3,.59,.11])
+teeth=ndimage.binary_dilation((lumb>195)&(ys<83)&(xs>852),iterations=1)&(ys<84)
+row=(xs>852)&(ys<83)&(ys>=66)   # the upper teeth and the dark between them stay on the head
+lj&=~row
+jaw=body.copy(); jaw[~lj]=0
+top=lj&~np.roll(lj,1,axis=0); jaw[top,:3]=(20,18,12)   # the jaw's cut top edge gets the art's dark line
+# lower teeth along the front of the jaw (hidden behind the upper teeth when closed)
+for tx in range(862,914,9):
+    col_=np.where(lj[:,tx])[0]
+    if not len(col_): continue
+    ty=col_.min()
+    for dy in range(0,6):
+        hw=max(0,2-dy//2)
+        for dx in range(-hw-1,hw+2):
+            yy,xx=ty-dy+1,tx+dx
+            jaw[yy,xx]=(22,18,12,255) if abs(dx)==hw+1 or dy==5 else (238,232,214,255)
+layers['jaw']=jaw
+# the inside of the mouth (only where the jaw covers it when closed), dark red, deeper toward the throat
+mouth=lj.copy()
+t=np.clip((xs-790)/130.0,0,1)
+col=np.stack([110-50*(1-t), 26+0*t, 30+0*t],-1)
+bb[mouth,:3]=np.broadcast_to(col,(H,W,3))[mouth].astype(np.uint8); bb[mouth,3]=255
+tong=mouth&(pm([(805,72),(880,84),(905,89),(880,93),(810,90)]))
+bb[tong,:3]=(165,66,76)
+# the stretchy inside: its top follows the head, its bottom the jaw, so an open mouth is never see-through
+mo=np.zeros_like(bb); mo[mouth]=bb[mouth]
+layers['mouth']=mo
 layers['body']=bb
-ORDER=[('farArm','far'),('farLeg','far'),('body','body'),('nearLeg','near'),('nearThigh','near'),('nearArm','near')]   # the thigh sits over the top of the shin
+ORDER=[('farArm','far'),('farLeg','far'),('body','body'),('mouth','body'),('jaw','body'),('nearLeg','near'),('nearThigh','near'),('nearArm','near')]   # the thigh sits over the top of the shin
 def spine_w(x):
     if x<=SPINE[0][1]: return {SPINE[0][0]:1}
     for (a,xa),(c,xc) in zip(SPINE,SPINE[1:]):
@@ -96,8 +125,10 @@ def spine_w(x):
     return {'head':1}
 def wf(layer,x,y):
     sm=lambda e0,e1,v: (lambda t: t*t*(3-2*t))(min(1,max(0,(v-e0)/(e1-e0))))
+    if layer=='jaw': return {'jaw':1}
+    if layer=='mouth':
+        k=sm(60,90,y); return {'head':1-k,'jaw':k} if 0<k<1 else ({'jaw':1} if k>=1 else {'head':1})
     if layer=='body':
-        if MJ[min(H-1,y),min(W-1,x)]: return {'jaw':1}
         if MH[min(H-1,y),min(W-1,x)]: return {'head':1}
         return spine_w(x)
     if layer=='nearThigh':   # a solid piece turning on the hip; its tip bends a little with the knee
@@ -138,7 +169,7 @@ def png(a):
     bb=io.BytesIO(); Image.fromarray(a,'RGBA').save(bb,'PNG',optimize=True); return 'data:image/png;base64,'+base64.b64encode(bb.getvalue()).decode()
 res={'size':[round(W*K,2),round(H*K,2)],'bones':[[n,[round(p[0]*K,2),round(p[1]*K,2)],(BI[q] if q else -1)] for n,p,q in BONES],'layers':[],'tex':{}}
 for n,depth in ORDER:
-    m=mesh(n,layers[n]); res['layers'].append({'name':n,'depth':depth,**m}); res['tex'][n]={'blue':png(layers[n]),'red':png(red(layers[n]))}
+    m=mesh(n,layers[n],4 if n in ('jaw','mouth') else 8); res['layers'].append({'name':n,'depth':depth,**m}); res['tex'][n]={'blue':png(layers[n]),'red':png(red(layers[n]))}
     Image.fromarray(layers[n]).save(D+f'part2_{n}.png'); print(n,len(m['v']),'verts')
 # where the feet stand (rig units)
 res['feet']={'hipN':BONES[9][1][0]*K,'hipF':BONES[12][1][0]*K,'groundN':296*K,'groundF':300*K,'pivot':[478*K,380*K]}

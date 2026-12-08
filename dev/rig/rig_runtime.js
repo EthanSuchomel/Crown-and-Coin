@@ -128,7 +128,7 @@ function gait(t, o) {
   p.rot.chest = Math.sin(ph * TAU * 2 + 1.2) * o.pitchAmp * 0.6;
   p.rot.neck = -p.rot.root * 0.6 + Math.sin(ph * TAU * 2 + 2) * o.head;
   p.rot.head = -p.rot.root * 0.4 - Math.sin(ph * TAU * 2 + 2.4) * o.head * 0.8;
-  p.rot.jaw = o.jaw + Math.max(0, Math.sin(ph * TAU * 2 + 3)) * 0.03;
+  p.rot.jaw = o.jaw;
   // the tail swings as a wave (each bone a little later than the one before)
   ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = Math.sin(ph * TAU * 2 - 0.9 - k * 0.7) * o.tail * (0.5 + k * 0.25) + o.tailUp);
   p.rot.nArm = Math.sin(ph * TAU + Math.PI) * o.arm - 0.05; p.rot.nHand = Math.sin(ph * TAU + Math.PI - 0.8) * o.arm * 0.8;
@@ -148,13 +148,13 @@ const ANIM = {
     const p = basePose(), br = Math.sin(t * TAU / 2.6);
     p.ry = 1.6 * br + 1; p.rot.root = -0.015 * br; p.rot.chest = 0.02 * br;
     const look = Math.sin(t * 0.9) * 0.06 + Math.sin(t * 2.3) * 0.02;
-    p.rot.neck = -0.02 * br + look * 0.5; p.rot.head = look - 0.02; p.rot.jaw = 0.04 + 0.04 * Math.max(0, Math.sin(t * 1.7));
+    p.rot.neck = -0.02 * br + look * 0.5; p.rot.head = look - 0.02; p.rot.jaw = 0;
     ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = Math.sin(t * 1.3 - k * 0.6) * 0.03 * (1 + k * .5) - 0.01 * br);
     p.rot.nArm = 0.04 * br; p.rot.nHand = 0.06 * br; p.rot.fArm = 0.03 * br; p.rot.fHand = 0.05 * br;
     p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22, y: GROUND_F, a: 0 }, phase: 0, speed: 0 };
     return p; } },
-  walk: { loop: true, pose: t => gait(t, { cycle: 0.95, stride: 74, lift: 18, stance: 0.6, bob: 2.5, drop: 2, lean: 0, pitch: 0.02, pitchAmp: 0.015, tail: 0.05, tailUp: 0, head: 0.03, arm: 0.12, jaw: 0.03 }) },
-  run: { loop: true, pose: t => gait(t, { cycle: 0.5, stride: 84, lift: 24, stance: 0.42, bob: 5, drop: 8, lean: 6, pitch: 0.09, pitchAmp: 0.03, tail: 0.07, tailUp: -0.04, head: 0.05, arm: 0.28, jaw: 0.08 }) },
+  walk: { loop: true, pose: t => gait(t, { cycle: 0.95, stride: 74, lift: 18, stance: 0.6, bob: 2.5, drop: 2, lean: 0, pitch: 0.02, pitchAmp: 0.015, tail: 0.05, tailUp: 0, head: 0.03, arm: 0.12, jaw: 0 }) },
+  run: { loop: true, pose: t => gait(t, { cycle: 0.5, stride: 84, lift: 24, stance: 0.42, bob: 5, drop: 8, lean: 6, pitch: 0.09, pitchAmp: 0.03, tail: 0.07, tailUp: -0.04, head: 0.05, arm: 0.28, jaw: 0.1 }) },
   attack: { loop: false, dur: 0.78, hitAt: 0.36, pose(t) {
     const u = t / 0.78, p = basePose();
     // wind up (lean back, head up, jaws open) → lunge and snap → recover
@@ -164,7 +164,7 @@ const ANIM = {
     p.rot.chest = keys([[0, 0], [0.3, -0.06], [0.42, 0.08], [1, 0]], u);
     p.rot.neck = keys([[0, 0], [0.3, -0.18], [0.42, 0.22], [0.6, 0.16], [1, 0]], u);
     p.rot.head = keys([[0, 0], [0.3, -0.2], [0.42, 0.2], [0.6, 0.12], [1, 0]], u);
-    p.rot.jaw = keys([[0, 0.04], [0.28, 0.42], [0.4, 0.42], [0.45, -0.04], [0.6, 0.0], [1, 0.04]], u);
+    p.rot.jaw = keys([[0, 0], [0.26, 0.5], [0.4, 0.52], [0.45, 0], [1, 0]], u);   // gape, then snap shut on the strike
     p.rot.nArm = keys([[0, 0], [0.3, 0.45], [0.44, -0.7], [0.6, -0.55], [1, 0]], u); p.rot.nHand = keys([[0, 0], [0.3, 0.35], [0.44, -0.5], [1, 0]], u);
     p.rot.fArm = keys([[0, 0], [0.32, 0.4], [0.46, -0.65], [0.62, -0.5], [1, 0]], u); p.rot.fHand = keys([[0, 0], [0.32, 0.3], [0.46, -0.45], [1, 0]], u);
     ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = keys([[0, 0], [0.3 + k * .03, 0.06], [0.45 + k * .04, -0.12], [0.7, 0.03], [1, 0]], u) * (1 + k * 0.3));
@@ -173,7 +173,7 @@ const ANIM = {
   hit: { loop: false, dur: 0.42, pose(t) {
     const u = t / 0.42, p = basePose(), k = keys([[0, 0], [0.12, 1], [0.45, 0.45], [1, 0]], u);
     p.rx = -10 * k; p.ry = 3 * k + 1; p.rot.root = -0.1 * k; p.rot.chest = -0.06 * k; p.rot.neck = -0.2 * k; p.rot.head = -0.18 * k + 0.1 * Math.sin(u * 20) * (1 - u);
-    p.rot.jaw = 0.3 * k + 0.04; p.rot.nArm = -0.4 * k; p.rot.fArm = -0.35 * k; p.rot.nHand = -0.3 * k; p.rot.fHand = -0.3 * k;
+    p.rot.jaw = 0.3 * k; p.rot.nArm = -0.4 * k; p.rot.fArm = -0.35 * k; p.rot.nHand = -0.3 * k; p.rot.fHand = -0.3 * k;
     ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, n) => p.rot[b] = 0.08 * keys([[0, 0], [0.18 + n * .04, 1], [0.6, -0.4], [1, 0]], u) * (1 + n * .4));
     p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22, y: GROUND_F, a: 0 }, phase: 0, speed: 0 };
     return p; } },

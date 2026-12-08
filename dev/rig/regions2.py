@@ -8,11 +8,11 @@ PARTS = {
  'farLeg':    [(526,190),(628,190),(618,240),(606,290),(642,298),(668,330),(668,386),(546,386),(546,330),(536,300),(524,240)],
 }
 # head and jaw (weights only)
-HEAD = [(786,0),(929,0),(929,70),(870,75),(808,80),(786,60)]
+HEAD = [(770,0),(929,0),(929,110),(770,110)]
 JAW  = [(798,70),(870,73),(929,68),(929,104),(860,104),(802,96)]
 # bones, rest positions in picture pixels
 BONES = [
- ('root',(478,125),None), ('chest',(640,130),'root'), ('neck',(735,100),'chest'), ('head',(805,55),'neck'), ('jaw',(812,76),'head'),
+ ('root',(478,125),None), ('chest',(640,130),'root'), ('neck',(735,100),'chest'), ('head',(805,55),'neck'), ('jaw',(798,60),'head'),
  ('tail1',(380,120),'root'), ('tail2',(270,110),'tail1'), ('tail3',(160,104),'tail2'), ('tail4',(60,100),'tail3'),
  ('nThigh',(478,125),'root'), ('nShin',(463,228),'nThigh'), ('nFoot',(392,296),'nShin'),
  ('fThigh',(498,125),'root'), ('fShin',(580,214),'fThigh'), ('fFoot',(582,300),'fShin'),
@@ -20,3 +20,6 @@ BONES = [
 ]
 SPINE = [('tail4',60),('tail3',160),('tail2',270),('tail1',380),('root',478),('chest',640),('neck',735),('head',805)]
 K = 0.5   # rig units per picture pixel (keeps the moves' numbers the same as the first test)
+
+# the lower jaw, below the mouth line (cut out of the body into its own piece so the mouth can open)
+LOWER_JAW = [(786,55),(805,56),(830,61),(856,69),(872,73),(918,75),(926,80),(920,93),(860,96),(820,94),(795,90),(784,72)]
