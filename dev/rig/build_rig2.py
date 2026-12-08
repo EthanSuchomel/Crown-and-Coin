@@ -29,7 +29,13 @@ def keep_big(m,minpx=60):
         c=lab==i
         if c.sum()>=minpx: out|=c
     return out
-thigh=keep_big(ndimage.binary_opening(nm&M['nearThigh'],iterations=2)&nm,200);  arm=keep_big(nm&M['nearArm']); leg=keep_big(nm&M['nearLeg']&~thigh)
+# the thigh: exactly what its own dark outline encloses in the picture (flood fill from its middle), plus that outline
+lum=full[...,:3].astype(int)@np.array([.3,.59,.11]); dark=(lum<75)&fa
+reg=ndimage.binary_dilation(M['nearThigh'],iterations=3)
+wall=ndimage.binary_closing(dark,iterations=1)|~reg
+lab_,_=ndimage.label(~wall); inner=lab_==lab_[150,478]
+thigh=(inner|(ndimage.binary_dilation(inner,iterations=6)&dark)|ndimage.binary_dilation(inner,iterations=1))&reg&fa
+thigh=ndimage.binary_fill_holes(ndimage.binary_opening(thigh,iterations=1));  arm=keep_big(nm&M['nearArm']); leg=keep_big(((nm&M['nearLeg'])|(nm&M['nearThigh']&(ys>205)))&~thigh)   # the knee pixels under the thigh tip belong to the shin
 # the top of the shin is trimmed to a disc round the knee, so it turns in place under the thigh instead of poking out
 KX,KY=463,228   # the knee bends smoothly (skinned), so the shin keeps its whole top
 def smooth(m,r=2):
