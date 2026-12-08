@@ -170,6 +170,21 @@ const ANIM = {
     ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = keys([[0, 0], [0.3 + k * .03, 0.06], [0.45 + k * .04, -0.12], [0.7, 0.03], [1, 0]], u) * (1 + k * 0.3));
     p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22 + keys([[0, 0], [0.4, 0], [0.5, 14], [0.8, 14], [1, 0]], u), y: GROUND_F - keys([[0, 0], [0.38, 0], [0.44, 10], [0.5, 0], [1, 0]], u), a: 0 }, phase: 0, speed: 0 };
     return p; } },
+  spit: { loop: false, dur: 0.9, hitAt: 0.44, pose(t) {
+    const u = t / 0.9, p = basePose();
+    // rears back with the jaws gaping, then thrusts the head forward and spits
+    p.rx = keys([[0, 0], [0.36, -10], [0.5, 14], [0.64, 10], [1, 0]], u);
+    p.ry = keys([[0, 1], [0.36, -4], [0.5, 3], [1, 1]], u);
+    p.rot.root = keys([[0, 0], [0.36, -0.08], [0.5, 0.06], [1, 0]], u);
+    p.rot.chest = keys([[0, 0], [0.36, -0.05], [0.5, 0.04], [1, 0]], u);
+    p.rot.neck = keys([[0, 0], [0.36, -0.38], [0.5, 0.26], [0.64, 0.16], [1, 0]], u);
+    p.rot.head = keys([[0, 0], [0.36, -0.22], [0.5, 0.14], [0.64, 0.04], [1, 0]], u);
+    p.rot.jaw = keys([[0, 0], [0.3, 0.25], [0.44, 0.6], [0.6, 0.55], [0.74, 0], [1, 0]], u);
+    p.rot.nArm = keys([[0, 0], [0.36, 0.3], [0.5, -0.25], [1, 0]], u); p.rot.nHand = keys([[0, 0], [0.36, 0.25], [0.5, -0.2], [1, 0]], u);
+    p.rot.fArm = keys([[0, 0], [0.38, 0.28], [0.52, -0.22], [1, 0]], u); p.rot.fHand = keys([[0, 0], [0.38, 0.22], [0.52, -0.18], [1, 0]], u);
+    ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = keys([[0, 0], [0.36 + k * .03, 0.06], [0.52 + k * .04, -0.09], [0.75, 0.02], [1, 0]], u) * (1 + k * 0.3));
+    p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22, y: GROUND_F, a: 0 }, phase: 0, speed: 0 };
+    return p; } },
   hit: { loop: false, dur: 0.42, pose(t) {
     const u = t / 0.42, p = basePose(), k = keys([[0, 0], [0.12, 1], [0.45, 0.45], [1, 0]], u);
     p.rx = -10 * k; p.ry = 3 * k + 1; p.rot.root = -0.1 * k; p.rot.chest = -0.06 * k; p.rot.neck = -0.2 * k; p.rot.head = -0.18 * k + 0.1 * Math.sin(u * 20) * (1 - u);
@@ -207,9 +222,15 @@ function blend(a, b, t) {
 const mixF = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), a: lerp(a.a, b.a, t), down: b.down });
 
 // one animated unit: state machine + blending + IK
+// where the mouth tip is right now, in the coordinates of container `to`
+function mouthPos(u, to) {
+  const d = u.rig.d; if (!d.mouth) return null; const [x, y] = ap(u.rig.M[u.rig.B.head], d.mouth[0], d.mouth[1]);
+  return to.toLocal(u.rig.body.toGlobal(new PIXI.Point(x, y)));
+}
 class Unit {
   constructor(data, color, scale) { this.rig = new Rig(data, color, scale); this.state = 'idle'; this.t = 0; this.prev = null; this.blendT = 1; this.onEvent = () => { }; this.lastPh = 0; this.queue = null; }
   play(state, after) {
+    if (state === 'attack' && this.rig.d.attack) state = this.rig.d.attack;   // e.g. the Dilophosaurus spits
     if (this.state === 'death' && state !== 'idle') return;
     this.prev = this.cur || ANIM[this.state].pose(this.t); this.state = state; this.t = 0; this.blendT = 0; this.fired = false; this.landed = false; this.queue = after || null;
   }

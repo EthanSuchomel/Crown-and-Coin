@@ -1,4 +1,4 @@
-<title>Megaraptor Animation Test</title>
+<title>__NAME__ Animation Test</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
@@ -25,7 +25,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .stage canvas{display:block;width:100%;height:100%}
 .old{position:absolute;inset:0;overflow:hidden}
 .ground{position:absolute;inset:0;background-color:#35632a;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.5px),radial-gradient(rgba(0,0,0,.12) 1.5px,transparent 2px);background-size:22px 22px,37px 37px}
-.oldu{position:absolute;left:50%;bottom:44px;width:340px;aspect-ratio:350/163;transform:translateX(-50%);background-repeat:no-repeat;background-size:1300% 100%}
+.oldu{position:absolute;left:50%;bottom:44px;width:340px;aspect-ratio:__OLDAR__;transform:translateX(-50%);background-repeat:no-repeat;background-size:__OLDN__00% 100%}
 .oldsh{position:absolute;left:50%;bottom:36px;width:220px;height:22px;transform:translateX(-50%);border-radius:50%;background:rgba(0,0,0,.28);filter:blur(4px)}
 .notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
@@ -36,7 +36,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:520px){.stage{height:240px}.oldu{width:250px;bottom:34px}.oldsh{width:160px;bottom:28px}button{padding:8px 11px}}
 </style>
 <div class="wrap">
-  <h1>Megaraptor animation test</h1>
+  <h1>__NAME__ animation test</h1>
   <p class="lead">On top, the arena's current sprite sheet. Below, the new version, built from two OpenArt pictures made for rigging: one with every limb drawn clear, and one with the near legs and arm painted out, so there is real body behind every joint. Pick a move, or watch two fight.</p>
   <div class="bar" role="group" aria-label="Move">
     <span class="lbl">Move</span>
@@ -56,7 +56,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <button id="red" aria-pressed="false">Red side</button>
   </div>
   <div class="panels">
-    <section class="pan"><h2><b>Now</b><span>sprite sheet: 13 drawn frames</span></h2>
+    <section class="pan"><h2><b>Now</b><span>sprite sheet: __OLDN__ drawn frames</span></h2>
       <div class="stage" id="oldStage"><div class="ground" id="oldGround"></div><div class="old" id="oldBox"></div></div></section>
     <section class="pan"><h2><b>New</b><span>skeleton: 19 bones, 6 parts, no frames</span></h2>
       <div class="stage" id="newStage"></div></section>
@@ -85,11 +85,11 @@ oldMake(1); oldSetColor();
 function oldUpdate(e,dt,dir,baseX){
   e.t+=dt; let f=0, x=0, op=1, rot=0;
   if(e.state==='walk'||e.state==='run'){ const cyc=e.state==='run'?0.5:0.8; f=1+Math.floor((e.t/cyc*8)%8); }
-  else if(e.state==='attack'){ const u=e.t/0.6; if(u>=1){ e.state='idle'; e.t=0; } else { f=9+Math.min(3,Math.floor(u*4)); x=Math.sin(u*Math.PI)*24; } }
+  else if(e.state==='attack'){ const u=e.t/0.6; if(u>=1){ e.state='idle'; e.t=0; } else { f=Math.min(__OLDN__-1,9+Math.min(3,Math.floor(u*4))); x=Math.sin(u*Math.PI)*24; } }
   else if(e.state==='hit'){ const u=e.t/0.3; if(u>=1){ e.state='idle'; e.t=0; } x=-Math.sin(u*Math.PI)*6; }
   else if(e.state==='death'){ const u=Math.min(1,e.t/0.8); op=1-u*0.85; }
   else { f=0; }
-  const s=e.u.style; s.backgroundPosition=`${f/12*100}% 0`;
+  const s=e.u.style; s.backgroundPosition=`${f/(__OLDN__-1)*100}% 0`;
   s.transform=`translateX(calc(-50% + ${baseX+x*dir}px)) scaleX(${dir})`+(e.state==='idle'?` translateY(${Math.sin(e.t*2.4)*1.5}px)`:'');
   s.opacity=op; s.filter=e.state==='hit'&&e.t<0.12?'brightness(2.2)':'none';
   e.sh.style.transform=`translateX(calc(-50% + ${baseX+x*dir}px))`; e.sh.style.opacity=op;
@@ -131,15 +131,30 @@ function layout(){
 function spawnDust(x,y,s,n,big){ for(let k=0;k<n;k++){ const p=new PIXI.Sprite(dot); p.anchor.set(.5); p.tint=0xcdbf94; p.alpha=.55; const sz=(big?26:14)*s*(0.6+Math.random()*.6); p.width=p.height=sz; p.position.set(x+(Math.random()-.5)*20*s,y-Math.random()*4*s); fx.addChild(p); parts.push({p,vx:(Math.random()-.5)*60*s,vy:-(20+Math.random()*40)*s,life:0.55+Math.random()*.35,t:0,grow:1.8,fade:.55}); } }
 function spawnSparks(x,y,s,dir){ for(let k=0;k<14;k++){ const p=new PIXI.Sprite(dot); p.anchor.set(.5); p.tint=k%3?0xfff1a8:0xffffff; p.blendMode=PIXI.BLEND_MODES.ADD; p.width=p.height=(6+Math.random()*8)*s; p.position.set(x,y); fx.addChild(p); const a=(Math.random()-.5)*2.2+(dir>0?0:Math.PI), v=(160+Math.random()*260)*s; parts.push({p,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60*s,life:0.25+Math.random()*.2,t:0,grow:.4,fade:1,grav:500*s}); }
   for(let k=0;k<6;k++){ const p=new PIXI.Sprite(dot); p.anchor.set(.5); p.tint=0x7a1010; p.alpha=.9; p.width=p.height=(5+Math.random()*6)*s; p.position.set(x,y); fx.addChild(p); const a=(Math.random()-.5)*1.4+(dir>0?0:Math.PI), v=(80+Math.random()*140)*s; parts.push({p,vx:Math.cos(a)*v,vy:Math.sin(a)*v-120*s,life:0.6,t:0,grow:1,fade:.9,grav:700*s}); } }
+let shots=[];
+function spawnSplat(x,y,s){ for(let k=0;k<16;k++){ const p=new PIXI.Sprite(dot); p.anchor.set(.5); p.tint=k%3?0xc6f25a:0xf0ffb0; p.width=p.height=(6+Math.random()*10)*s; p.position.set(x,y); fx.addChild(p); const a=Math.random()*Math.PI*2, v=(80+Math.random()*220)*s; parts.push({p,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80*s,life:0.45+Math.random()*.2,t:0,grow:.7,fade:.95,grav:700*s}); } }
+function shotsTick(dt){ for(let i=shots.length-1;i>=0;i--){ const q=shots[i]; q.t+=dt; const k=Math.min(1,q.t/q.dur);
+  q.g.position.set(q.x0+(q.tx-q.x0)*k, q.y0+(q.ty-q.y0)*k-Math.sin(k*Math.PI)*40*q.s); q.g.rotation+=dt*8;
+  if(Math.random()<0.6){ const p=new PIXI.Sprite(dot); p.anchor.set(.5); p.tint=0xd8ff80; p.alpha=.8; p.width=p.height=9*q.s; p.position.copyFrom(q.g.position); fx.addChild(p); parts.push({p,vx:0,vy:10*q.s,life:0.25,t:0,grow:.5,fade:.6}); }
+  if(k>=1){ fx.removeChild(q.g); q.g.destroy({children:true}); shots.splice(i,1); q.u._splat={x:q.tx,y:q.ty}; onEvent(q.u,'strike'); q.u._splat=null; } } }
 function showNum(x,y,txt,s){ const t=new PIXI.Text(txt,{fontFamily:'Georgia,serif',fontWeight:'700',fontSize:Math.round(30*s+8),fill:'#ffe8a0',stroke:'#3a1a05',strokeThickness:5}); t.anchor.set(.5); t.position.set(x,y); fx.addChild(t); nums.push({t,life:0.9,age:0,vy:-70*s}); }
 function onEvent(u,ev,leg){
   const s=u.rig.scale;
   if(ev==='step'){ const fx0=(leg==='n'?HIP_N+u.cur.feet.n.x:HIP_F+u.cur.feet.f.x)-224; spawnDust(u.wrap.x+fx0*s*u.dir,u.wrap.y,s,mode==='run'?4:2,false); if(mode==='run') shake=Math.max(shake,1.5); }
   if(ev==='land'){ spawnDust(u.wrap.x+40*s*u.dir,u.wrap.y,s,14,true); shake=Math.max(shake,9); }
+  if(ev==='strike'&&u.rig.d.attack==='spit'&&!u._splat){
+    // a glob of venom flies from the mouth and splashes on the target
+    const m=mouthPos(u,fx), foe=mode==='fight'?units[1-u.side]:null;
+    const tx=foe?foe.wrap.x-40*s*foe.dir:m.x+220*s*u.dir, ty=foe?foe.wrap.y-120*s:m.y+30*s;
+    const g=new PIXI.Container(); const glow=new PIXI.Sprite(dot); glow.anchor.set(.5); glow.tint=0xe8ff70; glow.blendMode=PIXI.BLEND_MODES.ADD; glow.width=glow.height=46*s; const ball=new PIXI.Graphics(); ball.lineStyle(3*s,0x18300a).beginFill(0xc6f25a).drawEllipse(0,0,13*s,9*s).endFill().lineStyle(0).beginFill(0xf4ffd0).drawCircle(4*s,-3*s,3*s).endFill(); g.addChild(glow,ball); g.position.set(m.x,m.y); fx.addChild(g);
+    shots.push({g,x0:m.x,y0:m.y,tx,ty,t:0,dur:0.32,u,s});
+    for(let k=0;k<6;k++){ const p=new PIXI.Sprite(dot); p.anchor.set(.5); p.tint=0x9be15d; p.width=p.height=(5+Math.random()*6)*s; p.position.set(m.x,m.y); fx.addChild(p); const a=(Math.random()-.5)*0.8+(u.dir>0?0:Math.PI), v=(120+Math.random()*160)*s; parts.push({p,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40*s,life:0.3,t:0,grow:.6,fade:.9,grav:600*s}); }
+    return;
+  }
   if(ev==='strike'){
     const foe=mode==='fight'?units[1-u.side]:null;
-    const hx=u.wrap.x+(150*s)*u.dir, hy=u.wrap.y-118*s;
-    freeze=0.07; shake=Math.max(shake,6); spawnSparks(hx,hy,s,u.dir);
+    const hx=u._splat?u._splat.x:u.wrap.x+(150*s)*u.dir, hy=u._splat?u._splat.y:u.wrap.y-118*s;
+    freeze=0.07; shake=Math.max(shake,6); if(u._splat) spawnSplat(hx,hy,s); else spawnSparks(hx,hy,s,u.dir);
     if(foe){ foe.hp--; showNum(foe.wrap.x,foe.wrap.y-200*s,'-12',s); foe.flash=1; foe.knock=1; foe.play(foe.hp<=0?'death':'hit'); if(foe.hp<=0) fightOver=1.8; }
     else showNum(hx,hy-60*s,'-12',s);
   }
@@ -179,9 +194,10 @@ app.ticker.add(()=>{
   // old sheet
   if(mode==='fight'){ oldFightT+=dt; const k=Math.floor(oldFightT/0.9)%2; oldEls.forEach((e,i)=>{ if(fightT<0&&e.state==='idle'&&i===(turn+1)%2){} }); }
   oldEls.forEach((e,i)=>{ const dir=mode==='fight'&&i?-1:1; const off=mode==='fight'?(i?1:-1)*Math.min(W*0.2,190):0; oldUpdate(e,dt,dir,off); });
-  if(mode==='fight'){ const aU=units[0], bU=units[1]; oldEls.forEach((e,i)=>{ const u=units[i]; if(u&&u.state!==e.lastS){ e.lastS=u.state; e.state=u.state==='walk'?'walk':u.state; e.t=0; } }); }
+  if(mode==='fight'){ const aU=units[0], bU=units[1]; oldEls.forEach((e,i)=>{ const u=units[i]; if(u&&u.state!==e.lastS){ e.lastS=u.state; e.state=u.state==='spit'?'attack':u.state; e.t=0; } }); }
   if(freeze>0){ freeze-=dt; app.renderer.render(app.stage); return; }   // hit stop: everything holds for a moment
   if(mode==='fight') fightTick(dt);
+  shotsTick(dt);
   for(const u of units){
     const pose=u.update(dt), s=u.rig.scale;
     // the ground scrolls under a unit walking or running in place
