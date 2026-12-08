@@ -186,6 +186,15 @@ function legIK(rig, pose, thigh, shin, foot, tx, ty, footAng, lim) {
   pose.rot[foot] = footAng - (parentRot + pose.rot[thigh] + pose.rot[shin]);
 }
 
+// a digitigrade leg (thigh, shin, the long ankle bone, toes): the toes are planted at (tx, ty); the ankle bone leans by
+// `tilt` from its rest angle (toes trail behind when the foot lifts), and the thigh and shin reach the ankle
+function legIK3(rig, pose, thigh, shin, meta, foot, tx, ty, footAng, lim) {
+  const bs = rig.bones, M_ = bs[rig.B[meta]].p, F_ = bs[rig.B[foot]].p, m = [F_[0] - M_[0], F_[1] - M_[1]];
+  const tilt = footAng * 0.85, c = Math.cos(tilt), s = Math.sin(tilt);
+  const hx = tx - (c * m[0] - s * m[1]), hy = ty - (s * m[0] + c * m[1]);
+  legIK(rig, pose, thigh, shin, meta, hx, hy, tilt, lim);
+  pose.rot[foot] = footAng * 0.5 - tilt;
+}
 // ---- the animations ----
 // every state returns a pose for time t (seconds since it began); the controller blends between states
 let GROUND_N = 158, GROUND_F = 163;   // ankle heights when planted (rig units); set from the rig's data
@@ -335,8 +344,13 @@ class Unit {
     // footfalls (for dust)
     if (pose.feet.speed > 0) { const ph = pose.feet.phase; if (ph < this.lastPh) this.onEvent('step', 'n'); if (this.lastPh < 0.5 && ph >= 0.5) this.onEvent('step', 'f'); this.lastPh = ph; }
     const r = this.rig;
+    if (r.B.nMeta !== undefined) {
+      legIK3(r, pose, 'nThigh', 'nShin', 'nMeta', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
+      legIK3(r, pose, 'fThigh', 'fShin', 'fMeta', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);
+    } else {
     legIK(r, pose, 'nThigh', 'nShin', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
-    legIK(r, pose, 'fThigh', 'fShin', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);   // the far thigh can't fold up past the back
+    legIK(r, pose, 'fThigh', 'fShin', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);
+    }   // the far thigh can't fold up past the back
     r.solve(pose); r.skin();
     return pose;
   }

@@ -45,6 +45,7 @@ arm=keep_big(nm&M['nearArm']); leg=keep_big(((nm&M['nearLeg'])|(nm&M['nearThigh'
 KX,KY=C['knee']   # the knee bends smoothly (skinned), so the shin keeps its whole top
 def smooth(m,r=2):
     m=ndimage.binary_opening(m,iterations=r); m=ndimage.binary_closing(m,iterations=r); return keep_big(ndimage.binary_fill_holes(m),60)
+if C.get('kneeTrimR'): leg&=~((ys<KY-6)&((xs-KX)**2+(ys-KY)**2>C['kneeTrimR']**2))   # no corner of the shin's top can poke out behind the thigh
 leg=smooth(leg); arm=smooth(ndimage.binary_closing(arm,iterations=3),3)
 la_,na_=ndimage.label(arm)
 if na_>1: arm=la_==(np.argmax(ndimage.sum(arm,la_,range(1,na_+1)))+1)
@@ -53,6 +54,27 @@ ARM_CUT=C['armCut']
 fleg=keep_big(M['farLeg']&fa&(ys>=C['farLegTopY']),40)
 # like the near shin, the far shin's top is a disc round its knee (hidden under the belly), so it turns in place
 FKX,FKY=C['farKnee']; fleg&=~((ys<FKY)&((xs-FKX)**2+(ys-FKY)**2>C['farKneeR']**2)); fleg=smooth(fleg)
+if C.get('farLegFromOutline'):
+    lumb_=body[...,:3].astype(int)@np.array([.3,.59,.11])
+    poly=M['farLeg']; xs_in=np.where(poly.any(0))[0]; x0_,x1_=xs_in.min()-25,xs_in.max()+25
+    ytop=int(min(p_[1] for p_ in PARTS['farLeg']))-40
+    yo=np.full(W,-1)
+    for x in range(x0_,x1_):   # the belly's lower outline in the body picture (painted-out), per column
+        run=[y for y in range(ytop,H-3) if ba[y,x] and lumb_[y,x]<60 and lumb_[y-3,x]>130]
+        yo[x]=run[0] if run else -1
+    xs_g=np.array([x for x in range(x0_,x1_) if yo[x]>0])
+    yo_s=np.interp(np.arange(W),xs_g,yo[xs_g])
+    yo_s=ndimage.median_filter(yo_s,size=9).astype(int)
+    below=(ys>yo_s[None,:]+2)&(xs>=x0_)&(xs<x1_)
+    fleg=keep_big(poly&fa&(ys>yo_s[None,:]+C.get('farLegSkip',2)),40); fleg=smooth(fleg)
+    lab_f,nf=ndimage.label(fleg)
+    if nf>1: fleg=lab_f==(np.argmax(ndimage.sum(fleg,lab_f,range(1,nf+1)))+1)
+    # a rounded cap of leg texture tucked up behind the belly, centred where the leg leaves the body
+    yy=int(np.median(yo_s[xs_in]))+8; row=np.where(fleg[yy])[0]
+    FKX,FKY=int(row.mean()),yy; R_=int((row.max()-row.min())/2)+3
+    print('far knee',FKX,FKY,'r',R_)
+    FARCAP=((xs-FKX)**2+(ys-FKY)**2<=R_**2)&~fleg&(ys<FKY+R_)
+    BODY_KEEP_BELLY=yo_s; BELOW=below
 lab_f,nf=ndimage.label(fleg)
 if nf>1: fleg=lab_f==(np.argmax(ndimage.sum(fleg,lab_f,range(1,nf+1)))+1)   # one piece: no stray chips
 # behind the far leg: a darker copy of the near thigh's lower part, its tip at the far knee, so a swinging far leg
@@ -95,14 +117,27 @@ for n,m in [('nearThigh',thigh),('nearLeg',leg),('nearArm',arm),('farLeg',fleg),
         ax,ay=BP['fArm']; R_=C['farShoulderR']; dsc=((xs-ax)**2+(ys-ay)**2<=R_**2)&~m
         col_=np.median(full[m&(ys<ay+40)][:,:3],axis=0)*0.9; a2[dsc,:3]=col_.astype(np.uint8); a2[dsc,3]=255
         rim_=((xs-ax)**2+(ys-ay)**2<=R_**2)&((xs-ax)**2+(ys-ay)**2>(R_-2)**2)&~m; a2[rim_,:3]=(30,20,12)
+    if n=='farLeg' and C.get('farLegFromOutline'):
+        for dy in (R_+4,R_+10,R_+18,R_+26):
+            src_=np.roll(full,-dy,axis=0); ok=FARCAP&np.roll(fleg,-dy,axis=0)&~(a2[...,3]>0); a2[ok]=src_[ok]
+        rest_=FARCAP&~(a2[...,3]>0); a2[rest_,:3]=np.median(full[fleg&(ys>FKY)&(ys<FKY+40)][:,:3],axis=0).astype(np.uint8); a2[rest_,3]=255
+        m=m|FARCAP
     if n=='farLeg':
         a2[m,:3]=(a2[m,:3]*C['farLegShade']).astype(np.uint8)   # the far leg a shade darker: it's further away, and its joins read as shadow
-        put=FTM&~m; a2[put]=FT[put]
+        put=FTM&~m
+        if C.get('farLegFromOutline'): put&=~BELOW   # the far thigh stays hidden inside the body at rest
+        a2[put]=FT[put]
+    # close pinholes and hairline gaps inside the part, filled with the neighbouring colour
+    al_=a2[...,3]>0; cl_=ndimage.binary_fill_holes(ndimage.binary_closing(al_,iterations=(5 if n=='farLeg' else 2)))&~al_
+    if cl_.any():
+        _,(iy,ix)=ndimage.distance_transform_edt(~al_,return_indices=True)
+        a2[cl_]=a2[iy[cl_],ix[cl_]]; a2[cl_,3]=255
     layers[n]=a2
 STUBM=STUB[0]
 # the body: the painted-out picture, minus anything of the far limbs that lies outside it
 bb=body.copy()
-bb[M['farLeg']&(ys>C['bodyFarLegY'])]=0
+if C.get('farLegFromOutline'): bb[BELOW&(ys<H)]=0   # the body keeps its belly outline
+else: bb[M['farLeg']&(ys>C['bodyFarLegY'])]=0
 bb[M['farArm']&C['bodyFarArm'](xs,ys)]=0
 if C.get('eraseArmCut',True): bb[pm(ARM_CUT)]=0
 # the lower jaw: its own piece. The upper teeth stay on the head. Behind it, the body gets the inside of the mouth.
@@ -156,11 +191,28 @@ def wf(layer,x,y):
         if C.get('thighHipBlend') and y<C['thighHipBlend'][1]:   # its unoutlined top stays with the hip, so it never slides over the body
             k=sm(*C['thighHipBlend'],y); return {'root':1-k,'nThigh':k} if k>0.01 else {'root':1}
         dk=math.hypot(x-KX,y-KY); k=0.5*(1-sm(0,26,dk)); return {'nThigh':1-k,'nShin':k} if k>0.01 else {'nThigh':1}
+    if layer=='nearLeg' and 'hock' in C:
+        hx_,hy_=C['hock']
+        if y>=C['nearFootY']: return {'nFoot':1}
+        if y>hy_+10: return {'nMeta':1}
+        if y>hy_-10: k=sm(hy_-10,hy_+10,y); return {'nShin':1-k,'nMeta':k}
+        dk=math.hypot(x-KX,y-KY)
+        if y<KY+10 and dk<40: k=sm(6,40,dk); return {'nShin':1-k*0.6,'nThigh':k*0.6} if k>0.01 else {'nShin':1}
+        return {'nShin':1}
     if layer=='nearLeg':
         if y>=C['nearFootY']: return {'nFoot':1}
         dk=math.hypot(x-KX,y-KY)
         if y<KY+10 and dk<40: k=sm(6,40,dk); return {'nShin':1-k*0.6,'nThigh':k*0.6} if k>0.01 else {'nShin':1}   # the top of the shin follows the thigh: a soft knee
         return {'nShin':1}
+    if layer=='farLeg' and 'farHock' in C:
+        hx_,hy_=C['farHock']
+        if y>=C['farFootY']: return {'fFoot':1}
+        if FTM[min(H-1,y),min(W-1,x)] and not fleg[min(H-1,y),min(W-1,x)]: return {'fThigh':1}
+        if y>hy_+10: return {'fMeta':1}
+        if y>hy_-10: k=sm(hy_-10,hy_+10,y); return {'fShin':1-k,'fMeta':k}
+        if C.get('farKneeSoft') and y<FKY+C['farKneeSoft']:
+            k=sm(FKY-6,FKY+C['farKneeSoft'],y); return {'fThigh':1-k,'fShin':k} if k<0.99 else {'fShin':1}
+        return {'fShin':1}
     if layer=='farLeg':
         if y>=C['farFootY']: return {'fFoot':1}
         if C.get('farKneeSoft') and y<FKY+C['farKneeSoft'] and fleg[min(H-1,y),min(W-1,x)]:   # a soft far knee: the top of the shin follows the thigh
