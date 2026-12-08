@@ -13,7 +13,7 @@ BONES = [
  ('root',(472,205),None), ('chest',(660,215),'root'), ('neck',(760,175),'chest'), ('head',(830,115),'neck'), ('jaw',(835,143),'head'),
  ('tail1',(390,200),'root'), ('tail2',(290,190),'tail1'), ('tail3',(180,185),'tail2'), ('tail4',(70,183),'tail3'),
  ('nThigh',(472,205),'root'), ('nShin',(470,298),'nThigh'), ('nMeta',(399,362),'nShin'), ('nFoot',(404,425),'nMeta'),
- ('fThigh',(567,205),'root'), ('fShin',(565,298),'fThigh'), ('fMeta',(494,362),'fShin'), ('fFoot',(499,425),'fMeta'),
+ ('fThigh',(589,205),'root'), ('fShin',(587,298),'fThigh'), ('fMeta',(516,362),'fShin'), ('fFoot',(521,425),'fMeta'),
  ('nArm',(691,218),'chest'), ('nHand',(722,268),'nArm'), ('fArm',(752,226),'chest'), ('fHand',(790,275),'fArm'),
 ]
 SPINE = [('tail4',70),('tail3',180),('tail2',290),('tail1',390),('root',472),('chest',660),('neck',760),('head',830)]
@@ -21,7 +21,7 @@ K = 0.5
 LOWER_JAW = [(830,140),(850,142),(880,146),(910,150),(930,150),(933,158),(915,163),(870,164),(840,161),(828,150)]
 C = dict(
  thighSeed=(230,472), knee=(470,298), hock=(399,362), farHock=(576,352), legFromThighY=270, nearFootY=421,
- farLegTopY=262, bodyFarLegY=280, farKnee=(622,281), farLegFromOutline=True, farLegFromNear=(95,0), footOff=16, footOffF=-14, farLegSkip=7, farKneeR=30, farFootY=421,
+ farLegTopY=262, bodyFarLegY=280, farKnee=(622,281), farLegFromOutline=True, farLegFromNear=(117,0), footOff=16, footOffF=-14, farLegSkip=7, farKneeR=30, farFootY=421,
  thighFeatherY=182, armFeatherY=232, nHandBlend=(256,280), fHandBlend=(262,288),
  thighRegGrow=2, eraseArmCut=False, farShoulderR=17, armBall=None, farKneeSoft=26, kneeFillR=22, kneeTrimR=30,
  armCut=[(735,248),(752,224),(785,224),(815,250),(822,325),(735,325)], farArmFree=lambda xs,ys:(xs>785), bodyFarArm=lambda xs,ys:(ys>242),
