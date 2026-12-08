@@ -134,6 +134,18 @@ for n,m in [('nearThigh',thigh),('nearLeg',leg),('nearArm',arm),('farLeg',fleg),
         a2[cl_]=a2[iy[cl_],ix[cl_]]; a2[cl_,3]=255
     layers[n]=a2
 STUBM=STUB[0]
+if C.get('farLegFromNear'):
+    # the far leg is the near leg itself (thigh, shin and foot), moved to the far hip and a shade darker, so both
+    # legs match; it sits behind the body, so only what hangs below the belly shows
+    FDX,FDY=C['farLegFromNear']
+    def shift(a,dx,dy):
+        o=np.zeros_like(a); o[max(0,dy):H+min(0,dy),max(0,dx):W+min(0,dx)]=a[max(0,-dy):H-max(0,dy),max(0,-dx):W-max(0,dx)]; return o
+    fl=np.zeros_like(full)
+    for nn in ('nearLeg','nearThigh'):
+        sh=shift(layers[nn],FDX,FDY); put=sh[...,3]>0; fl[put]=sh[put]
+    fl[...,3]=np.where(fl[...,3]>0,255,0).astype(np.uint8)
+    fl[...,:3]=(fl[...,:3]*C.get('farLegShade',0.8)).astype(np.uint8)
+    layers['farLeg']=fl
 # the body: the painted-out picture, minus anything of the far limbs that lies outside it
 bb=body.copy()
 if C.get('farLegFromOutline'): bb[BELOW&(ys<H)]=0   # the body keeps its belly outline
@@ -180,6 +192,10 @@ def spine_w(x):
         if x<=xc: t=(x-xa)/(xc-xa); return {a:1-t,c:t}
     return {'head':1}
 def wf(layer,x,y):
+    if layer=='farLeg' and C.get('farLegFromNear'):   # same weights as the near leg, on the far bones
+        FDX,FDY=C['farLegFromNear']; x2,y2=x-FDX,y-FDY
+        lay='nearThigh' if thigh[min(H-1,max(0,y2)),min(W-1,max(0,x2))] else 'nearLeg'
+        w=wf(lay,x2,y2); return {('f'+b[1:] if b[0]=='n' and b[1].isupper() else b):v for b,v in w.items()}
     sm=lambda e0,e1,v: (lambda t: t*t*(3-2*t))(min(1,max(0,(v-e0)/(e1-e0))))
     if layer=='jaw': return {'jaw':1}
     if layer=='mouth':
@@ -252,6 +268,6 @@ for n,depth in ORDER:
     m=mesh(n,layers[n],4 if n in ('jaw','mouth') else 8); res['layers'].append({'name':n,'depth':depth,**m}); res['tex'][n]={'blue':png(layers[n]),'red':png(red(layers[n]))}
     Image.fromarray(layers[n]).save(D+f'part_{RG.NAME}_{n}.png'); print(n,len(m['v']),'verts')
 # where the feet stand (rig units)
-res['feet']={'hipN':BP['nThigh'][0]*K,'hipF':BP['fThigh'][0]*K,'groundN':C['ground'][0]*K,'groundF':C['ground'][1]*K,'pivot':[C['pivot'][0]*K,C['pivot'][1]*K]}
+res['feet']={'hipN':BP['nThigh'][0]*K,'hipF':BP['fThigh'][0]*K,'groundN':C['ground'][0]*K,'groundF':C['ground'][1]*K,'pivot':[C['pivot'][0]*K,C['pivot'][1]*K],'off':C.get('footOff',0)}
 res['attack']=C.get('attack','attack'); res['mouth']=[C['mouthTip'][0]*K,C['mouthTip'][1]*K] if C.get('mouthTip') else None
 json.dump(res,open(sys.argv[1],'w'),separators=(',',':'))
