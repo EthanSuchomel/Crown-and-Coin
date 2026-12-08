@@ -26,9 +26,28 @@ BI={b[0]:i for i,b in enumerate(BONES)}; BP={b[0]:b[1] for b in BONES}
 GROUND={'nh':518,'fh':495,'nf':515,'ff':505}
 thigh=masks['thigh']; nhleg=masks['nhleg']; nfleg=masks['nfleg']
 # far legs: what hangs below their cut line in the body picture, plus ~20 px tucked up behind the body
-fh_cut=line([(200,326),(260,333),(330,352)]); ff_cut=line([(620,352),(660,342),(700,335),(745,343)])
+fh_cut=line([(200,326),(260,333),(330,352)]); ff_cut=line([(620,372),(660,364),(700,352),(745,346)])
 fhp=pm([(200,300),(335,300),(335,534),(200,534)]); ffp=pm([(615,300),(795,300),(835,534),(615,534)])
-fhleg=ba&fhp&(ys>fh_cut[None,:]-20); ffleg=ba&ffp&(ys>ff_cut[None,:]-20)&~pm([(800,300),(953,300),(953,360),(800,360)])
+def far_leg(poly,cut,capH=22):
+    # the leg below its cut line (along the belly outline), plus a dome of its own skin tucked up behind the body
+    leg=ba&poly&(ys>cut[None,:]+1)
+    lb_,n_=ndimage.label(leg); leg=lb_==(np.argmax(ndimage.sum(leg,lb_,range(1,n_+1)))+1)
+    a=body0.copy(); a[~leg]=0
+    cols=np.where(leg.any(0))[0]; tops={x:np.where(leg[:,x])[0].min() for x in cols}
+    row=[x for x in cols if tops[x]<=int(cut[x])+4]; x0,x1=min(row),max(row); cx=(x0+x1)/2; rx=(x1-x0)/2+1
+    dome=np.zeros((H,W),bool)
+    for x in range(x0,x1+1):
+        h=capH*np.sqrt(max(0,1-((x-cx)/rx)**2)); yb=int(cut[x])+2; dome[max(0,int(yb-h)):yb,x]=True
+    dome&=~leg
+    inner=ndimage.binary_erosion(leg,iterations=3)
+    _,(iy,ix)=ndimage.distance_transform_edt(~inner,return_indices=True)
+    sy=np.clip(ys+capH+4,0,H-1); sx=np.broadcast_to(xs,(H,W))
+    ok=inner[sy,sx]
+    a[dome&ok]=body0[sy,sx][dome&ok]
+    nd=dome&~ok; a[nd]=body0[iy[nd],ix[nd]]
+    a[dome,3]=255
+    return a
+FH=far_leg(fhp,fh_cut); FF=far_leg(ffp,ff_cut)
 body=body0.copy(); body[ba&fhp&(ys>fh_cut[None,:])]=0; body[ba&ffp&(ys>ff_cut[None,:])]=0
 def clean(m):
     lb,n=ndimage.label(m); return lb==(np.argmax(ndimage.sum(m,lb,range(1,n+1)))+1) if n>1 else m
@@ -40,9 +59,10 @@ def take(src,m,feather_top=None):
         d=ndimage.distance_transform_edt(m); f=np.clip(d/7.0,0,1); top=ys<feather_top
         a[...,3]=np.where(m&top,(f*255).astype(np.uint8),a[...,3])
     return a
+KX,KY=BP['nShin']; KNEETRIM=~((ys<KY+8)&(xs>KX-60)&((xs-KX)**2+(ys-KY)**2>30**2)&(xs>KX))
 layers={
- 'farHind':take(body0,clean(fhleg)),'farFront':take(body0,clean(ffleg)),'body':body,
- 'nearHind':take(full,clean(nhleg|(fa&~thigh&pm([(300,300),(445,300),(445,400),(300,400)])&(ys>masks['belly'][None,:]-16)&ndimage.binary_dilation(nhleg,iterations=18)))),'nearThigh':take(full,thigh,feather_top=200),'nearFront':take(full,clean(nfleg),feather_top=305),
+ 'farHind':FH,'farFront':FF,'body':body,
+ 'nearHind':take(full,KNEETRIM&clean(nhleg|(fa&~thigh&pm([(300,300),(445,300),(445,400),(300,400)])&(ys>masks['belly'][None,:]-16)&ndimage.binary_dilation(nhleg,iterations=18)))),'nearThigh':take(full,thigh,feather_top=200),'nearFront':take(full,clean(nfleg),feather_top=305),
 }
 for n,a2 in layers.items():   # close hairline gaps inside each part with the neighbouring colour
     al_=a2[...,3]>0; cl_=ndimage.binary_fill_holes(ndimage.binary_closing(al_,iterations=3))&~al_
@@ -50,7 +70,7 @@ for n,a2 in layers.items():   # close hairline gaps inside each part with the ne
         _,(iy,ix)=ndimage.distance_transform_edt(~al_,return_indices=True); a2[cl_]=a2[iy[cl_],ix[cl_]]; a2[cl_,3]=255
 for n in ('farHind','farFront'): layers[n][...,:3]=(layers[n][...,:3]*0.86).astype(np.uint8)   # further away
 ORDER=['farHind','farFront','body','nearHind','nearThigh','nearFront']
-HEAD=pm([(575,0),(953,0),(953,400),(720,400),(690,330),(640,300),(600,275),(575,240)])
+HEAD=pm([(555,0),(953,0),(953,400),(720,400),(690,330),(640,300),(600,278),(565,262),(555,240)])
 SPINE=[('tail4',35),('tail3',105),('tail2',185),('tail1',270),('root',345),('chest',560),('neck',645),('head',700)]
 def spine_w(x):
     if x<=SPINE[0][1]: return {SPINE[0][0]:1}
@@ -70,7 +90,7 @@ def wf(layer,x,y):
     if layer=='nearThigh':
         dk=math.hypot(x-BP['nShin'][0],y-BP['nShin'][1]); k=0.5*(1-sm(0,26,dk)); return {'nThigh':1-k,'nShin':k} if k>0.01 else {'nThigh':1}
     if layer=='nearHind': return limb(x,y,'nThigh','nShin','nFoot',BP['nShin'],BP['nFoot'])
-    if layer=='farHind': return limb(x,y,'fThigh','fShin','fFoot',BP['fShin'],BP['fFoot'])
+    if layer=='farHind': return limb(x,y,'fThigh','fShin','fFoot',BP['fShin'],BP['fFoot']) if y>fh_cut[x]+4 else {'fShin':1}
     if layer=='nearFront': return limb(x,y,'nUp','nFore','nPaw',BP['nFore'],BP['nPaw'])
     if layer=='farFront': return limb(x,y,'fUp','fFore','fPaw',BP['fFore'],BP['fPaw'])
 def mesh(layer,a,step=8):

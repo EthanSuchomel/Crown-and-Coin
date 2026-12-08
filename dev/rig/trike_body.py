@@ -34,8 +34,11 @@ body[below&ndimage.binary_dilation(nhleg|nfleg,iterations=2)]=0
 # covered at rest and only peeks out at the edges as a leg swings, where a darker copy of the same muscle reads naturally
 out=body.copy()
 out[hole,:3]=(full[hole,:3]*0.72).astype(np.uint8); out[hole,3]=255
+# no outline lines inside the shaded patch (they'd read as seams when a leg swings off them)
+lumh=out[...,:3].astype(int)@np.array([.3,.59,.11]); dk=ndimage.binary_erosion(hole,iterations=3)&(lumh<55)
+ok=(out[...,3]>0)&~dk; _,(iy,ix)=ndimage.distance_transform_edt(~ok,return_indices=True); out[dk]=out[iy[dk],ix[dk]]
 # close the belly with the art's outline: 2 dark px along the bottom where legs were cut
-edge=(out[...,3]>0)&~np.roll(out[...,3]>0,-1,axis=0)&(pm([(300,320),(445,320),(445,400),(300,400)])|pm([(470,320),(660,320),(660,400),(470,400)]))
+edge=(out[...,3]>0)&~np.roll(out[...,3]>0,-1,axis=0)&(pm([(330,320),(445,320),(445,400),(330,400)])|pm([(470,320),(660,320),(660,400),(470,400)]))
 for k in range(3): out[np.roll(edge,-k,axis=0)&(out[...,3]>0),:3]=(28,18,10)
 Image.fromarray(out).save(D+'trike_body_s.png')
 np.save(D+'trike_masks.npy',{'thigh':thigh,'nhleg':nhleg,'nfleg':nfleg,'belly':belly},allow_pickle=True)

@@ -290,12 +290,12 @@ class Unit {
       // (diagonal pairs, as large four-legged animals walk and trot); elbows bend backwards
       const Q = r.d.feet.quad, st = r.d.feet.stride || 1;
       pose = { ...pose, ry: pose.ry * 0.35 };   // a heavy body bobs little, so the straight legs stay straight
-      const dn = { x: (pose.feet.n.x + 42) * st, y: (pose.feet.n.y - GROUND_N) * st, a: pose.feet.n.a };
-      const df = { x: (pose.feet.f.x - 22) * st, y: (pose.feet.f.y - GROUND_F) * st, a: pose.feet.f.a };
+      const dn = { x: (pose.feet.n.x + 42) * st, y: (pose.feet.n.y - GROUND_N) * st, a: pose.feet.n.a * 0.35 };
+      const df = { x: (pose.feet.f.x - 22) * st, y: (pose.feet.f.y - GROUND_F) * st, a: pose.feet.f.a * 0.35 };
       legIK(r, pose, 'nThigh', 'nShin', 'nFoot', Q.nh[0] + dn.x, Q.nh[1] + dn.y, dn.a);
       legIK(r, pose, 'fThigh', 'fShin', 'fFoot', Q.fh[0] + df.x, Q.fh[1] + df.y, df.a, [0.6, 0.85]);
-      legIK(r, pose, 'nUp', 'nFore', 'nPaw', Q.nf[0] + df.x, Q.nf[1] + df.y, df.a * 0.6, [0.7, 0.7], true);
-      legIK(r, pose, 'fUp', 'fFore', 'fPaw', Q.ff[0] + dn.x, Q.ff[1] + dn.y, dn.a * 0.6, [0.7, 0.7], true);
+      legIK(r, pose, 'nUp', 'nFore', 'nPaw', Q.nf[0] + df.x, Q.nf[1] + df.y * 0.6, 0, [0.7, 0.7], true);
+      legIK(r, pose, 'fUp', 'fFore', 'fPaw', Q.ff[0] + dn.x, Q.ff[1] + dn.y * 0.6, 0, [0.7, 0.7], true);
     } else
     if (r.B.nMeta !== undefined) {
       legIK3(r, pose, 'nThigh', 'nShin', 'nMeta', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
