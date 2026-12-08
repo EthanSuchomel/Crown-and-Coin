@@ -90,7 +90,7 @@ function ap(M, x, y) { return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y +
 
 // two-bone IK for one leg: sets thigh / shin / foot rotations so the ankle reaches (tx, ty) and the foot has world
 // angle footAng (radians from its rest angle)
-function legIK(rig, pose, thigh, shin, foot, tx, ty, footAng) {
+function legIK(rig, pose, thigh, shin, foot, tx, ty, footAng, lim) {
   const bs = rig.bones, iT = rig.B[thigh], iS = rig.B[shin], iF = rig.B[foot];
   rig.solve(pose);   // parents are posed; the hip's world position
   const [hx, hy] = rig.pivotWorld(iT);
@@ -104,7 +104,8 @@ function legIK(rig, pose, thigh, shin, foot, tx, ty, footAng) {
   // knees point forward (the rest bend)
   // the thigh is kept within a natural swing (a folded thigh would poke out of the back); the shin then reaches
   const r1 = Math.atan2(v1[1], v1[0]) + parentRot;
-  const a1 = clamp(th - al, r1 - 0.95, r1 + 0.85), kx = hx + L1 * Math.cos(a1), ky = hy + L1 * Math.sin(a1);
+  const lo = lim ? lim[0] : 0.95, hi = lim ? lim[1] : 0.85;
+  const a1 = clamp(th - al, r1 - lo, r1 + hi), kx = hx + L1 * Math.cos(a1), ky = hy + L1 * Math.sin(a1);
   const ex = hx + d * Math.cos(th), ey = hy + d * Math.sin(th);
   const a2 = Math.atan2(ey - ky, ex - kx);
   pose.rot[thigh] = a1 - Math.atan2(v1[1], v1[0]) - parentRot;
@@ -226,7 +227,7 @@ class Unit {
     if (pose.feet.speed > 0) { const ph = pose.feet.phase; if (ph < this.lastPh) this.onEvent('step', 'n'); if (this.lastPh < 0.5 && ph >= 0.5) this.onEvent('step', 'f'); this.lastPh = ph; }
     const r = this.rig;
     legIK(r, pose, 'nThigh', 'nShin', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
-    legIK(r, pose, 'fThigh', 'fShin', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a);
+    legIK(r, pose, 'fThigh', 'fShin', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);   // the far thigh can't fold up past the back
     r.solve(pose); r.skin();
     return pose;
   }
