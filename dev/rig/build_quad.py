@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 D='art/'; K=0.5; NAME='trike'
-full=np.array(Image.open(D+'trike_full_s.png').convert('RGBA')); body0=np.array(Image.open(D+'trike_body_s.png').convert('RGBA'))
+full=np.array(Image.open(D+'trike_full_c.png').convert('RGBA')); body0=np.array(Image.open(D+'trike_body_s.png').convert('RGBA'))
 masks=np.load(D+'trike_masks.npy',allow_pickle=True).item()
 H,W=full.shape[:2]; ys=np.arange(H)[:,None]; xs=np.arange(W)[None,:]
 fa=full[...,3]>0; ba=body0[...,3]>0
@@ -53,16 +53,19 @@ def clean(m):
     lb,n=ndimage.label(m); return lb==(np.argmax(ndimage.sum(m,lb,range(1,n+1)))+1) if n>1 else m
 lb,n=ndimage.label(body[...,3]>0)
 if n>1: big=np.argmax(ndimage.sum(np.ones_like(lb),lb,range(1,n+1)))+1; body[(lb!=big)&(lb>0)]=0
-def take(src,m,feather_top=None):
+def take(src,m,soft=None,r=6.0):
+    # soft: where the part's edge is a cut through skin (not a drawn outline) -> fade it over r px so it blends
     a=src.copy(); a[~m]=0
-    if feather_top is not None:   # the top edge fades into the body, so no hard line slides over it
-        d=ndimage.distance_transform_edt(m); f=np.clip(d/7.0,0,1); top=ys<feather_top
-        a[...,3]=np.where(m&top,(f*255).astype(np.uint8),a[...,3])
+    if soft is not None:
+        d=ndimage.distance_transform_edt(~(soft&~m)); f=np.clip(d/r,0,1)
+        a[...,3]=np.where(m,(f*a[...,3]).astype(np.uint8),0)
     return a
-KX,KY=BP['nShin']; KNEETRIM=~((ys<KY+8)&(xs>KX-60)&((xs-KX)**2+(ys-KY)**2>30**2)&(xs>KX))
+# the thigh's bottom is a cut through the leg (the art draws thigh and shin as one pillar): fade it into the shin.
+# The front leg's top is a cut through the shoulder: fade it into the body
+thigh_soft=nhleg&(ys>300); nf_soft=fa&(ys<300)&~pm([(470,0),(546,0),(546,284),(470,330)])
 layers={
  'farHind':FH,'farFront':FF,'body':body,
- 'nearHind':take(full,KNEETRIM&clean(nhleg|(fa&~thigh&pm([(300,300),(445,300),(445,400),(300,400)])&(ys>masks['belly'][None,:]-16)&ndimage.binary_dilation(nhleg,iterations=18)))),'nearThigh':take(full,thigh,feather_top=200),'nearFront':take(full,clean(nfleg),feather_top=305),
+ 'nearHind':take(full,nhleg),'nearThigh':take(full,thigh,soft=thigh_soft|(fa&(ys<200))),'nearFront':take(full,nfleg,soft=nf_soft,r=8),
 }
 for n,a2 in layers.items():   # close hairline gaps inside each part with the neighbouring colour
     al_=a2[...,3]>0; cl_=ndimage.binary_fill_holes(ndimage.binary_closing(al_,iterations=3))&~al_
@@ -87,8 +90,7 @@ def limb(x,y,up,mid,low,j1,j2,soft=14):
 def wf(layer,x,y):
     x=min(W-1,max(0,x)); y=min(H-1,max(0,y))
     if layer=='body': return {'head':1} if HEAD[y,x] else spine_w(x)
-    if layer=='nearThigh':
-        dk=math.hypot(x-BP['nShin'][0],y-BP['nShin'][1]); k=0.5*(1-sm(0,26,dk)); return {'nThigh':1-k,'nShin':k} if k>0.01 else {'nThigh':1}
+    if layer=='nearThigh': return limb(x,y,'nThigh','nShin','nFoot',BP['nShin'],BP['nFoot'])   # same skin weights as the shin it overlaps
     if layer=='nearHind': return limb(x,y,'nThigh','nShin','nFoot',BP['nShin'],BP['nFoot'])
     if layer=='farHind': return limb(x,y,'fThigh','fShin','fFoot',BP['fShin'],BP['fFoot']) if y>fh_cut[x]+4 else {'fShin':1}
     if layer=='nearFront': return limb(x,y,'nUp','nFore','nPaw',BP['nFore'],BP['nPaw'])
