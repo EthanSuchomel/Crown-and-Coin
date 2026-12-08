@@ -23,7 +23,7 @@ C = dict(
  thighSeed=(230,472), knee=(470,298), hock=(399,362), farHock=(576,352), legFromThighY=270, nearFootY=421,
  farLegTopY=262, bodyFarLegY=280, farKnee=(622,281), farLegFromOutline=True, farLegFromNear=(117,0), farCopyShinOnly=True, farCapR=26, footOff=16, footOffF=-14, farLegSkip=7, farKneeR=30, farFootY=421,
  thighFeatherY=182, armFeatherY=232, nHandBlend=(256,280), fHandBlend=(262,288),
- thighRegGrow=2, eraseArmCut=False, farShoulderR=17, armBall=None, farKneeSoft=26, kneeFillR=22, kneeTrimR=30,
+ thighRegGrow=2, eraseArmCut=False, farShoulderR=17, armBall=None, farKneeSoft=26, kneeFillR=24, thighTipOpen=3, kneeTrimR=30,
  armCut=[(735,248),(752,224),(785,224),(815,250),(822,325),(735,325)], farArmFree=lambda xs,ys:(xs>785), bodyFarArm=lambda xs,ys:(ys>242),
  teethX=2000, teethY=(0,0), lowerTeeth=range(0), tongue=[(850,148),(905,152),(915,155),(905,158),(852,157)], mouthX=(835,930), mouthBlend=(143,164),
  attack='headbutt', ground=(425,425), pivot=(472,460), farLegShade=0.78,

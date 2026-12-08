@@ -39,7 +39,9 @@ wall=ndimage.binary_closing(dark,iterations=1)|~reg
 lab_,_=ndimage.label(~wall); inner=lab_==lab_[C['thighSeed']]
 thigh=(inner|(ndimage.binary_dilation(inner,iterations=6)&dark)|ndimage.binary_dilation(inner,iterations=1))&reg&fa
 thigh=ndimage.binary_fill_holes(ndimage.binary_opening(thigh,iterations=1))
-if C.get('thighClipY'): thigh&=ys>=C['thighClipY']   # its top stays under the back line
+if C.get('thighClipY'): thigh&=ys>=C['thighClipY']
+if C.get('thighTipOpen'):   # no thin outline spikes at the thigh's tip
+    tip=(xs-C['knee'][0])**2+(ys-C['knee'][1])**2<40**2; thigh=(thigh&~tip)|(ndimage.binary_opening(thigh,iterations=C['thighTipOpen'])&tip)   # its top stays under the back line
 arm=keep_big(nm&M['nearArm']); leg=keep_big(((nm&M['nearLeg'])|(nm&M['nearThigh']&(ys>C['legFromThighY'])))&~thigh)   # the knee pixels under the thigh tip belong to the shin
 # the top of the shin is trimmed to a disc round the knee, so it turns in place under the thigh instead of poking out
 KX,KY=C['knee']   # the knee bends smoothly (skinned), so the shin keeps its whole top
@@ -50,6 +52,10 @@ leg=smooth(leg)
 lab_o,_=ndimage.label(fa&~ba&~thigh); ids=np.unique(lab_o[ndimage.binary_dilation(leg,iterations=2)&(lab_o>0)])
 leg|=np.isin(lab_o,ids)&ndimage.binary_dilation(M['nearLeg']|M['nearThigh'],iterations=30)   # all of the leg the body picture doesn't have, outline included
 leg|=ndimage.binary_closing(leg,iterations=4)&fa&~thigh
+leg=ndimage.binary_opening(leg,iterations=2)|(leg&(ys>KY+40))   # no thin outline slivers round the knee
+leg&=~((ys<KY+12)&(xs>KX)&((xs-KX)**2+(ys-KY)**2>26**2))   # nothing of the shin reaches up past the knee (it'd poke out from under the thigh)
+lg_,ng_=ndimage.label(leg)
+if ng_>1: leg=lg_==(np.argmax(ndimage.sum(leg,lg_,range(1,ng_+1)))+1)
 arm=smooth(ndimage.binary_closing(arm,iterations=3),3); arm|=ndimage.binary_dilation(arm,iterations=5)&fa&~ba
 la_,na_=ndimage.label(arm)
 if na_>1: arm=la_==(np.argmax(ndimage.sum(arm,la_,range(1,na_+1)))+1)
@@ -113,7 +119,11 @@ for n,m in [('nearThigh',thigh),('nearLeg',leg),('nearArm',arm),('farLeg',fleg),
         d=ndimage.distance_transform_edt(m); top=(ys<(C['thighFeatherY'] if n=='nearThigh' else C['armFeatherY']))
         f=np.clip(d/float(C.get('thighFeatherPx',7) if n=='nearThigh' else 7),0,1); al=np.where(top&m,(f*255),a2[...,3]).astype(np.uint8); a2[...,3]=np.where(m,al,0)
     if n=='nearLeg' and C.get('kneeFillR'):   # behind the thigh tip: more shin (hidden at rest), so a bent knee shows no gap
-        R_=C['kneeFillR']; disc=((xs-KX)**2+(ys-KY)**2<=R_**2)&thigh&~m
+        R_=C['kneeFillR']; disc=((xs-KX)**2+(ys-KY)**2<=R_**2)&fa&~m
+        a2[disc]=full[disc]; a2[disc,3]=255
+        dk_=disc&((full[...,:3].astype(int)@np.array([.3,.59,.11]))<90)   # no outline lines in the hidden knee fill: they'd show as spikes
+        okk=(a2[...,3]>0)&~dk_; _,(iy,ix)=ndimage.distance_transform_edt(~okk,return_indices=True); a2[dk_]=a2[iy[dk_],ix[dk_]]
+        disc&=False
         for dy in (R_+6,R_+12,R_+18):
             src_=np.roll(full,-dy,axis=0); ok=disc&np.roll(m,-dy,axis=0)&~(a2[...,3]>0); a2[ok]=src_[ok]
         rest_=disc&~(a2[...,3]>0); a2[rest_,:3]=np.median(full[m&(ys>KY)&(ys<KY+40)][:,:3],axis=0).astype(np.uint8); a2[rest_,3]=255
