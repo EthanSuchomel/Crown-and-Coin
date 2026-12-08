@@ -344,7 +344,7 @@ class Unit {
     // footfalls (for dust)
     if (pose.feet.speed > 0) { const ph = pose.feet.phase; if (ph < this.lastPh) this.onEvent('step', 'n'); if (this.lastPh < 0.5 && ph >= 0.5) this.onEvent('step', 'f'); this.lastPh = ph; }
     const r = this.rig;
-    const fo = (r.d.feet && r.d.feet.off) || 0; if (fo) { pose = { ...pose, feet: { ...pose.feet, n: { ...pose.feet.n, x: pose.feet.n.x + fo }, f: { ...pose.feet.f, x: pose.feet.f.x + fo } } }; }   // where this unit's feet stand under its hips
+    const fo = (r.d.feet && r.d.feet.off) || 0, fo2 = (r.d.feet && (r.d.feet.offF ?? r.d.feet.off)) || 0; if (fo || fo2) { pose = { ...pose, feet: { ...pose.feet, n: { ...pose.feet.n, x: pose.feet.n.x + fo }, f: { ...pose.feet.f, x: pose.feet.f.x + fo2 } } }; }   // where this unit's feet stand under its hips
     if (r.B.nMeta !== undefined) {
       legIK3(r, pose, 'nThigh', 'nShin', 'nMeta', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
       legIK3(r, pose, 'fThigh', 'fShin', 'fMeta', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);

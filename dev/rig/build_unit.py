@@ -46,7 +46,11 @@ KX,KY=C['knee']   # the knee bends smoothly (skinned), so the shin keeps its who
 def smooth(m,r=2):
     m=ndimage.binary_opening(m,iterations=r); m=ndimage.binary_closing(m,iterations=r); return keep_big(ndimage.binary_fill_holes(m),60)
 if C.get('kneeTrimR'): leg&=~((ys<KY-6)&((xs-KX)**2+(ys-KY)**2>C['kneeTrimR']**2))   # no corner of the shin's top can poke out behind the thigh
-leg=smooth(leg); arm=smooth(ndimage.binary_closing(arm,iterations=3),3)
+leg=smooth(leg)
+lab_o,_=ndimage.label(fa&~ba&~thigh); ids=np.unique(lab_o[ndimage.binary_dilation(leg,iterations=2)&(lab_o>0)])
+leg|=np.isin(lab_o,ids)&ndimage.binary_dilation(M['nearLeg']|M['nearThigh'],iterations=30)   # all of the leg the body picture doesn't have, outline included
+leg|=ndimage.binary_closing(leg,iterations=4)&fa&~thigh
+arm=smooth(ndimage.binary_closing(arm,iterations=3),3); arm|=ndimage.binary_dilation(arm,iterations=5)&fa&~ba
 la_,na_=ndimage.label(arm)
 if na_>1: arm=la_==(np.argmax(ndimage.sum(arm,la_,range(1,na_+1)))+1)
 # the far limbs: from below the belly line / under the neck, reaching ~8 px up under the body so no gap opens
@@ -268,6 +272,6 @@ for n,depth in ORDER:
     m=mesh(n,layers[n],4 if n in ('jaw','mouth') else 8); res['layers'].append({'name':n,'depth':depth,**m}); res['tex'][n]={'blue':png(layers[n]),'red':png(red(layers[n]))}
     Image.fromarray(layers[n]).save(D+f'part_{RG.NAME}_{n}.png'); print(n,len(m['v']),'verts')
 # where the feet stand (rig units)
-res['feet']={'hipN':BP['nThigh'][0]*K,'hipF':BP['fThigh'][0]*K,'groundN':C['ground'][0]*K,'groundF':C['ground'][1]*K,'pivot':[C['pivot'][0]*K,C['pivot'][1]*K],'off':C.get('footOff',0)}
+res['feet']={'hipN':BP['nThigh'][0]*K,'hipF':BP['fThigh'][0]*K,'groundN':C['ground'][0]*K,'groundF':C['ground'][1]*K,'pivot':[C['pivot'][0]*K,C['pivot'][1]*K],'off':C.get('footOff',0),'offF':C.get('footOffF',C.get('footOff',0))}
 res['attack']=C.get('attack','attack'); res['mouth']=[C['mouthTip'][0]*K,C['mouthTip'][1]*K] if C.get('mouthTip') else None
 json.dump(res,open(sys.argv[1],'w'),separators=(',',':'))
