@@ -154,7 +154,7 @@ function onEvent(u,ev,leg){
   if(ev==='strike'){
     const foe=mode==='fight'?units[1-u.side]:null;
     const hx=u._splat?u._splat.x:u.wrap.x+(150*s)*u.dir, hy=u._splat?u._splat.y:u.wrap.y-118*s;
-    const hb=u.rig.d.attack==='headbutt'; freeze=hb?0.11:0.07; shake=Math.max(shake,hb?12:6); if(hb) spawnDust(hx,u.wrap.y,s,10,true); if(u._splat) spawnSplat(hx,hy,s); else spawnSparks(hx,hy,s,u.dir);
+    const hb=u.rig.d.attack==='headbutt'||u.rig.d.attack==='horns'; freeze=hb?0.11:0.07; shake=Math.max(shake,hb?12:6); if(hb) spawnDust(hx,u.wrap.y,s,10,true); if(u._splat) spawnSplat(hx,hy,s); else spawnSparks(hx,hy,s,u.dir);
     if(foe){ foe.hp--; showNum(foe.wrap.x,foe.wrap.y-200*s,'-12',s); foe.flash=1; foe.knock=1; foe.play(foe.hp<=0?'death':'hit'); if(foe.hp<=0) fightOver=1.8; }
     else showNum(hx,hy-60*s,'-12',s);
   }
@@ -194,7 +194,7 @@ app.ticker.add(()=>{
   // old sheet
   if(mode==='fight'){ oldFightT+=dt; const k=Math.floor(oldFightT/0.9)%2; oldEls.forEach((e,i)=>{ if(fightT<0&&e.state==='idle'&&i===(turn+1)%2){} }); }
   oldEls.forEach((e,i)=>{ const dir=mode==='fight'&&i?-1:1; const off=mode==='fight'?(i?1:-1)*Math.min(W*0.2,190):0; oldUpdate(e,dt,dir,off); });
-  if(mode==='fight'){ const aU=units[0], bU=units[1]; oldEls.forEach((e,i)=>{ const u=units[i]; if(u&&u.state!==e.lastS){ e.lastS=u.state; e.state=u.state==='spit'?'attack':u.state; e.t=0; } }); }
+  if(mode==='fight'){ const aU=units[0], bU=units[1]; oldEls.forEach((e,i)=>{ const u=units[i]; if(u&&u.state!==e.lastS){ e.lastS=u.state; e.state=(u.state==='spit'||u.state==='headbutt'||u.state==='horns')?'attack':u.state; e.t=0; } }); }
   if(freeze>0){ freeze-=dt; app.renderer.render(app.stage); return; }   // hit stop: everything holds for a moment
   if(mode==='fight') fightTick(dt);
   shotsTick(dt);

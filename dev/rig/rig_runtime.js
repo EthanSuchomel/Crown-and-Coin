@@ -90,7 +90,7 @@ function ap(M, x, y) { return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y +
 
 // two-bone IK for one leg: sets thigh / shin / foot rotations so the ankle reaches (tx, ty) and the foot has world
 // angle footAng (radians from its rest angle)
-function legIK(rig, pose, thigh, shin, foot, tx, ty, footAng, lim) {
+function legIK(rig, pose, thigh, shin, foot, tx, ty, footAng, lim, flip) {
   const bs = rig.bones, iT = rig.B[thigh], iS = rig.B[shin], iF = rig.B[foot];
   rig.solve(pose);   // parents are posed; the hip's world position
   const [hx, hy] = rig.pivotWorld(iT);
@@ -105,7 +105,7 @@ function legIK(rig, pose, thigh, shin, foot, tx, ty, footAng, lim) {
   // the thigh is kept within a natural swing (a folded thigh would poke out of the back); the shin then reaches
   const r1 = Math.atan2(v1[1], v1[0]) + parentRot;
   const lo = lim ? lim[0] : 0.95, hi = lim ? lim[1] : 0.85;
-  const a1 = clamp(th - al, r1 - lo, r1 + hi), kx = hx + L1 * Math.cos(a1), ky = hy + L1 * Math.sin(a1);
+  const a1 = clamp(flip ? th + al : th - al, r1 - lo, r1 + hi), kx = hx + L1 * Math.cos(a1), ky = hy + L1 * Math.sin(a1);
   const ex = hx + d * Math.cos(th), ey = hy + d * Math.sin(th);
   const a2 = Math.atan2(ey - ky, ex - kx);
   pose.rot[thigh] = a1 - Math.atan2(v1[1], v1[0]) - parentRot;
@@ -178,6 +178,19 @@ const ANIM = {
     p.rot.fArm = keys([[0, 0], [0.32, 0.4], [0.46, -0.65], [0.62, -0.5], [1, 0]], u); p.rot.fHand = keys([[0, 0], [0.32, 0.3], [0.46, -0.45], [1, 0]], u);
     ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = keys([[0, 0], [0.3 + k * .03, 0.06], [0.45 + k * .04, -0.12], [0.7, 0.03], [1, 0]], u) * (1 + k * 0.3));
     p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22 + keys([[0, 0], [0.4, 0], [0.5, 14], [0.8, 14], [1, 0]], u), y: GROUND_F - keys([[0, 0], [0.38, 0], [0.44, 10], [0.5, 0], [1, 0]], u), a: 0 }, phase: 0, speed: 0 };
+    return p; } },
+  horns: { loop: false, dur: 1.0, hitAt: 0.5, pose(t) {
+    const u = t / 1.0, p = basePose();
+    // lowers its frill and horns, rocks back on its haunches, charges forward and hooks the horns up on impact
+    p.rx = keys([[0, 0], [0.3, -10], [0.5, 26], [0.62, 22], [1, 0]], u);
+    p.ry = keys([[0, 0], [0.3, 3], [0.5, 2], [1, 0]], u);
+    p.rot.root = keys([[0, 0], [0.3, -0.03], [0.5, 0.05], [0.7, 0.02], [1, 0]], u);
+    p.rot.chest = keys([[0, 0], [0.3, 0.06], [0.5, 0.08], [0.7, 0.03], [1, 0]], u);
+    p.rot.neck = keys([[0, 0], [0.28, 0.16], [0.48, 0.2], [0.58, -0.06], [0.8, 0.02], [1, 0]], u);
+    p.rot.head = keys([[0, 0], [0.28, 0.2], [0.48, 0.24], [0.56, -0.18], [0.75, -0.06], [1, 0]], u);
+    ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = keys([[0, 0], [0.3 + k * .03, -0.04], [0.5 + k * .04, 0.08], [0.75, -0.02], [1, 0]], u) * (1 + k * 0.3));
+    p.feet = { n: { x: -42 + keys([[0, 0], [0.3, -6], [0.5, 14], [0.7, 14], [1, 0]], u), y: GROUND_N - keys([[0, 0], [0.36, 0], [0.42, 8], [0.48, 0], [1, 0]], u), a: 0 },
+      f: { x: 22 + keys([[0, 0], [0.3, -4], [0.46, 18], [0.7, 18], [1, 0]], u), y: GROUND_F - keys([[0, 0], [0.4, 0], [0.46, 8], [0.52, 0], [1, 0]], u), a: 0 }, phase: 0, speed: 0 };
     return p; } },
   headbutt: { loop: false, dur: 0.86, hitAt: 0.46, pose(t) {
     const u = t / 0.86, p = basePose();
@@ -272,6 +285,18 @@ class Unit {
     if (pose.feet.speed > 0) { const ph = pose.feet.phase; if (ph < this.lastPh) this.onEvent('step', 'n'); if (this.lastPh < 0.5 && ph >= 0.5) this.onEvent('step', 'f'); this.lastPh = ph; }
     const r = this.rig;
     const fo = (r.d.feet && r.d.feet.off) || 0, fo2 = (r.d.feet && (r.d.feet.offF ?? r.d.feet.off)) || 0; if (fo || fo2) { pose = { ...pose, feet: { ...pose.feet, n: { ...pose.feet.n, x: pose.feet.n.x + fo }, f: { ...pose.feet.f, x: pose.feet.f.x + fo2 } } }; }   // where this unit's feet stand under its hips
+    if (r.d.quad) {
+      // four legs: the hind pair follows the gait's two feet; each front leg moves with the opposite hind leg
+      // (diagonal pairs, as large four-legged animals walk and trot); elbows bend backwards
+      const Q = r.d.feet.quad, st = r.d.feet.stride || 1;
+      pose = { ...pose, ry: pose.ry * 0.35 };   // a heavy body bobs little, so the straight legs stay straight
+      const dn = { x: (pose.feet.n.x + 42) * st, y: (pose.feet.n.y - GROUND_N) * st, a: pose.feet.n.a };
+      const df = { x: (pose.feet.f.x - 22) * st, y: (pose.feet.f.y - GROUND_F) * st, a: pose.feet.f.a };
+      legIK(r, pose, 'nThigh', 'nShin', 'nFoot', Q.nh[0] + dn.x, Q.nh[1] + dn.y, dn.a);
+      legIK(r, pose, 'fThigh', 'fShin', 'fFoot', Q.fh[0] + df.x, Q.fh[1] + df.y, df.a, [0.6, 0.85]);
+      legIK(r, pose, 'nUp', 'nFore', 'nPaw', Q.nf[0] + df.x, Q.nf[1] + df.y, df.a * 0.6, [0.7, 0.7], true);
+      legIK(r, pose, 'fUp', 'fFore', 'fPaw', Q.ff[0] + dn.x, Q.ff[1] + dn.y, dn.a * 0.6, [0.7, 0.7], true);
+    } else
     if (r.B.nMeta !== undefined) {
       legIK3(r, pose, 'nThigh', 'nShin', 'nMeta', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
       legIK3(r, pose, 'fThigh', 'fShin', 'fMeta', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);
