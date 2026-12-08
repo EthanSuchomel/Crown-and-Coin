@@ -86,6 +86,11 @@ for n,m in [('nearThigh',thigh),('nearLeg',leg),('nearArm',arm),('farLeg',fleg),
     if n in ('nearThigh','nearArm'):
         d=ndimage.distance_transform_edt(m); top=(ys<(C['thighFeatherY'] if n=='nearThigh' else C['armFeatherY']))
         f=np.clip(d/float(C.get('thighFeatherPx',7) if n=='nearThigh' else 7),0,1); al=np.where(top&m,(f*255),a2[...,3]).astype(np.uint8); a2[...,3]=np.where(m,al,0)
+    if n=='nearLeg' and C.get('kneeFillR'):   # behind the thigh tip: more shin (hidden at rest), so a bent knee shows no gap
+        R_=C['kneeFillR']; disc=((xs-KX)**2+(ys-KY)**2<=R_**2)&thigh&~m
+        for dy in (R_+6,R_+12,R_+18):
+            src_=np.roll(full,-dy,axis=0); ok=disc&np.roll(m,-dy,axis=0)&~(a2[...,3]>0); a2[ok]=src_[ok]
+        rest_=disc&~(a2[...,3]>0); a2[rest_,:3]=np.median(full[m&(ys>KY)&(ys<KY+40)][:,:3],axis=0).astype(np.uint8); a2[rest_,3]=255
     if n=='farArm' and C.get('farShoulderR'):   # a rounded shoulder at the arm's root (hidden under the neck at rest), so a lifted neck never shows a flat cut
         ax,ay=BP['fArm']; R_=C['farShoulderR']; dsc=((xs-ax)**2+(ys-ay)**2<=R_**2)&~m
         col_=np.median(full[m&(ys<ay+40)][:,:3],axis=0)*0.9; a2[dsc,:3]=col_.astype(np.uint8); a2[dsc,3]=255
@@ -158,6 +163,8 @@ def wf(layer,x,y):
         return {'nShin':1}
     if layer=='farLeg':
         if y>=C['farFootY']: return {'fFoot':1}
+        if C.get('farKneeSoft') and y<FKY+C['farKneeSoft'] and fleg[min(H-1,y),min(W-1,x)]:   # a soft far knee: the top of the shin follows the thigh
+            k=sm(FKY-6,FKY+C['farKneeSoft'],y); return {'fThigh':1-k,'fShin':k} if k<0.99 else {'fShin':1}
         return {'fThigh':1} if (FTM[min(H-1,y),min(W-1,x)] and not fleg[min(H-1,y),min(W-1,x)]) else {'fShin':1}
     if layer=='nearArm':   # one piece from the shoulder (painted body behind it), the claws bending at the wrist
         if C.get('armBall'):   # a round shoulder drawn on the body: it stays on the chest, the arm swings below it

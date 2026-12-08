@@ -170,6 +170,21 @@ const ANIM = {
     ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = keys([[0, 0], [0.3 + k * .03, 0.06], [0.45 + k * .04, -0.12], [0.7, 0.03], [1, 0]], u) * (1 + k * 0.3));
     p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22 + keys([[0, 0], [0.4, 0], [0.5, 14], [0.8, 14], [1, 0]], u), y: GROUND_F - keys([[0, 0], [0.38, 0], [0.44, 10], [0.5, 0], [1, 0]], u), a: 0 }, phase: 0, speed: 0 };
     return p; } },
+  headbutt: { loop: false, dur: 0.86, hitAt: 0.46, pose(t) {
+    const u = t / 0.86, p = basePose();
+    // drops its head so the dome points forward, rocks back, then rams forward and recoils from the impact
+    p.rx = keys([[0, 0], [0.3, -14], [0.46, 34], [0.52, 26], [0.7, 16], [1, 0]], u);
+    p.ry = keys([[0, 1], [0.3, 6], [0.46, 3], [0.6, 2], [1, 1]], u);
+    p.rot.root = keys([[0, 0], [0.3, 0.05], [0.46, 0.16], [0.6, 0.1], [1, 0]], u);
+    p.rot.chest = keys([[0, 0], [0.3, 0.06], [0.46, 0.14], [0.6, 0.08], [1, 0]], u);
+    p.rot.neck = keys([[0, 0], [0.24, 0.26], [0.46, 0.36], [0.56, 0.28], [0.8, 0.12], [1, 0]], u);
+    p.rot.head = keys([[0, 0], [0.24, 0.62], [0.46, 0.78], [0.5, 0.66], [0.8, 0.26], [1, 0]], u);
+    p.rot.jaw = 0;
+    p.rot.nArm = keys([[0, 0], [0.3, -0.2], [0.5, 0.3], [1, 0]], u); p.rot.fArm = keys([[0, 0], [0.32, -0.2], [0.52, 0.3], [1, 0]], u);
+    ['tail1', 'tail2', 'tail3', 'tail4'].forEach((b, k) => p.rot[b] = keys([[0, 0], [0.3 + k * .03, -0.05], [0.48 + k * .04, 0.1], [0.7, -0.03], [1, 0]], u) * (1 + k * 0.3));
+    p.feet = { n: { x: -42 + keys([[0, 0], [0.3, -6], [0.46, 18], [0.6, 18], [1, 0]], u), y: GROUND_N - keys([[0, 0], [0.36, 0], [0.42, 10], [0.48, 0], [1, 0]], u), a: 0 },
+      f: { x: 22 + keys([[0, 0], [0.3, -4], [0.44, 22], [0.6, 22], [1, 0]], u), y: GROUND_F, a: 0 }, phase: 0, speed: 0 };
+    return p; } },
   spit: { loop: false, dur: 0.9, hitAt: 0.44, pose(t) {
     const u = t / 0.9, p = basePose();
     // rears back with the jaws gaping, then thrusts the head forward and spits

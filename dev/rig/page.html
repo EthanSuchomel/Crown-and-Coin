@@ -154,7 +154,7 @@ function onEvent(u,ev,leg){
   if(ev==='strike'){
     const foe=mode==='fight'?units[1-u.side]:null;
     const hx=u._splat?u._splat.x:u.wrap.x+(150*s)*u.dir, hy=u._splat?u._splat.y:u.wrap.y-118*s;
-    freeze=0.07; shake=Math.max(shake,6); if(u._splat) spawnSplat(hx,hy,s); else spawnSparks(hx,hy,s,u.dir);
+    const hb=u.rig.d.attack==='headbutt'; freeze=hb?0.11:0.07; shake=Math.max(shake,hb?12:6); if(hb) spawnDust(hx,u.wrap.y,s,10,true); if(u._splat) spawnSplat(hx,hy,s); else spawnSparks(hx,hy,s,u.dir);
     if(foe){ foe.hp--; showNum(foe.wrap.x,foe.wrap.y-200*s,'-12',s); foe.flash=1; foe.knock=1; foe.play(foe.hp<=0?'death':'hit'); if(foe.hp<=0) fightOver=1.8; }
     else showNum(hx,hy-60*s,'-12',s);
   }
