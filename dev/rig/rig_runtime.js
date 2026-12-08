@@ -154,7 +154,7 @@ const ANIM = {
     p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22, y: GROUND_F, a: 0 }, phase: 0, speed: 0 };
     return p; } },
   walk: { loop: true, pose: t => gait(t, { cycle: 0.95, stride: 74, lift: 18, stance: 0.6, bob: 2.5, drop: 2, lean: 0, pitch: 0.02, pitchAmp: 0.015, tail: 0.05, tailUp: 0, head: 0.03, arm: 0.12, jaw: 0.03 }) },
-  run: { loop: true, pose: t => gait(t, { cycle: 0.52, stride: 98, lift: 26, stance: 0.42, bob: 5, drop: 6, lean: 6, pitch: 0.09, pitchAmp: 0.03, tail: 0.07, tailUp: -0.04, head: 0.05, arm: 0.28, jaw: 0.08 }) },
+  run: { loop: true, pose: t => gait(t, { cycle: 0.5, stride: 84, lift: 24, stance: 0.42, bob: 5, drop: 8, lean: 6, pitch: 0.09, pitchAmp: 0.03, tail: 0.07, tailUp: -0.04, head: 0.05, arm: 0.28, jaw: 0.08 }) },
   attack: { loop: false, dur: 0.78, hitAt: 0.36, pose(t) {
     const u = t / 0.78, p = basePose();
     // wind up (lean back, head up, jaws open) → lunge and snap → recover
