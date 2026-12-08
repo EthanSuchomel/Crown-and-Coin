@@ -34,7 +34,7 @@ def keep_big(m,minpx=60):
     return out
 # the thigh: exactly what its own dark outline encloses in the picture (flood fill from its middle), plus that outline
 lum=full[...,:3].astype(int)@np.array([.3,.59,.11]); dark=(lum<75)&fa
-reg=ndimage.binary_dilation(M['nearThigh'],iterations=3)
+reg=ndimage.binary_dilation(M['nearThigh'],iterations=C.get('thighRegGrow',3))
 wall=ndimage.binary_closing(dark,iterations=1)|~reg
 lab_,_=ndimage.label(~wall); inner=lab_==lab_[C['thighSeed']]
 thigh=(inner|(ndimage.binary_dilation(inner,iterations=6)&dark)|ndimage.binary_dilation(inner,iterations=1))&reg&fa
@@ -45,7 +45,9 @@ arm=keep_big(nm&M['nearArm']); leg=keep_big(((nm&M['nearLeg'])|(nm&M['nearThigh'
 KX,KY=C['knee']   # the knee bends smoothly (skinned), so the shin keeps its whole top
 def smooth(m,r=2):
     m=ndimage.binary_opening(m,iterations=r); m=ndimage.binary_closing(m,iterations=r); return keep_big(ndimage.binary_fill_holes(m),60)
-leg=smooth(leg); arm=smooth(arm)
+leg=smooth(leg); arm=smooth(ndimage.binary_closing(arm,iterations=3),3)
+la_,na_=ndimage.label(arm)
+if na_>1: arm=la_==(np.argmax(ndimage.sum(arm,la_,range(1,na_+1)))+1)
 # the far limbs: from below the belly line / under the neck, reaching ~8 px up under the body so no gap opens
 ARM_CUT=C['armCut']
 fleg=keep_big(M['farLeg']&fa&(ys>=C['farLegTopY']),40)
@@ -83,7 +85,11 @@ for n,m in [('nearThigh',thigh),('nearLeg',leg),('nearArm',arm),('farLeg',fleg),
     a2=full.copy(); a2[~m]=0
     if n in ('nearThigh','nearArm'):
         d=ndimage.distance_transform_edt(m); top=(ys<(C['thighFeatherY'] if n=='nearThigh' else C['armFeatherY']))
-        f=np.clip(d/7.0,0,1); al=np.where(top&m,(f*255),a2[...,3]).astype(np.uint8); a2[...,3]=np.where(m,al,0)
+        f=np.clip(d/float(C.get('thighFeatherPx',7) if n=='nearThigh' else 7),0,1); al=np.where(top&m,(f*255),a2[...,3]).astype(np.uint8); a2[...,3]=np.where(m,al,0)
+    if n=='farArm' and C.get('farShoulderR'):   # a rounded shoulder at the arm's root (hidden under the neck at rest), so a lifted neck never shows a flat cut
+        ax,ay=BP['fArm']; R_=C['farShoulderR']; dsc=((xs-ax)**2+(ys-ay)**2<=R_**2)&~m
+        col_=np.median(full[m&(ys<ay+40)][:,:3],axis=0)*0.9; a2[dsc,:3]=col_.astype(np.uint8); a2[dsc,3]=255
+        rim_=((xs-ax)**2+(ys-ay)**2<=R_**2)&((xs-ax)**2+(ys-ay)**2>(R_-2)**2)&~m; a2[rim_,:3]=(30,20,12)
     if n=='farLeg':
         a2[m,:3]=(a2[m,:3]*C['farLegShade']).astype(np.uint8)   # the far leg a shade darker: it's further away, and its joins read as shadow
         put=FTM&~m; a2[put]=FT[put]
@@ -93,7 +99,7 @@ STUBM=STUB[0]
 bb=body.copy()
 bb[M['farLeg']&(ys>C['bodyFarLegY'])]=0
 bb[M['farArm']&C['bodyFarArm'](xs,ys)]=0
-bb[pm(ARM_CUT)]=0
+if C.get('eraseArmCut',True): bb[pm(ARM_CUT)]=0
 # the lower jaw: its own piece. The upper teeth stay on the head. Behind it, the body gets the inside of the mouth.
 lj=pm(LOWER_JAW)&ba
 lumb=body[...,:3].astype(int)@np.array([.3,.59,.11])
@@ -122,6 +128,10 @@ bb[tong,:3]=(165,66,76)
 # the stretchy inside: its top follows the head, its bottom the jaw, so an open mouth is never see-through
 mo=np.zeros_like(bb); mo[mouth]=bb[mouth]
 layers['mouth']=mo
+# the body is one piece: stray bits left over from the painted-out limbs go
+lb_,nb_=ndimage.label(bb[...,3]>0)
+if nb_>1:
+    big_=np.argmax(ndimage.sum(np.ones_like(lb_),lb_,range(1,nb_+1)))+1; bb[(lb_!=big_)&(lb_>0)]=0
 layers['body']=bb
 ORDER=[('farArm','far'),('farLeg','far'),('body','body'),('mouth','body'),('jaw','body'),('nearLeg','near'),('nearThigh','near'),('nearArm','near')]   # the thigh sits over the top of the shin
 def spine_w(x):
@@ -138,6 +148,8 @@ def wf(layer,x,y):
         if MH[min(H-1,y),min(W-1,x)]: return {'head':1}
         return spine_w(x)
     if layer=='nearThigh':   # a solid piece turning on the hip; its tip bends a little with the knee
+        if C.get('thighHipBlend') and y<C['thighHipBlend'][1]:   # its unoutlined top stays with the hip, so it never slides over the body
+            k=sm(*C['thighHipBlend'],y); return {'root':1-k,'nThigh':k} if k>0.01 else {'root':1}
         dk=math.hypot(x-KX,y-KY); k=0.5*(1-sm(0,26,dk)); return {'nThigh':1-k,'nShin':k} if k>0.01 else {'nThigh':1}
     if layer=='nearLeg':
         if y>=C['nearFootY']: return {'nFoot':1}
@@ -148,6 +160,9 @@ def wf(layer,x,y):
         if y>=C['farFootY']: return {'fFoot':1}
         return {'fThigh':1} if (FTM[min(H-1,y),min(W-1,x)] and not fleg[min(H-1,y),min(W-1,x)]) else {'fShin':1}
     if layer=='nearArm':   # one piece from the shoulder (painted body behind it), the claws bending at the wrist
+        if C.get('armBall'):   # a round shoulder drawn on the body: it stays on the chest, the arm swings below it
+            if y<C['armBall'][1]:
+                k=sm(*C['armBall'],y); return {'chest':1-k,'nArm':k} if k>0.01 else {'chest':1}
         k=sm(*C['nHandBlend'],y); return {'nArm':1-k,'nHand':k} if 0<k<1 else ({'nHand':1} if k>=1 else {'nArm':1})
     if layer=='farArm':
         k=sm(*C['fHandBlend'],y); return {'fArm':1-k,'fHand':k} if 0<k<1 else ({'fHand':1} if k>=1 else {'fArm':1})
