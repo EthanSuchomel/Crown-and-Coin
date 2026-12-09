@@ -49,25 +49,80 @@
     for (const k of [...ORDER, 'head']) { const a = new Uint8Array(N), s = masks[k]; if (s) for (let i = 0; i < N; i++) a[i] = s[i] && fa[i]; m[k] = a; }
     const nearAny = new Uint8Array(N); for (const k of NEAR) for (let i = 0; i < N; i++) if (m[k][i]) nearAny[i] = 1;
     const out = {};
-    // far legs: the picture, a little darker (further from the light)
-    for (const k of FAR) { const o = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) if (m[k][i]) { o[i * 4] = px[i * 4] * .86; o[i * 4 + 1] = px[i * 4 + 1] * .86; o[i * 4 + 2] = px[i * 4 + 2] * .86; o[i * 4 + 3] = 255; } out[k] = o; }
-    // body: where a near leg covers it, a shaded copy of the same muscle (seen only at the edges as a leg swings),
-    // with the drawn lines inside that patch smoothed away so they can't read as seams
+    // far legs: the picture, a little darker (further from the light). The art only shows each far leg below the body,
+    // so its top is continued up to the hip/shoulder with the leg's own skin (mirrored upward). That hidden top stays
+    // behind the body however the leg swings, so no cut-off edge ever comes into view
+    const hideAt = new Uint8Array(N);   // where the body covers, filled top to bottom in each column (no holes from brush strokes)
+    for (let x = 0; x < W; x++) { let a = -1, b = -1; for (let y = 0; y < H; y++) if (m.body[y * W + x]) { if (a < 0) a = y; b = y; } if (a >= 0) for (let y = a; y <= b; y++) hideAt[y * W + x] = 1; }
+    const farSrc = {};
+    for (const k of FAR) {
+      const M = m[k], S = new Int32Array(N).fill(-1);
+      for (let i = 0; i < N; i++) if (M[i]) S[i] = i;
+      let y0 = -1; for (let y = 0; y < H && y0 < 0; y++) for (let x = 0; x < W; x++) if (M[y * W + x]) { y0 = y; break; }
+      if (y0 >= 0) {
+        // interior skin of the leg's upper part (no outline, no pale belly band) to paint the hidden top with
+        const inner = new Uint8Array(N);
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+          const i = y * W + x; if (!M[i] || lum[i] < 55 || lum[i] > 150) continue;
+          let ok = true; for (let d = 1; d <= 3 && ok; d++) ok = (x - d >= 0 && M[i - d]) && (x + d < W && M[i + d]) && (y - d >= 0 && M[i - d * W]) && (y + d < H && M[i + d * W]);
+          if (ok) inner[i] = 1;
+        }
+        let x0 = W, x1 = -1;
+        for (let y = y0; y < Math.min(H, y0 + 45); y++) for (let x = 0; x < W; x++) if (inner[y * W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+        if (x1 >= x0) {
+          const yTop = Math.max(0, Math.round(pos[LIMB[k][0]][1]) - 55);
+          const firstInner = x => { for (let y = y0; y < H; y++) if (inner[y * W + x]) return y; return -1; };
+          for (let x = Math.max(0, x0 - 18); x <= Math.min(W - 1, x1 + 18); x++) {
+            let sx = Math.max(Math.min(x0 + 6, x1), Math.min(Math.max(x1 - 6, x0), x)), t = firstInner(sx);
+            for (let d = 1; t < 0 && d < 30; d++) { if (sx - d >= x0 && (t = firstInner(sx - d)) >= 0) sx -= d; else if (sx + d <= x1 && (t = firstInner(sx + d)) >= 0) sx += d; }
+            if (t < 0) continue;
+            const rowsIn = []; for (let y = t; y < Math.min(H, t + 60); y++) if (inner[y * W + sx]) rowsIn.push(y);
+            for (let y = yTop; y < H; y++) {
+              const i = y * W + x;
+              if (M[i] && (y >= t || !hideAt[i])) { if (y >= t) break; else continue; }   // keep the leg's own pixels below its top; above it (hidden by the body) repaint with leg skin
+              if (!hideAt[i] && !M[i]) { if (y >= t) break; continue; }   // only where the body hides it in the art
+              S[i] = rowsIn[Math.abs(t - y) % rowsIn.length] * W + sx;
+            }
+          }
+        }
+      }
+      farSrc[k] = S;
+      const o = new Uint8ClampedArray(N * 4);
+      for (let i = 0; i < N; i++) { const j = S[i]; if (j < 0) continue; o[i * 4] = px[j * 4] * .86; o[i * 4 + 1] = px[j * 4 + 1] * .86; o[i * 4 + 2] = px[j * 4 + 2] * .86; o[i * 4 + 3] = 255; }
+      out[k] = o;
+    }
+    // body: behind the near legs the art never showed anything, so it is painted with the animal's own skin: the belly
+    // line runs straight across from the belly on either side, the pale belly stripe is continued along it, and the flank
+    // above is mirrored up from the skin just above the leg
     {
-      const o = new Uint8ClampedArray(N * 4), B = m.body;
-      for (let i = 0; i < N; i++) if (B[i]) { const k = nearAny[i] ? .72 : 1; o[i * 4] = px[i * 4] * k; o[i * 4 + 1] = px[i * 4 + 1] * k; o[i * 4 + 2] = px[i * 4 + 2] * k; o[i * 4 + 3] = 255; }
-      const sh = i => B[i] && nearAny[i];
-      for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) {
-        const i = y * W + x; if (!sh(i) || lum[i] >= 55) continue;
-        if (!(sh(i - 3) && sh(i + 3) && sh(i - 3 * W) && sh(i + 3 * W))) continue;
-        for (let r = 1; r < 14; r++) { const j = (x - r >= 0 && sh(i - r) && lum[i - r] >= 55) ? i - r : (x + r < W && sh(i + r) && lum[i + r] >= 55) ? i + r : -1; if (j >= 0) { for (let c = 0; c < 3; c++) o[i * 4 + c] = o[j * 4 + c]; break; } }
+      const B = m.body.slice(), o = new Uint8ClampedArray(N * 4);
+      const src = new Uint8Array(N);
+      for (let i = 0; i < N; i++) src[i] = B[i] && !nearAny[i] && !m.head[i] && !(lum[i] > 165 && i / W < cfg.h * 0.62);
+      const bot = new Int32Array(W).fill(-1), top0 = new Int32Array(W).fill(-1);
+      for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (B[y * W + x]) { if (top0[x] < 0) top0[x] = y; bot[x] = y; }
+      const open = new Uint8Array(W); for (let x = 0; x < W; x++) open[x] = bot[x] >= 0 && !nearAny[bot[x] * W + x];
+      const nb = Int32Array.from(bot);
+      for (let x = 0; x < W; x++) if (bot[x] >= 0 && !open[x]) {
+        let l = x - 1; while (l >= 0 && !open[l]) l--; let r = x + 1; while (r < W && !open[r]) r++;
+        if (l >= 0 && r < W) nb[x] = Math.round(bot[l] + (bot[r] - bot[l]) * (x - l) / (r - l));
+        for (let y = top0[x]; y < H; y++) B[y * W + x] = y <= nb[x] ? 1 : 0;
       }
-      // close the belly with the art's outline where a near leg hangs below it
-      for (let y = 2; y < H - 1; y++) for (let x = 0; x < W; x++) {
-        const i = y * W + x; if (!B[i] || B[i + W] || !(nearAny[i + W] || nearAny[i])) continue;
-        for (let k = 0; k < 3; k++) { const j = i - k * W; if (B[j]) { o[j * 4] = OUTLINE[0]; o[j * 4 + 1] = OUTLINE[1]; o[j * 4 + 2] = OUTLINE[2]; } }
+      const REF = []; for (let x = 0; x < W; x++) if (open[x] && bot[x] > 12) { let ok = true; for (let k = 5; k < 11; k++) if (lum[(bot[x] - k) * W + x] <= 85) ok = false; if (ok) REF.push(x); }
+      for (let i = 0; i < N; i++) if (B[i]) { o[i * 4] = px[i * 4]; o[i * 4 + 1] = px[i * 4 + 1]; o[i * 4 + 2] = px[i * 4 + 2]; o[i * 4 + 3] = 255; }
+      for (let x = 0; x < W; x++) {
+        let top = -1; for (let y = 0; y < H; y++) { const i = y * W + x; if (B[i] && nearAny[i] && !src[i]) { top = y; break; } }
+        if (top < 0) continue;
+        let xr = -1;
+        if (REF.length) { let bi = 0; for (let q = 0; q < REF.length; q++) if (Math.abs(REF[q] - x) < Math.abs(REF[bi] - x)) bi = q; xr = REF[Math.max(0, Math.min(REF.length - 1, bi - 12 + (x % 24)))]; }
+        for (let y = top; y < H; y++) {
+          const i = y * W + x; if (!(B[i] && nearAny[i] && !src[i])) continue;
+          const k = nb[x] - y; let j = -1;
+          if (k < 26 && xr >= 0 && bot[xr] - k >= 0) j = (bot[xr] - k) * W + xr;
+          else { let yy = top - (y - top) - 1; while (yy >= 0 && !src[yy * W + x]) yy--; if (yy >= 0) j = yy * W + x; }
+          if (j >= 0) for (let c = 0; c < 3; c++) o[i * 4 + c] = px[j * 4 + c] * 0.9;
+        }
       }
-      out.body = o;
+      m.body = B; out.body = o;
     }
     // near legs: the picture. Where a part's edge cuts through skin and the same picture lies underneath, it fades over
     // a few px so no hard line slides across; drawn outlines (dark pixels) stay crisp
