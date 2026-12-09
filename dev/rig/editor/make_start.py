@@ -20,7 +20,7 @@ BONES=[('root',(345,195),None),('chest',(560,240),'root'),('neck',(645,270),'che
  ('fThigh',(300,215),'root'),('fShin',(275,340),'fThigh'),('fFoot',(255,460),'fShin'),
  ('nUp',(560,300),'chest'),('nFore',(555,380),'nUp'),('nPaw',(568,465),'nFore'),
  ('fUp',(680,330),'chest'),('fFore',(700,385),'fUp'),('fPaw',(750,470),'fFore')]
-cfg={'unit':'trike','name':'Triceratops','w':W,'h':H,'K':0.5,'bones':[[n,list(p),q] for n,p,q in BONES],
+cfg={'unit':'trike','name':'Triceratops','template':'quad','w':W,'h':H,'K':0.5,'bones':[[n,list(p),q] for n,p,q in BONES],
  'ground':{'nh':518,'fh':495,'nf':515,'ff':505},'pivot':[460,515],'stride':0.6,'attack':'horns',
  'spine':['tail4','tail3','tail2','tail1','root','chest','neck','head'],
  'masks':{k:rle(v&fa) for k,v in M.items()}}

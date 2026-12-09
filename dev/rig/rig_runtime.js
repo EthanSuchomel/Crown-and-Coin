@@ -150,7 +150,31 @@ function gait(t, o) {
   };
   const qn = ph, qf = (ph + 0.5) % 1;
   p.feet = { n: foot(qn, GROUND_N), f: foot(qf, GROUND_F), phase: ph, speed: S / (o.stance * o.cycle) };
+  if (o.quad) {   // four legs, each placed from its own resting spot; the front pair keeps its own timing and lift
+    const fp = o.frontPhase ?? 0.5, fl = o.frontLift ?? 0.6, toe = o.toe ?? 0.35;
+    const at = (q, g, base, lift) => { const f = foot(q % 1, g); return { x: base + f.x - c, y: g - (g - f.y) * lift, a: f.a * toe }; };
+    p.feet.n = at(qn, GROUND_N, -42, 1); p.feet.f = at(qf, GROUND_F, 22, 1);
+    p.feet.fn = at(ph + fp, GROUND_N, -42, fl); p.feet.ff = at(ph + 0.5 + fp, GROUND_F, 22, fl);
+    p.feet.tuned = true;
+  }
   return p;
+}
+function tuneGait(b, G, run, quad) {
+  const o = { ...b, quad };
+  if (G.cycle) o.cycle = G.cycle * (run ? 0.55 : 1);
+  if (G.stride != null) o.stride = G.stride * (run ? 1.15 : 1);
+  if (G.lift != null) o.lift = G.lift * (run ? 1.3 : 1);
+  if (G.stance != null) o.stance = run ? Math.max(0.36, G.stance - 0.18) : G.stance;
+  if (G.bob != null) o.bob = G.bob * (run ? 1.8 : 1);
+  o.frontPhase = G.frontPhase ?? 0.5; o.frontLift = G.frontLift ?? 0.6; o.toe = G.toe ?? 0.35;
+  return o;
+}
+// a four-legged pose in one form: every foot placed from its resting spot. Poses from the shared moves (idle, attacks)
+// only move two feet, so the front pair follows the opposite hind foot, as the rig always did
+function quadFeet(p, st) {
+  if (p.feet.tuned) return p;
+  const F = p.feet, n = { x: -42 + (F.n.x + 42) * st, y: GROUND_N + (F.n.y - GROUND_N) * st, a: F.n.a * 0.35 }, f = { x: 22 + (F.f.x - 22) * st, y: GROUND_F + (F.f.y - GROUND_F) * st, a: F.f.a * 0.35 };
+  return { ...p, ry: p.ry * 0.35, feet: { ...F, n, f, fn: { x: -42 + (f.x - 22), y: GROUND_N + (f.y - GROUND_F) * 0.6, a: 0 }, ff: { x: 22 + (n.x + 42), y: GROUND_F + (n.y - GROUND_N) * 0.6, a: 0 }, tuned: true } };
 }
 const ANIM = {
   idle: { loop: true, pose(t) {
@@ -162,8 +186,8 @@ const ANIM = {
     p.rot.nArm = 0.04 * br; p.rot.nHand = 0.06 * br; p.rot.fArm = 0.03 * br; p.rot.fHand = 0.05 * br;
     p.feet = { n: { x: -42, y: GROUND_N, a: 0 }, f: { x: 22, y: GROUND_F, a: 0 }, phase: 0, speed: 0 };
     return p; } },
-  walk: { loop: true, pose: t => gait(t, { cycle: 0.95, stride: 74, lift: 18, stance: 0.6, bob: 2.5, drop: 2, lean: 0, pitch: 0.02, pitchAmp: 0.015, tail: 0.05, tailUp: 0, head: 0.03, arm: 0.12, jaw: 0 }) },
-  run: { loop: true, pose: t => gait(t, { cycle: 0.5, stride: 84, lift: 24, stance: 0.42, bob: 5, drop: 8, lean: 6, pitch: 0.09, pitchAmp: 0.03, tail: 0.07, tailUp: -0.04, head: 0.05, arm: 0.28, jaw: 0.1 }) },
+  walk: { loop: true, g: { cycle: 0.95, stride: 74, lift: 18, stance: 0.6, bob: 2.5, drop: 2, lean: 0, pitch: 0.02, pitchAmp: 0.015, tail: 0.05, tailUp: 0, head: 0.03, arm: 0.12, jaw: 0 }, pose(t) { return gait(t, this.g); } },
+  run: { loop: true, g: { cycle: 0.5, stride: 84, lift: 24, stance: 0.42, bob: 5, drop: 8, lean: 6, pitch: 0.09, pitchAmp: 0.03, tail: 0.07, tailUp: -0.04, head: 0.05, arm: 0.28, jaw: 0.1 }, pose(t) { return gait(t, this.g); } },
   attack: { loop: false, dur: 0.78, hitAt: 0.36, pose(t) {
     const u = t / 0.78, p = basePose();
     // wind up (lean back, head up, jaws open) → lunge and snap → recover
@@ -254,6 +278,7 @@ function blend(a, b, t) {
   const names = new Set([...Object.keys(a.rot), ...Object.keys(b.rot)]);
   for (const n of names) p.rot[n] = lerp(a.rot[n] || 0, b.rot[n] || 0, t);
   p.feet = { n: mixF(a.feet.n, b.feet.n, t), f: mixF(a.feet.f, b.feet.f, t), phase: b.feet.phase, speed: lerp(a.feet.speed, b.feet.speed, t) };
+  if (a.feet.fn && b.feet.fn) { p.feet.fn = mixF(a.feet.fn, b.feet.fn, t); p.feet.ff = mixF(a.feet.ff, b.feet.ff, t); p.feet.tuned = true; }
   return p;
 }
 const mixF = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), a: lerp(a.a, b.a, t), down: b.down });
@@ -269,7 +294,13 @@ class Unit {
   play(state, after) {
     if (state === 'attack' && this.rig.d.attack) state = this.rig.d.attack;   // e.g. the Dilophosaurus spits
     if (this.state === 'death' && state !== 'idle') return;
-    this.prev = this.cur || ANIM[this.state].pose(this.t); this.state = state; this.t = 0; this.blendT = 0; this.fired = false; this.landed = false; this.queue = after || null;
+    this.prev = this.cur || this.rawPose(ANIM[this.state], this.t); this.state = state; this.t = 0; this.blendT = 0; this.fired = false; this.landed = false; this.queue = after || null;
+  }
+  rawPose(A, t) {
+    const d = this.rig.d, G = d.gait;
+    let p = A.g && G ? gait(t, tuneGait(A.g, G, this.state === 'run', !!d.quad)) : A.pose(t);
+    if (G && d.quad) p = quadFeet(p, d.feet.stride || 1);
+    return p;
   }
   update(dt) {
     const A = ANIM[this.state]; this.t += dt;
@@ -278,13 +309,23 @@ class Unit {
     }
     if (A.hitAt && !this.fired && this.t >= A.hitAt) { this.fired = true; this.onEvent('strike'); }
     if (A.landAt && !this.landed && this.t >= A.landAt) { this.landed = true; this.onEvent('land'); }
-    let pose = A.pose(this.t);
+    let pose = this.rawPose(A, this.t);
     if (this.blendT < 1) { this.blendT = Math.min(1, this.blendT + dt / 0.16); pose = blend(this.prev, pose, ease(this.blendT)); }
     this.cur = pose;
     // footfalls (for dust)
     if (pose.feet.speed > 0) { const ph = pose.feet.phase; if (ph < this.lastPh) this.onEvent('step', 'n'); if (this.lastPh < 0.5 && ph >= 0.5) this.onEvent('step', 'f'); this.lastPh = ph; }
     const r = this.rig;
     const fo = (r.d.feet && r.d.feet.off) || 0, fo2 = (r.d.feet && (r.d.feet.offF ?? r.d.feet.off)) || 0; if (fo || fo2) { pose = { ...pose, feet: { ...pose.feet, n: { ...pose.feet.n, x: pose.feet.n.x + fo }, f: { ...pose.feet.f, x: pose.feet.f.x + fo2 } } }; }   // where this unit's feet stand under its hips
+    if (r.d.quad && r.d.gait) {
+      const Q = r.d.feet.quad, F = pose.feet;
+      const T = { nh: [Q.nh[0] + F.n.x + 42, Q.nh[1] + F.n.y - GROUND_N], fh: [Q.fh[0] + F.f.x - 22, Q.fh[1] + F.f.y - GROUND_F],
+        nf: [Q.nf[0] + F.fn.x + 42, Q.nf[1] + F.fn.y - GROUND_N], ff: [Q.ff[0] + F.ff.x - 22, Q.ff[1] + F.ff.y - GROUND_F] };
+      legIK(r, pose, 'nThigh', 'nShin', 'nFoot', T.nh[0], T.nh[1], F.n.a);
+      legIK(r, pose, 'fThigh', 'fShin', 'fFoot', T.fh[0], T.fh[1], F.f.a, [0.6, 0.85]);
+      legIK(r, pose, 'nUp', 'nFore', 'nPaw', T.nf[0], T.nf[1], F.fn.a, [0.7, 0.7], true);
+      legIK(r, pose, 'fUp', 'fFore', 'fPaw', T.ff[0], T.ff[1], F.ff.a, [0.7, 0.7], true);
+      this.targets = T;
+    } else
     if (r.d.quad) {
       // four legs: the hind pair follows the gait's two feet; each front leg moves with the opposite hind leg
       // (diagonal pairs, as large four-legged animals walk and trot); elbows bend backwards
@@ -298,6 +339,7 @@ class Unit {
       legIK(r, pose, 'fUp', 'fFore', 'fPaw', Q.ff[0] + dn.x, Q.ff[1] + dn.y * 0.6, 0, [0.7, 0.7], true);
     } else
     if (r.B.nMeta !== undefined) {
+      this.targets = { n: [HIP_N + pose.feet.n.x, pose.feet.n.y], f: [HIP_F + pose.feet.f.x, pose.feet.f.y] };
       legIK3(r, pose, 'nThigh', 'nShin', 'nMeta', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
       legIK3(r, pose, 'fThigh', 'fShin', 'fMeta', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);
     } else {

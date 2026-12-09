@@ -2,11 +2,21 @@
 // Used live by the rig editor page; Claude runs the same code to make the arena's final rig, so what Ethan sees in
 // the editor's preview is exactly what ships.
 (function (G) {
-  const ORDER = ['farHind', 'farFront', 'body', 'nearHind', 'nearThigh', 'nearFront'];
-  const NEAR = ['nearHind', 'nearThigh', 'nearFront'], FAR = ['farHind', 'farFront'];
-  const LIMB = {
-    farHind: ['fThigh', 'fShin', 'fFoot'], farFront: ['fUp', 'fFore', 'fPaw'],
-    nearHind: ['nThigh', 'nShin', 'nFoot'], nearThigh: ['nThigh', 'nShin', 'nFoot'], nearFront: ['nUp', 'nFore', 'nPaw'],
+  // body plans. Each lists its pieces back to front, which are the near ones (drawn over the body) and far ones
+  // (behind it), and the bones each limb piece hangs from, top to bottom
+  const TEMPLATES = {
+    quad: {
+      order: ['farHind', 'farFront', 'body', 'nearHind', 'nearThigh', 'nearFront'],
+      near: ['nearHind', 'nearThigh', 'nearFront'], far: ['farHind', 'farFront'],
+      limb: { farHind: ['fThigh', 'fShin', 'fFoot'], farFront: ['fUp', 'fFore', 'fPaw'], nearHind: ['nThigh', 'nShin', 'nFoot'], nearThigh: ['nThigh', 'nShin', 'nFoot'], nearFront: ['nUp', 'nFore', 'nPaw'] },
+      weight: 'y', quad: true, attack: 'horns',
+    },
+    biped: {
+      order: ['farLeg', 'farArm', 'body', 'nearLeg', 'nearArm'],
+      near: ['nearLeg', 'nearArm'], far: ['farLeg', 'farArm'],
+      limb: { farLeg: ['fThigh', 'fShin', 'fMeta', 'fFoot'], nearLeg: ['nThigh', 'nShin', 'nMeta', 'nFoot'], farArm: ['fArm', 'fHand'], nearArm: ['nArm', 'nHand'] },
+      weight: 'chain', quad: false, attack: 'attack',
+    },
   };
   const OUTLINE = [28, 18, 10];
 
@@ -42,11 +52,12 @@
 
   // cfg: the unit's start data; px: RGBA pixels of the picture; masks: {part: Uint8Array}; pos: {bone: [x, y]} (picture px)
   function build(cfg, px, masks, pos, opt = {}) {
+    const T = TEMPLATES[cfg.template || 'quad'], ORDER = T.order, NEAR = T.near, FAR = T.far, LIMB = T.limb;
     const W = cfg.w, H = cfg.h, N = W * H, K = cfg.K, soft = opt.soft !== false, R = opt.softPx || 6;
     const fa = new Uint8Array(N), lum = new Float32Array(N);
     for (let i = 0; i < N; i++) { fa[i] = px[i * 4 + 3] > 0; lum[i] = px[i * 4] * .3 + px[i * 4 + 1] * .59 + px[i * 4 + 2] * .11; }
     const m = {};
-    for (const k of [...ORDER, 'head']) { const a = new Uint8Array(N), s = masks[k]; if (s) for (let i = 0; i < N; i++) a[i] = s[i] && fa[i]; m[k] = a; }
+    for (const k of [...ORDER, 'head', 'jaw']) { const a = new Uint8Array(N), s = masks[k]; if (s) for (let i = 0; i < N; i++) a[i] = s[i] && fa[i]; m[k] = a; }
     const nearAny = new Uint8Array(N); for (const k of NEAR) for (let i = 0; i < N; i++) if (m[k][i]) nearAny[i] = 1;
     const out = {};
     // far legs: the picture, a little darker (further from the light). The art only shows each far leg below the body,
@@ -54,6 +65,7 @@
     // behind the body however the leg swings, so no cut-off edge ever comes into view
     const hideAt = new Uint8Array(N);   // where the body covers, filled top to bottom in each column (no holes from brush strokes)
     for (let x = 0; x < W; x++) { let a = -1, b = -1; for (let y = 0; y < H; y++) if (m.body[y * W + x]) { if (a < 0) a = y; b = y; } if (a >= 0) for (let y = a; y <= b; y++) hideAt[y * W + x] = 1; }
+    for (let i = 0; i < N; i++) if (nearAny[i]) hideAt[i] = 1;
     const farSrc = {};
     for (const k of FAR) {
       const M = m[k], S = new Int32Array(N).fill(-1);
@@ -63,9 +75,26 @@
         // interior skin of the leg's upper part (no outline, no pale belly band) to paint the hidden top with
         const inner = new Uint8Array(N);
         for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-          const i = y * W + x; if (!M[i] || lum[i] < 55 || lum[i] > 150) continue;
+          const i = y * W + x; if (!M[i] || nearAny[i] || lum[i] < 55 || lum[i] > 150) continue;
           let ok = true; for (let d = 1; d <= 3 && ok; d++) ok = (x - d >= 0 && M[i - d]) && (x + d < W && M[i + d]) && (y - d >= 0 && M[i - d * W]) && (y + d < H && M[i + d * W]);
           if (ok) inner[i] = 1;
+        }
+        // where this far leg was painted in under a near leg, the art shows the near leg: paint it with this leg's own
+        // skin instead (mirrored from its visible side), with an outline along that painted edge
+        const painted = new Uint8Array(H);
+        for (let y = 0; y < H; y++) {
+          let a = -1, b = -1; for (let x = 0; x < W; x++) { const i = y * W + x; if (M[i] && !nearAny[i]) { if (a < 0) a = x; b = x; } }
+          let any = false;
+          for (let x = 0; x < W; x++) {
+            const i = y * W + x; if (!(M[i] && nearAny[i])) continue; any = true;
+            const edge = !M[i - 1] || !M[i + 1] || !M[i - W] || !M[i + W] || !M[i - 2] || !M[i + 2];
+            if (edge) { S[i] = -2; continue; }
+            let j = -1;
+            if (a >= 0) { let xx = x > b ? b - (x - b) - 3 : x < a ? a + (a - x) + 3 : x; xx = Math.max(a, Math.min(b, xx)); for (let g = 0; g < 16 && !inner[y * W + xx]; g++) xx += xx < (a + b) / 2 ? 1 : -1; if (inner[y * W + xx]) j = y * W + xx; }
+            if (j < 0) for (let d = 1; d < 40 && j < 0; d++) for (const yy of [y - d, y + d]) { if (yy < 0 || yy >= H) continue; for (let xx = x - 30; xx <= x + 30; xx++) if (xx >= 0 && xx < W && inner[yy * W + xx]) { j = yy * W + xx; break; } if (j >= 0) break; }
+            S[i] = j >= 0 ? j : -1;
+          }
+          painted[y] = any ? 1 : 0;
         }
         let x0 = W, x1 = -1;
         for (let y = y0; y < Math.min(H, y0 + 45); y++) for (let x = 0; x < W; x++) if (inner[y * W + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
@@ -80,15 +109,53 @@
             for (let y = yTop; y < H; y++) {
               const i = y * W + x;
               if (M[i] && (y >= t || !hideAt[i])) { if (y >= t) break; else continue; }   // keep the leg's own pixels below its top; above it (hidden by the body) repaint with leg skin
+              if (y >= t + 2) break;
               if (!hideAt[i] && !M[i]) { if (y >= t) break; continue; }   // only where the body hides it in the art
               S[i] = rowsIn[Math.abs(t - y) % rowsIn.length] * W + sx;
             }
           }
         }
+        // sides hidden behind a near leg: rows whose edge runs into a near leg are widened back out to the leg's
+        // real width (taken from rows where both edges show), using the leg's own skin mirrored across
+        {
+          let yb = H - 1; while (yb > 0) { let any = false; for (let x = 0; x < W; x++) if (M[yb * W + x]) { any = true; break; } if (any) break; yb--; }
+          const anyPart = i => m.body[i] || nearAny[i] || FAR.some(f => m[f][i]);
+          const nearBy = (y, e, dir) => { for (let d = 1; d <= 6; d++) { const x = e + dir * d; if (x < 0 || x >= W) return false; const i = y * W + x; if (nearAny[i]) return true; if (!fa[i] || anyPart(i)) return false; } return false; };
+          const A_ = [], B_ = [], good = [];
+          for (let y = y0; y <= yb; y++) {
+            let a = -1, b = -1; for (let x = 0; x < W; x++) if (M[y * W + x]) { if (a < 0) a = x; b = x; }
+            A_.push(a); B_.push(b);
+            const hidL = a > 0 && nearBy(y, a, -1), hidR = b >= 0 && nearBy(y, b, 1);
+            good.push(a >= 0 && !hidL && !hidR ? b - a + 1 : -1);
+          }
+          const widthAt = r => { for (let d = 0; d < 200; d++) { const u = r - d, v = r + d; const wu = u >= 0 ? good[u] : -1, wv = v < good.length ? good[v] : -1; if (wu > 0 && wv > 0) return (wu + wv) / 2; if (wu > 0) return wu; if (wv > 0) return wv; } return -1; };
+          // a smooth edge across each run of hidden rows: a straight line between the visible rows above and below,
+          // pushed out to cover the widest hidden row, finished with an outline like the art's
+          const edgeFix = (side) => {
+            const E = side > 0 ? B_ : A_, hid = r => E[r] >= 0 && !painted[y0 + r] && nearBy(y0 + r, E[r], side);
+            for (let r = 0; r < E.length; r++) {
+              if (!hid(r)) continue;
+              let r1 = r; while (r1 + 1 < E.length && hid(r1 + 1)) r1++;
+              const up = r > 0 ? E[r - 1] : E[r], dn = r1 + 1 < E.length && E[r1 + 1] >= 0 ? E[r1 + 1] : E[r1];
+              let push = 0; for (let q = r; q <= r1; q++) { const lin = up + (dn - up) * (q - r + 1) / (r1 - r + 2); push = Math.max(push, side * (E[q] - lin)); }
+              for (let q = r; q <= r1; q++) {
+                const y = y0 + q, lin = up + (dn - up) * (q - r + 1) / (r1 - r + 2), e = Math.round(lin + side * (push + 3)), a = A_[q], bq = B_[q];
+                const mirror = xs => { let xx = Math.max(a, Math.min(bq, xs)); for (let g = 0; g < 16 && !inner[y * W + xx]; g++) xx += xx < (a + bq) / 2 ? 1 : -1; return inner[y * W + xx] ? y * W + xx : -1; };
+                for (let x = E[q] - 3 * side; side > 0 ? x <= e : x >= e; x += side) {
+                  if (x < 0 || x >= W) break; const i = y * W + x; if (!fa[i]) break;
+                  if (side * (e - x) <= 1) { S[i] = -2; continue; }
+                  const j = mirror(E[q] - (x - E[q]) - 4 * side); if (j >= 0) S[i] = j;
+                }
+              }
+              r = r1;
+            }
+          };
+          edgeFix(1); edgeFix(-1);
+        }
       }
       farSrc[k] = S;
       const o = new Uint8ClampedArray(N * 4);
-      for (let i = 0; i < N; i++) { const j = S[i]; if (j < 0) continue; o[i * 4] = px[j * 4] * .86; o[i * 4 + 1] = px[j * 4 + 1] * .86; o[i * 4 + 2] = px[j * 4 + 2] * .86; o[i * 4 + 3] = 255; }
+      for (let i = 0; i < N; i++) { const j = S[i]; if (j === -2) { o[i * 4] = OUTLINE[0]; o[i * 4 + 1] = OUTLINE[1]; o[i * 4 + 2] = OUTLINE[2]; o[i * 4 + 3] = 255; continue; } if (j < 0) continue; o[i * 4] = px[j * 4] * .86; o[i * 4 + 1] = px[j * 4 + 1] * .86; o[i * 4 + 2] = px[j * 4 + 2] * .86; o[i * 4 + 3] = 255; }
       out[k] = o;
     }
     // body: behind the near legs the art never showed anything, so it is painted with the animal's own skin: the belly
@@ -161,10 +228,23 @@
       if (y < j2 + s) { const k = sm(j2 - s, j2 + s, y); return { [mid]: 1 - k, [low]: k }; }
       return { [low]: 1 };
     }
+    // a limb of any direction (arms, wings): each bone owns the pixels nearest its segment, blending where two meet
+    function chain(x, y, names) {
+      const J = names.map(P), n = names.length, d = [];
+      for (let k = 0; k < n; k++) {
+        const a = J[k], b = k + 1 < n ? J[k + 1] : [J[k][0] + (J[k][0] - J[Math.max(0, k - 1)][0]) * 0.6, J[k][1] + Math.max(30, (J[k][1] - J[Math.max(0, k - 1)][1]) * 0.6)];
+        const vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L));
+        d.push(Math.hypot(x - a[0] - t * vx, y - a[1] - t * vy));
+      }
+      const dm = Math.min(...d), w = {}; let s = 0;
+      d.forEach((v, k) => { const e = Math.exp(-((v - dm) ** 2) / 120); if (e > 0.02) { w[names[k]] = e; s += e; } });
+      for (const k in w) w[k] /= s; return w;
+    }
+    const hasJaw = !!P('jaw');
     const wf = (layer, x, y) => {
       x = Math.min(W - 1, Math.max(0, x)); y = Math.min(H - 1, Math.max(0, y));
-      if (layer === 'body') return m.head[y * W + x] ? { head: 1 } : spineW(x);
-      return limb(y, LIMB[layer]);
+      if (layer === 'body') return hasJaw && m.jaw[y * W + x] ? { jaw: 1 } : m.head[y * W + x] ? { head: 1 } : spineW(x);
+      return T.weight === 'y' ? limb(y, LIMB[layer]) : chain(x, y, LIMB[layer]);
     };
     const BI = {}; cfg.bones.forEach(([n], i) => BI[n] = i);
     function mesh(layer, o, step = 8) {
@@ -190,15 +270,23 @@
       return { v: V, w: Wt, i: I };
     }
     const bones = cfg.bones.map(([n, , q]) => [n, [P(n)[0] * K, P(n)[1] * K], q ? BI[q] : -1]);
-    const rig = {
-      size: [W * K, H * K], bones, layers: [], tex: {}, quad: true, attack: cfg.attack, mouth: null,
-      feet: {
-        hipN: P('nThigh')[0] * K, hipF: P('fThigh')[0] * K, groundN: cfg.ground.nh * K, groundF: cfg.ground.fh * K, pivot: [cfg.pivot[0] * K, cfg.pivot[1] * K],
-        quad: { nh: P('nFoot').map(v => v * K), fh: P('fFoot').map(v => v * K), nf: P('nPaw').map(v => v * K), ff: P('fPaw').map(v => v * K) }, stride: cfg.stride,
-      },
-    };
+    // where the feet stand: the line under the toes is the unit's origin
+    let bot = 0; for (let i = 0; i < N; i++) if (fa[i]) bot = Math.max(bot, (i / W) | 0);
+    const S2 = v => v.map(q => q * K);
+    let feet;
+    if (T.quad) {
+      const gnd = cfg.ground || { nh: P('nFoot')[1], fh: P('fFoot')[1] };
+      const piv = cfg.pivot || [(P('nFoot')[0] + P('nPaw')[0]) / 2, bot];
+      feet = { hipN: P('nThigh')[0] * K, hipF: P('fThigh')[0] * K, groundN: gnd.nh * K, groundF: gnd.fh * K, pivot: S2(piv),
+        quad: { nh: S2(P('nFoot')), fh: S2(P('fFoot')), nf: S2(P('nPaw')), ff: S2(P('fPaw')) }, stride: cfg.stride || 0.6 };
+    } else {
+      // two legs: the runtime plants each foot at hip + an offset; these make the resting feet land exactly on the toes
+      feet = { hipN: P('nFoot')[0] * K + 42, hipF: P('fFoot')[0] * K - 22, groundN: P('nFoot')[1] * K, groundF: P('fFoot')[1] * K,
+        pivot: S2(cfg.pivot || [(P('nFoot')[0] + P('fFoot')[0]) / 2, bot]) };
+    }
+    const rig = { size: [W * K, H * K], bones, layers: [], tex: {}, quad: T.quad, attack: cfg.attack || T.attack, mouth: null, feet, gait: opt.gait || null };
     for (const k of ORDER) rig.layers.push({ name: k, depth: 'body', ...mesh(k, out[k]) });
     return { rig, layers: out };
   }
-  G.RigBuild = { build, rleDecode, rleEncode, ORDER, NEAR, FAR };
+  G.RigBuild = { build, rleDecode, rleEncode, TEMPLATES };
 })(typeof window !== 'undefined' ? window : globalThis);
