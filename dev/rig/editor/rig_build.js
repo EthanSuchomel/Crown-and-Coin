@@ -59,6 +59,15 @@
     const m = {};
     for (const k of [...ORDER, 'head', 'jaw']) { const a = new Uint8Array(N), s = masks[k]; if (s) for (let i = 0; i < N; i++) a[i] = s[i] && fa[i]; m[k] = a; }
     const nearAny = new Uint8Array(N); for (const k of NEAR) for (let i = 0; i < N; i++) if (m[k][i]) nearAny[i] = 1;
+    if (m.nearThigh && m.nearHind) {   // the lower back leg continues up under the thigh, moving with it, so the knee never opens
+      const L = m.nearHind, T_ = m.nearThigh;
+      for (let x = 0; x < W; x++) {
+        let top = -1; for (let y = 0; y < H; y++) if (L[y * W + x]) { top = y; break; }
+        let near = top >= 0; if (!near) for (let d = 1; d <= 8 && !near; d++) for (const xx of [x - d, x + d]) if (xx >= 0 && xx < W) for (let y = 0; y < H; y++) if (L[y * W + xx]) { near = true; top = y; break; }
+        if (!near) continue;
+        for (let y = Math.max(0, top - 40); y < top; y++) if (T_[y * W + x]) L[y * W + x] = 1;
+      }
+    }
     const out = {};
     // far legs: the picture, a little darker (further from the light). The art only shows each far leg below the body,
     // so its top is continued up to the hip/shoulder with the leg's own skin (mirrored upward). That hidden top stays
@@ -101,7 +110,8 @@
         if (x1 >= x0) {
           const yTop = Math.max(0, Math.round(pos[LIMB[k][0]][1]) - 55);
           const firstInner = x => { for (let y = y0; y < H; y++) if (inner[y * W + x]) return y; return -1; };
-          for (let x = Math.max(0, x0 - 18); x <= Math.min(W - 1, x1 + 18); x++) {
+          const hipY = Math.round(pos[LIMB[k][0]][1]), cx = (x0 + x1) / 2, hw = (x1 - x0) / 2 + 3;
+          for (let x = Math.max(0, x0 - 3); x <= Math.min(W - 1, x1 + 3); x++) {
             let sx = Math.max(Math.min(x0 + 6, x1), Math.min(Math.max(x1 - 6, x0), x)), t = firstInner(sx);
             for (let d = 1; t < 0 && d < 30; d++) { if (sx - d >= x0 && (t = firstInner(sx - d)) >= 0) sx -= d; else if (sx + d <= x1 && (t = firstInner(sx + d)) >= 0) sx += d; }
             if (t < 0) continue;
@@ -110,6 +120,7 @@
               const i = y * W + x;
               if (M[i] && (y >= t || !hideAt[i])) { if (y >= t) break; else continue; }   // keep the leg's own pixels below its top; above it (hidden by the body) repaint with leg skin
               if (y >= t + 2) break;
+              if (y < t) { const f = Math.max(0.45, Math.min(1, (y - hipY) / Math.max(1, t - hipY))); if (Math.abs(x - cx) > hw * (0.45 + 0.55 * f)) continue; }
               if (!hideAt[i] && !M[i]) { if (y >= t) break; continue; }   // only where the body hides it in the art
               S[i] = rowsIn[Math.abs(t - y) % rowsIn.length] * W + sx;
             }
@@ -176,17 +187,35 @@
       }
       const REF = []; for (let x = 0; x < W; x++) if (open[x] && bot[x] > 12) { let ok = true; for (let k = 5; k < 11; k++) if (lum[(bot[x] - k) * W + x] <= 85) ok = false; if (ok) REF.push(x); }
       for (let i = 0; i < N; i++) if (B[i]) { o[i * 4] = px[i * 4]; o[i * 4 + 1] = px[i * 4 + 1]; o[i * 4 + 2] = px[i * 4 + 2]; o[i * 4 + 3] = 255; }
-      for (let x = 0; x < W; x++) {
-        let top = -1; for (let y = 0; y < H; y++) { const i = y * W + x; if (B[i] && nearAny[i] && !src[i]) { top = y; break; } }
-        if (top < 0) continue;
-        let xr = -1;
-        if (REF.length) { let bi = 0; for (let q = 0; q < REF.length; q++) if (Math.abs(REF[q] - x) < Math.abs(REF[bi] - x)) bi = q; xr = REF[Math.max(0, Math.min(REF.length - 1, bi - 12 + (x % 24)))]; }
-        for (let y = top; y < H; y++) {
-          const i = y * W + x; if (!(B[i] && nearAny[i] && !src[i])) continue;
-          const k = nb[x] - y; let j = -1;
-          if (k < 26 && xr >= 0 && bot[xr] - k >= 0) j = (bot[xr] - k) * W + xr;
-          else { let yy = top - (y - top) - 1; while (yy >= 0 && !src[yy * W + x]) yy--; if (yy >= 0) j = yy * W + x; }
-          if (j >= 0) for (let c = 0; c < 3; c++) o[i * 4 + c] = px[j * 4 + c] * 0.9;
+      // what to repaint: the body under the near legs, plus leftover bits of the legs' outlines just outside them
+      // (the art drew those lines for the leg; on the body they show as ghost outlines once the leg moves)
+      // the belly stripe's average colour at each height above the belly line, from where it shows between the legs
+      const band = [];
+      for (let k = 0; k < 26; k++) { const cs = [[], [], []]; for (const x of REF) { const y = bot[x] - k; if (y < 0) continue; for (let c = 0; c < 3; c++) cs[c].push(px[(y * W + x) * 4 + c]); } band.push(cs.map(v => v.length ? v.sort((a, b) => a - b)[v.length >> 1] : 128)); }
+      const hole = new Uint8Array(N), nearD = new Uint8Array(N);
+      { let q = []; for (let i = 0; i < N; i++) if (nearAny[i]) q.push(i);
+        for (let d = 1; d <= 4 && q.length; d++) { const nq = []; for (const i of q) { const x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !nearAny[j] && !nearD[j]) { nearD[j] = d; nq.push(j); } } q = nq; } }
+      const edgeOfBody = i => { const x = i % W; for (const j of [i - 3, i + 3, i - 3 * W, i + 3 * W]) if (j < 0 || j >= N || !fa[j] || (Math.abs((j % W) - x) > 3)) return true; return false; };
+      for (let i = 0; i < N; i++) if (B[i] && (nearAny[i] || (nearD[i] && lum[i] < 70 && !m.head[i] && !edgeOfBody(i)))) hole[i] = 1;
+      const good = i => src[i] && !hole[i] && lum[i] >= 50 && !(nearD[i] && lum[i] < 70);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x; if (!hole[i]) continue;
+          let j = -1; const k = nb[x] - y;
+          let xr = -1;
+          if (REF.length && k < 26) xr = REF[x % REF.length];   // consecutive columns of the visible stripe, so it runs on smoothly
+          if (xr >= 0 && bot[xr] - k >= 0 && k >= 0) { const P_ = band[k], q = ((bot[xr] - k) * W + xr) * 4; for (let c = 0; c < 3; c++) o[i * 4 + c] = P_[c] * 0.75 + px[q + c] * 0.25; continue; }   // the pale belly stripe: its average colour at this height, with a little of its texture
+          else {
+            // the flank: the skin beside the hole, slid across (not mirrored, so no outline is reflected into it)
+            let l = x; while (l > 0 && hole[y * W + l - 1]) l--; let r = x; while (r < W - 1 && hole[y * W + r + 1]) r++;
+            const run = r - l + 1;
+            for (let extra = 6; extra < 60 && j < 0; extra += 6) {
+              const cands = (x - l <= r - x) ? [x - run - extra, x + run + extra] : [x + run + extra, x - run - extra];
+              for (const xx of cands) if (xx >= 0 && xx < W && good(y * W + xx)) { j = y * W + xx; break; }
+            }
+            if (j < 0) for (let dy = 8; dy < 120 && j < 0; dy += 6) { const yy = y - dy; if (yy >= 0 && good(yy * W + x)) j = yy * W + x; }
+          }
+          if (j >= 0) for (let c = 0; c < 3; c++) o[i * 4 + c] = px[j * 4 + c];
         }
       }
       m.body = B; out.body = o;
