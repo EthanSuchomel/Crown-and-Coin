@@ -150,12 +150,14 @@ function gait(t, o) {
   };
   const qn = ph, qf = (ph + 0.5) % 1;
   p.feet = { n: foot(qn, GROUND_N), f: foot(qf, GROUND_F), phase: ph, speed: S / (o.stance * o.cycle) };
-  if (o.quad) {   // four legs, each placed from its own resting spot; the front pair keeps its own timing and lift
-    const fp = o.frontPhase ?? 0.5, fl = o.frontLift ?? 0.6, toe = o.toe ?? 0.35;
-    const at = (q, g, base, lift) => { const f = foot(q % 1, g); return { x: base + f.x - c, y: g - (g - f.y) * lift, a: f.a * toe }; };
-    p.feet.n = at(qn, GROUND_N, -42, 1); p.feet.f = at(qf, GROUND_F, 22, 1);
-    p.feet.fn = at(ph + fp, GROUND_N, -42, fl); p.feet.ff = at(ph + 0.5 + fp, GROUND_F, 22, fl);
-    p.feet.tuned = true;
+  if (o.routes) {   // a unit's own foot routes: each foot steps around its own resting spot, shifted (dx), longer or shorter
+    // (len) and higher or lower (lift) as set in the rig editor. Four legs also give the front pair its own timing and lift
+    const R = o.routes, fp = o.frontPhase ?? 0.5, fl = o.quad ? (o.frontLift ?? 0.6) : 1, toe = o.quad ? (o.toe ?? 0.35) : 1;
+    const at = (q, g, base, lift, r) => { r = r || {}; const f = foot(((q % 1) + 1) % 1, g); return { x: base + (f.x - c) * (r.len ?? 1) + (r.dx || 0), y: g - (g - f.y) * lift * (r.lift ?? 1), a: f.a * toe, down: f.down }; };
+    p.feet.n = at(qn, GROUND_N, -42, 1, o.quad ? R.nh : R.n); p.feet.f = at(qf, GROUND_F, 22, 1, o.quad ? R.fh : R.f);
+    const L = o.quad ? [R.nh, R.fh] : [R.n, R.f], avg = L.reduce((t, r) => t + ((r && r.len) ?? 1), 0) / L.length;
+    p.feet.speed *= avg;
+    if (o.quad) { p.feet.fn = at(ph + fp, GROUND_N, -42, fl, R.nf); p.feet.ff = at(ph + 0.5 + fp, GROUND_F, 22, fl, R.ff); p.feet.tuned = true; }
   }
   return p;
 }
@@ -166,7 +168,7 @@ function tuneGait(b, G, run, quad) {
   if (G.lift != null) o.lift = G.lift * (run ? 1.3 : 1);
   if (G.stance != null) o.stance = run ? Math.max(0.36, G.stance - 0.18) : G.stance;
   if (G.bob != null) o.bob = G.bob * (run ? 1.8 : 1);
-  o.frontPhase = G.frontPhase ?? 0.5; o.frontLift = G.frontLift ?? 0.6; o.toe = G.toe ?? 0.35;
+  o.frontPhase = G.frontPhase ?? 0.5; o.frontLift = G.frontLift ?? 0.6; o.toe = G.toe ?? 0.35; o.routes = G.routes || {};
   return o;
 }
 // a four-legged pose in one form: every foot placed from its resting spot. Poses from the shared moves (idle, attacks)
@@ -343,6 +345,7 @@ class Unit {
       legIK3(r, pose, 'nThigh', 'nShin', 'nMeta', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
       legIK3(r, pose, 'fThigh', 'fShin', 'fMeta', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);
     } else {
+    this.targets = { n: [HIP_N + pose.feet.n.x, pose.feet.n.y], f: [HIP_F + pose.feet.f.x, pose.feet.f.y] };
     legIK(r, pose, 'nThigh', 'nShin', 'nFoot', HIP_N + pose.feet.n.x, pose.feet.n.y, pose.feet.n.a);
     legIK(r, pose, 'fThigh', 'fShin', 'fFoot', HIP_F + pose.feet.f.x, pose.feet.f.y, pose.feet.f.a, [0.5, 0.85]);
     }   // the far thigh can't fold up past the back

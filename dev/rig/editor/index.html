@@ -127,7 +127,12 @@ textarea{min-height:64px;resize:vertical}
       <h2>Walk style <span>changes the stride live</span></h2>
       <div class="pad">
         <div class="gait" id="gait"></div>
-        <div class="row"><button class="link" id="gaitReset">Back to the standard walk</button></div>
+        <div class="row">
+          <button id="routeEdit" aria-pressed="false">Edit foot routes</button>
+          <button id="routeEven" title="Centre each foot's route under its hip or shoulder, and give both sides the same stride">Even out both sides</button>
+        </div>
+        <p class="small" id="routeHelp" hidden>In the preview, drag the dots on each foot's route: the <b>ends</b> set where the foot lifts off and lands, the <b>top</b> sets how high it steps.</p>
+        <div class="row"><button class="link" id="gaitReset">Back to the standard walk</button> <button class="link" id="routeReset">Reset the foot routes</button></div>
       </div>
     </div>
     <div class="card">
@@ -559,7 +564,7 @@ if (window.PIXI) {
   const g = document.createElement('canvas'); g.width = g.height = 128; { const c = g.getContext('2d'); c.fillStyle = '#35632a'; c.fillRect(0, 0, 128, 128); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 260; i++) { c.fillStyle = r() < .5 ? `rgba(0,0,0,${.06 + r() * .1})` : `rgba(190,230,120,${.05 + r() * .08})`; c.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 3); } }
   ground = new PIXI.TilingSprite(PIXI.Texture.from(g), 10, 10); app.stage.addChild(ground);
   world = new PIXI.Container(); app.stage.addChild(world);
-  app.ticker.add(tick);
+  app.ticker.add(tick); hookRoutes();
 } else { stage.innerHTML = '<div class="loading">The animation library could not load. Reload to try again.</div>'; }
 function camS() { const sz = unit ? unit.rig.d.size : [476, 267]; return Math.min(app.screen.width / (sz[0] * 1.13), app.screen.height / (sz[1] * 1.12)); }
 function place() {
@@ -586,9 +591,76 @@ function rebuild() {
 }
 function applyLook() { if (!unit) return; unit.rig.layers.forEach(l => l.mesh.tint = tintOn && PCOL[l.L.name] ? parseInt(PCOL[l.L.name].slice(1), 16) : 0xffffff); unit.rig.showBones = bonesOn; }
 const dur = () => { const A = ANIM[unit.state]; return A.loop ? (unit.state === 'run' ? (gait.cycle || 0.95) * 0.55 : unit.state === 'walk' ? (gait.cycle || 0.95) : 2.6) : A.dur; };
+// ---------------- foot routes you can drag ----------------
+let routeEdit = false, routeDrag = null;
+const isQuad = () => cfg && cfg.template === 'quad';
+const FEET = () => isQuad() ? ['nh', 'fh', 'nf', 'ff'] : ['n', 'f'];
+const FRONT = k => k === 'nf' || k === 'ff';
+const HIPOF = { nh: 'nThigh', fh: 'fThigh', nf: 'nUp', ff: 'fUp', n: 'nThigh', f: 'fThigh' };
+const TOEOF = { nh: 'nFoot', fh: 'fFoot', nf: 'nPaw', ff: 'fPaw', n: 'nFoot', f: 'fFoot' };
+function tunedWalk() { return tuneGait(ANIM.walk.g, gait, false, isQuad()); }
+// where each foot is aimed at time t of the walk, in the rig's own units (the same sums the runtime does)
+function targetsAt(t) {
+  const p = window.gait(t, tunedWalk()), F = p.feet, d = unit.rig.d;
+  if (isQuad()) { const Q = d.feet.quad; return { nh: [Q.nh[0] + F.n.x + 42, Q.nh[1] + F.n.y - GROUND_N], fh: [Q.fh[0] + F.f.x - 22, Q.fh[1] + F.f.y - GROUND_F], nf: [Q.nf[0] + F.fn.x + 42, Q.nf[1] + F.fn.y - GROUND_N], ff: [Q.ff[0] + F.ff.x - 22, Q.ff[1] + F.ff.y - GROUND_F] }; }
+  return { n: [HIP_N + F.n.x, F.n.y], f: [HIP_F + F.f.x, F.f.y] };
+}
+function restOf(k) { const d = unit.rig.d; if (isQuad()) return d.feet.quad[k].slice(); return k === 'n' ? [HIP_N - 42, GROUND_N] : [HIP_F + 22, GROUND_F]; }
+function handles(k) {
+  const o = tunedWalk(), r = (gait.routes || {})[k] || {}, len = r.len ?? 1, lift = r.lift ?? 1, [rx, ry] = restOf(k), x0 = rx + (r.dx || 0), S = o.stride;
+  const top = o.lift * lift * (FRONT(k) ? (gait.frontLift ?? 0.6) : 1);
+  return { front: [x0 + S / 2 * len, ry], back: [x0 - S / 2 * len, ry], top: [x0, ry - top], x0, rx, ry, S, len, lift };
+}
+function setRoute(k, v) { gait.routes = { ...(gait.routes || {}) }; gait.routes[k] = { ...(gait.routes[k] || {}), ...v }; gaitChanged(); }
+function drawRoutes() {
+  const s = unit.rig.scale * world.scale.x, o = tunedWalk();
+  for (const k of FEET()) {
+    const col = TRAIL_COL[k] || 0xffffff; pathG.lineStyle(3 / s, col, 0.95);
+    for (let i = 0; i <= 48; i++) { const [x, y] = targetsAt(i / 48 * o.cycle)[k]; i ? pathG.lineTo(x, y) : pathG.moveTo(x, y); }
+    const h = handles(k);
+    for (const [name, [x, y]] of Object.entries({ back: h.back, front: h.front, top: h.top })) {
+      const on = routeDrag && routeDrag.k === k && routeDrag.h === name;
+      pathG.lineStyle(2 / s, 0x111111, 1).beginFill(name === 'top' ? 0xffffff : col).drawCircle(x, y, (on ? 9 : 7) / s).endFill();
+    }
+    if (unit.targets && unit.targets[k]) { const [x, y] = unit.targets[k]; pathG.lineStyle(0).beginFill(col).drawCircle(x, y, 4 / s).endFill(); }
+  }
+}
+function rigPoint(e) { const r = app.view.getBoundingClientRect(); return unit.rig.body.toLocal(new PIXI.Point(e.clientX - r.left, e.clientY - r.top)); }
+function hitHandle(e) {
+  if (!unit || !routeEdit) return null; const p = rigPoint(e), s = unit.rig.scale * world.scale.x, R = 18 / s; let best = null, bd = R;
+  for (const k of FEET()) { const h = handles(k); for (const name of ['back', 'front', 'top']) { const d = Math.hypot(h[name][0] - p.x, h[name][1] - p.y); if (d < bd) { bd = d; best = { k, h: name }; } } }
+  return best;
+}
+function hookRoutes() {
+  const v = app.view;
+  v.addEventListener('pointerdown', e => { const h = hitHandle(e); if (!h) return; routeDrag = h; v.setPointerCapture(e.pointerId); e.preventDefault(); });
+  v.addEventListener('pointermove', e => {
+    if (!routeDrag) { if (routeEdit) v.style.cursor = hitHandle(e) ? 'grab' : 'default'; return; }
+    const p = rigPoint(e), k = routeDrag.k, h = handles(k);
+    if (routeDrag.h === 'top') { const base = tunedWalk().lift * (FRONT(k) ? (gait.frontLift ?? 0.6) : 1) || 1; setRoute(k, { lift: Math.max(0, Math.min(4, (h.ry - p.y) / base)) }); }
+    else {
+      const other = routeDrag.h === 'front' ? h.back[0] : h.front[0], x = routeDrag.h === 'front' ? Math.max(p.x, other + 2) : Math.min(p.x, other - 2);
+      setRoute(k, { len: Math.abs(x - other) / h.S, dx: (x + other) / 2 - h.rx });
+    }
+  });
+  const end = () => { routeDrag = null; };
+  v.addEventListener('pointerup', end); v.addEventListener('pointercancel', end);
+}
+$('#routeEdit').onclick = e => { routeEdit = !routeEdit; e.currentTarget.setAttribute('aria-pressed', routeEdit); $('#routeHelp').hidden = !routeEdit; if (app) app.view.style.touchAction = routeEdit ? 'none' : ''; if (routeEdit && mode !== 'walk') document.querySelector('[data-m=walk]').click(); };
+$('#routeReset').onclick = () => { gait.routes = {}; gaitChanged(); };
+$('#routeEven').onclick = () => {
+  if (!unit) return; const K = cfg.K || 0.5, R = {}, old = gait.routes || {};
+  const pairs = isQuad() ? [['nh', 'fh'], ['nf', 'ff']] : [['n', 'f']];
+  for (const [a, b] of pairs) {
+    const len = (((old[a] || {}).len ?? 1) + ((old[b] || {}).len ?? 1)) / 2, lift = (((old[a] || {}).lift ?? 1) + ((old[b] || {}).lift ?? 1)) / 2;
+    for (const k of [a, b]) R[k] = { len, lift, dx: (pos[HIPOF[k]][0] - pos[TOEOF[k]][0]) * K };
+  }
+  gait.routes = R; gaitChanged();
+};
 const TRAIL_COL = { nh: 0xffd400, fh: 0x5b7dff, nf: 0xff4fa3, ff: 0x3ec8ff, n: 0xffd400, f: 0x5b7dff };
 function drawPaths() {
   if (!pathG) return; pathG.clear();
+  if (routeEdit && unit) { drawRoutes(); return; }
   if (!pathsOn || !unit.targets || !(unit.state === 'walk' || unit.state === 'run')) { trails = {}; return; }
   const s = unit.rig.scale;
   for (const k in unit.targets) {
@@ -604,7 +676,7 @@ function tick() {
     let dt = Math.min(0.05, app.ticker.deltaMS / 1000); if (slow) dt *= 0.25;
     const pose = unit.update(dt); if (unit.state === 'walk' || unit.state === 'run') ground.tilePosition.x -= pose.feet.speed * unit.rig.scale * dt;
     drawPaths();
-  }
+  } else if (routeEdit) drawPaths();
   unit.shadow.y = -2;
 }
 function setFrame(v) { if (!unit) return; const d = dur(); unit.t = Math.min(d - 0.001, v / 1000 * d); unit.blendT = 1; unit.update(0); }
