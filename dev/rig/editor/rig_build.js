@@ -314,6 +314,12 @@
         pivot: S2(cfg.pivot || [(P('nFoot')[0] + P('fFoot')[0]) / 2, bot]) };
     }
     const rig = { size: [W * K, H * K], bones, layers: [], tex: {}, quad: T.quad, attack: cfg.attack || T.attack, mouth: null, feet, gait: opt.gait || null };
+    // pixels Ethan drew onto a part replace the art there (far parts darken like the rest of them), and count as part of it
+    const paint = opt.paint || {};
+    for (const k of ORDER) {
+      const P_ = paint[k], o = out[k]; if (!P_ || !o) continue; const f = FAR.includes(k) ? 0.86 : 1;
+      for (let i = 0; i < N; i++) { const a = P_[i * 4 + 3]; if (!a) continue; if (a === 1) { o[i * 4 + 3] = 0; continue; } o[i * 4] = P_[i * 4] * f; o[i * 4 + 1] = P_[i * 4 + 1] * f; o[i * 4 + 2] = P_[i * 4 + 2] * f; o[i * 4 + 3] = 255; }
+    }
     for (const k of ORDER) rig.layers.push({ name: k, depth: 'body', ...mesh(k, out[k]) });
     return { rig, layers: out };
   }

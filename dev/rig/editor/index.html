@@ -41,7 +41,7 @@ button:disabled{opacity:.45;cursor:default}
 .size input{width:110px;accent-color:var(--gold)}
 .size output{min-width:3.2em;color:var(--ink);font-variant-numeric:tabular-nums}
 .box{position:relative;user-select:none;-webkit-user-select:none;height:min(74vh,760px);min-height:340px;border-radius:12px;overflow:hidden;background:var(--mat);border:1px solid var(--line);touch-action:none}
-.box canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.box .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .boxnote{position:absolute;left:10px;bottom:8px;font-size:13px;color:#d9d6c8;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:6px;pointer-events:none}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:#d9d6c8;font-size:15px;text-align:center;padding:16px}
 @media(max-width:900px){.box{height:58vh}}
@@ -49,7 +49,7 @@ button:disabled{opacity:.45;cursor:default}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .card h2{margin:0;font-size:15px;padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
 .card h2 span{color:var(--mute);font-weight:500;font-size:13px}
-.stage{position:relative;height:290px;background:#2f5a26}
+.stage{background:#2f5a26}
 .stage canvas{display:block;width:100%;height:100%}
 .tag{position:absolute;right:8px;top:8px;font-size:12px;background:rgba(0,0,0,.55);color:#fff;padding:2px 8px;border-radius:6px}
 .pad{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
@@ -73,6 +73,14 @@ textarea{min-height:64px;resize:vertical}
 .plans button{min-height:56px;text-align:left;line-height:1.25}
 .plans small{display:block;font-weight:500;color:inherit;opacity:.75}
 .err{color:var(--warn);font-size:14px;margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:76px}
+.modebar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}
+.swatch{width:40px;height:40px;padding:2px;border:1px solid var(--line);border-radius:9px;background:var(--btn);cursor:pointer}
+.view{position:absolute;inset:0}
+.view canvas{display:block;width:100%;height:100%}
+.box .tag{z-index:2}
+.grp{font-size:12px;color:var(--mute);margin-right:2px}
 </style>
 
 <header class="top">
@@ -86,43 +94,59 @@ textarea{min-height:64px;resize:vertical}
 
 <main class="app">
   <section>
-    <div class="row parts" id="parts" role="group" aria-label="Part to paint"></div>
-    <p class="hint" id="hint"></p>
-    <div class="row tools">
-      <button id="tPaint" aria-pressed="true" title="Paint (B)">Paint</button>
-      <button id="tErase" aria-pressed="false" title="Erase (E)">Erase</button>
-      <button id="tPan" aria-pressed="false" title="Move around (H, or hold Space)">Move</button>
-      <button id="tJoint" aria-pressed="false" title="Drag the joints (J)">Joints</button>
-      <span class="sep"></span>
-      <label class="size">Brush <input id="brush" type="range" min="2" max="80" value="14"><output id="brushOut">14 px</output></label>
-      <span class="sep"></span>
-      <button id="zOut" title="Zoom out">−</button><button id="zIn" title="Zoom in">+</button><button id="zFit">Fit</button>
-      <span class="sep"></span>
-      <button id="undo" disabled title="Undo (Ctrl/Cmd Z)">Undo</button><button id="redo" disabled title="Redo">Redo</button>
-      <button id="showAll" aria-pressed="true" title="Show the other parts faintly">Other parts</button>
+    <div class="modebar">
+      <div class="seg" role="group" aria-label="Mode"><button id="mEdit" aria-pressed="true" title="Edit (P to switch)">Edit</button><button id="mPlay" aria-pressed="false" title="Play (P to switch)">Play</button></div>
+      <span class="small" id="modeNote">Paint the parts and joints. Press Play to see it move.</span>
     </div>
-    <div class="box" id="box"><canvas id="cv"></canvas><div class="loading" id="loading">Loading the picture…</div><div class="boxnote" id="boxnote">Pinch or scroll to zoom · two fingers to move</div></div>
+    <div id="editBar">
+      <div class="row parts" id="parts" role="group" aria-label="Part to work on"></div>
+      <p class="hint" id="hint"></p>
+      <div class="row tools">
+        <span class="grp">Cut</span>
+        <button id="tPaint" aria-pressed="true" title="Paint the part (B)">Paint</button>
+        <button id="tErase" aria-pressed="false" title="Erase from the part (E)">Erase</button>
+        <span class="sep"></span>
+        <span class="grp">Draw</span>
+        <button id="tDraw" aria-pressed="false" title="Draw colour onto the part (D)">Draw</button>
+        <button id="tClone" aria-pressed="false" title="Copy skin from one spot to another (C)">Clone</button>
+        <button id="tPick" aria-pressed="false" title="Pick a colour from the picture (I)">Pick colour</button>
+        <button id="tUndraw" aria-pressed="false" title="Rub out what you drew">Rub out</button>
+        <input type="color" id="col" class="swatch" value="#8a5a2b" aria-label="Drawing colour">
+        <span class="sep"></span>
+        <button id="tPan" aria-pressed="false" title="Move around (H, or hold Space)">Move</button>
+        <button id="tJoint" aria-pressed="false" title="Drag the joints (J)">Joints</button>
+        <span class="sep"></span>
+        <label class="size">Brush <input id="brush" type="range" min="1" max="80" value="14"><output id="brushOut">14 px</output></label>
+        <span class="sep"></span>
+        <button id="zOut" title="Zoom out">−</button><button id="zIn" title="Zoom in">+</button><button id="zFit">Fit</button>
+        <span class="sep"></span>
+        <button id="undo" disabled title="Undo (Ctrl/Cmd Z)">Undo</button><button id="redo" disabled title="Redo">Redo</button>
+        <button id="isolate" aria-pressed="false" title="Show only this part, exactly as the rig uses it">Isolate</button>
+        <button id="showAll" aria-pressed="true" title="Show the other parts faintly">Other parts</button>
+      </div>
+    </div>
+    <div id="playBar" hidden>
+      <div class="row" style="margin-bottom:8px">
+        <span role="group" aria-label="Move" class="row" id="moves"><button data-m="idle" aria-pressed="false">Idle</button><button data-m="walk" aria-pressed="true">Walk</button><button data-m="run" aria-pressed="false">Run</button><button data-m="attack" aria-pressed="false">Attack</button><button data-m="hit" aria-pressed="false">Get hit</button></span>
+        <span class="sep"></span>
+        <button id="pause" aria-pressed="false">Pause</button>
+        <button id="slow" aria-pressed="false">Slow</button>
+        <button id="close" aria-pressed="false">Close-up</button>
+        <button id="paths" aria-pressed="true" title="Draw the path each foot takes">Foot paths</button>
+        <button id="tint" aria-pressed="false" title="Colour each part as in Edit">Part colours</button>
+        <button id="bones" aria-pressed="false">Skeleton</button>
+      </div>
+      <label class="frame" id="frameRow" hidden style="margin-bottom:8px">Frame <input id="frame" type="range" min="0" max="1000" value="0"></label>
+    </div>
+    <div class="box" id="box">
+      <div class="view" id="editView"><canvas id="cv"></canvas></div>
+      <div class="view stage" id="stage" hidden></div>
+      <span class="tag" id="busy" hidden>Updating…</span>
+      <div class="loading" id="loading">Loading the picture…</div><div class="boxnote" id="boxnote">Pinch or scroll to zoom · two fingers to move</div>
+    </div>
   </section>
 
   <aside class="side">
-    <div class="card">
-      <h2>Live preview <span id="pvNote">updates as you paint</span></h2>
-      <div class="stage" id="stage"><span class="tag" id="busy" hidden>Updating…</span></div>
-      <div class="pad">
-        <div class="row" id="moves" role="group" aria-label="Move">
-          <button data-m="idle" aria-pressed="false">Idle</button><button data-m="walk" aria-pressed="true">Walk</button><button data-m="run" aria-pressed="false">Run</button><button data-m="attack" aria-pressed="false">Attack</button><button data-m="hit" aria-pressed="false">Get hit</button>
-        </div>
-        <div class="row">
-          <button id="pause" aria-pressed="false">Pause</button>
-          <button id="slow" aria-pressed="false">Slow</button>
-          <button id="close" aria-pressed="true">Close-up</button>
-          <button id="paths" aria-pressed="true" title="Draw the path each foot takes">Foot paths</button>
-          <button id="tint" aria-pressed="false" title="Colour each part as in the editor">Part colours</button>
-          <button id="bones" aria-pressed="false">Skeleton</button>
-        </div>
-        <label class="frame" id="frameRow" hidden>Frame <input id="frame" type="range" min="0" max="1000" value="0"></label>
-      </div>
-    </div>
     <div class="card">
       <h2>Walk style <span>changes the stride live</span></h2>
       <div class="pad">
@@ -145,7 +169,7 @@ textarea{min-height:64px;resize:vertical}
         <div class="row"><button class="link" id="reset">Start this unit over</button></div>
       </div>
     </div>
-    <p class="keys">Keys: B paint · E erase · H move · J joints · [ ] brush size · Ctrl/Cmd Z undo</p>
+    <p class="keys">Keys: P edit/play · B paint · E erase · D draw · C clone · I pick colour · H move · J joints · [ ] brush size · Ctrl/Cmd Z undo</p>
   </aside>
 </main>
 
@@ -240,7 +264,7 @@ const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload
 function boxOf(alpha, w, h) { let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (alpha[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return [x0, y0, x1, y1]; }
 
 async function openUnit(id) {
-  if (cfg && db && (dirty.size || gaitDirty || bonesDirty)) { clearTimeout(saveTimer); await save(false); }
+  if (cfg && db && (dirty.size || paintDirty.size || gaitDirty || bonesDirty)) { clearTimeout(saveTimer); await save(false); }
   $('#loading').hidden = false; $('#loading').textContent = 'Loading the picture…';
   try {
     let c, img;
@@ -255,6 +279,7 @@ async function openUnit(id) {
     for (const p of PARTS) startMasks[p.id] = cfg.masks && cfg.masks[p.id] ? RigBuild.rleDecode(cfg.masks[p.id], N) : (p.id === 'body' ? fa.slice() : new Uint8Array(N));
     startPos = Object.fromEntries(cfg.bones.map(([n, p]) => [n, p.slice()]));
     masks = {}; for (const p of PARTS) masks[p.id] = startMasks[p.id].slice(); pos = JSON.parse(JSON.stringify(startPos));
+    newPaint(); cloneSrc = null;
     gait = { ...GAIT_DEF[cfg.template] }; lastSent = null; everSaved = false; dirty.clear(); undoS.length = redoS.length = 0; updUndo();
     $('#note').value = '';
     ovData = ov.getContext('2d').createImageData(W, H);
@@ -265,6 +290,13 @@ async function openUnit(id) {
   } catch (e) { $('#loading').textContent = 'That picture could not load. Pick another unit or reload the page.'; console.error(e); }
 }
 
+// ---------------- drawing on parts: each part has its own drawing layer that replaces the art where drawn ----------------
+const LAYER_PARTS = () => PARTS.filter(p => !['head', 'jaw'].includes(p.id)).map(p => p.id);
+let paintD = {}, paintC = {}, paintDirty = new Set(), cloneSrc = null, texC = {};
+function newPaint() { paintD = {}; paintC = {}; paintDirty = new Set(); for (const k of LAYER_PARTS()) { const c = document.createElement('canvas'); c.width = W; c.height = H; paintC[k] = c; paintD[k] = c.getContext('2d').createImageData(W, H); } }
+function paintHas(k) { const d = paintD[k] && paintD[k].data; if (!d) return false; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; }
+function flushPaint(k) { paintC[k].getContext('2d').putImageData(paintD[k], 0, 0); }
+
 // ---------------- saving (the artifact's database; pictures in its file store) ----------------
 let db = null, assets = null;
 async function loadSaved() {
@@ -274,6 +306,12 @@ async function loadSaved() {
     const s = snap.data(), got = {};
     for (const p of PARTS) { const m = await db.doc(`rigs/${UNIT}/masks/${p.id}`).get(); if (m.exists && m.data().rle) got[p.id] = RigBuild.rleDecode(m.data().rle, N); }
     Object.assign(masks, got); if (s.bones) for (const k in s.bones) if (pos[k]) pos[k] = s.bones[k].slice();
+    for (const k of LAYER_PARTS()) {
+      try {
+        const d = await db.doc(`rigs/${UNIT}/paint/${k}`).get(); if (!d.exists) continue; const v = d.data(); const src = v.png || v.url; if (!src) continue;
+        const im = await loadImg(src); const g = paintC[k].getContext('2d'); g.clearRect(0, 0, W, H); g.drawImage(im, 0, 0); paintD[k] = g.getImageData(0, 0, W, H);
+      } catch (e) { }
+    }
     if (s.gait) gait = { ...GAIT_DEF[cfg.template], ...s.gait };
     $('#note').value = s.note || ''; lastSent = s.sentAt || null; everSaved = true;
     buildGaitUI(); refreshOverlay(); draw();
@@ -294,13 +332,21 @@ async function loadUnits() {
 $('#unitSel').addEventListener('change', e => openUnit(e.target.value));
 const when = t => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'earlier';
 let saveTimer = 0, saving = false, gaitDirty = false, bonesDirty = false;
-function touched(p) { if (p) dirty.add(p); else bonesDirty = true; clearTimeout(saveTimer); if (db) { setState('Unsaved changes'); saveTimer = setTimeout(() => save(false), 2500); } }
+function touched(p, painted) { if (painted) paintDirty.add(p); else if (p) dirty.add(p); else bonesDirty = true; clearTimeout(saveTimer); if (db) { setState('Unsaved changes'); saveTimer = setTimeout(() => save(false), 2500); } }
 async function save(send) {
   if (!db) return false; if (saving) { await new Promise(r => setTimeout(r, 400)); return save(send); } saving = true; setState(send ? 'Sending…' : 'Saving…');
   const unit = UNIT;
   try {
     const parts = everSaved ? [...dirty] : PARTS.map(p => p.id);
     for (const id of parts) { await db.doc(`rigs/${unit}/masks/${id}`).set({ rle: RigBuild.rleEncode(masks[id]), w: W, h: H, at: Date.now() }); dirty.delete(id); }
+    for (const k of [...paintDirty]) {
+      flushPaint(k); let doc;
+      const png = paintC[k].toDataURL('image/png');
+      if (png.length < 230000) doc = { png, at: Date.now() };
+      else if (assets) { const blob = await new Promise(r => paintC[k].toBlob(r, 'image/png')); const up_ = await assets.upload(blob, { type: 'image/png' }); doc = { asset: up_.id, url: up_.url, at: Date.now() }; }
+      else throw { code: 'quota_exceeded' };
+      await db.doc(`rigs/${unit}/paint/${k}`).set(doc); paintDirty.delete(k);
+    }
     const now = Date.now(); if (send) lastSent = now;
     await db.doc('rigs/' + unit).set({ unit, template: cfg.template, bones: pos, gait, note: $('#note').value.slice(0, 2000), savedAt: now, sentAt: lastSent });
     everSaved = true; gaitDirty = bonesDirty = false; saving = false;
@@ -322,6 +368,7 @@ $('#reset').addEventListener('click', e => {
   if (Date.now() - resetArm > 3000) { resetArm = Date.now(); e.target.textContent = 'Tap again to start over (this clears your painting)'; setTimeout(() => e.target.textContent = 'Start this unit over', 3000); return; }
   resetArm = 0; e.target.textContent = 'Start this unit over';
   for (const p of PARTS) masks[p.id] = startMasks[p.id].slice(); pos = JSON.parse(JSON.stringify(startPos)); gait = { ...GAIT_DEF[cfg.template] }; buildGaitUI();
+  for (const k of LAYER_PARTS()) { paintD[k] = paintC[k].getContext('2d').createImageData(W, H); flushPaint(k); paintDirty.add(k); }
   undoS.length = redoS.length = 0; updUndo(); PARTS.forEach(p => dirty.add(p.id)); touched(null); refreshOverlay(); draw(); rebuildSoon(0);
 });
 
@@ -412,15 +459,28 @@ function buildChips() {
 }
 function pickPart(id) {
   part = id; $('#parts').querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === id));
-  $('#hint').innerHTML = PARTS.find(p => p.id === id).hint; if (tool === 'joint') setTool('paint'); refreshOverlay(); draw();
+  $('#hint').innerHTML = PARTS.find(p => p.id === id).hint; if (tool === 'joint' || (DRAWS.includes(tool) && !LAYER_PARTS().includes(id))) setTool('paint'); refreshOverlay(); draw();
 }
+const TOOLS = { paint: '#tPaint', erase: '#tErase', draw: '#tDraw', clone: '#tClone', pick: '#tPick', undraw: '#tUndraw', pan: '#tPan', joint: '#tJoint' };
+const DRAWS = ['draw', 'clone', 'pick', 'undraw'];
+const TOOL_HINT = {
+  joint: 'Drag a dot to move that joint. The <b>knees, elbows and ankles</b> are where each leg bends.',
+  draw: 'Draw colour onto this part where it is missing. <b>Pick colour</b> takes a colour from the picture. Tip: press <b>Isolate</b> to see the part on its own.',
+  clone: 'Tap where to <b>copy skin from</b> (for example the other leg), then paint where it is needed. Hold Alt (Option) and click to choose a new spot.',
+  pick: 'Tap the picture to take its colour for drawing.',
+  undraw: 'Rub out what you drew on this part. The original picture comes back.',
+};
 function setTool(t) {
-  tool = t; [['paint', '#tPaint'], ['erase', '#tErase'], ['pan', '#tPan'], ['joint', '#tJoint']].forEach(([k, s]) => $(s).setAttribute('aria-pressed', k === t));
-  $('#hint').innerHTML = t === 'joint' ? 'Drag a dot to move that joint. The <b>knees, elbows and ankles</b> are where each leg bends; the preview updates when you let go.' : PARTS.find(p => p.id === part).hint;
+  if (DRAWS.includes(t) && !LAYER_PARTS().includes(part)) { $('#hint').innerHTML = 'Drawing works on the body and the legs, not on the head or jaw areas. Pick one of those parts first.'; return; }
+  tool = t; for (const [k, sel] of Object.entries(TOOLS)) $(sel).setAttribute('aria-pressed', k === t);
+  if (t === 'clone') cloneSrc = null;
+  $('#hint').innerHTML = TOOL_HINT[t] || PARTS.find(p => p.id === part).hint;
   draw();
 }
-$('#tPaint').onclick = () => setTool('paint'); $('#tErase').onclick = () => setTool('erase'); $('#tPan').onclick = () => setTool('pan'); $('#tJoint').onclick = () => setTool('joint');
-const setBrush = v => { brush = Math.max(2, Math.min(80, Math.round(v))); $('#brush').value = brush; $('#brushOut').textContent = brush + ' px'; draw(); };
+for (const [k, sel] of Object.entries(TOOLS)) $(sel).onclick = () => setTool(k);
+let isolate = false;
+$('#isolate').onclick = e => { isolate = !isolate; e.currentTarget.setAttribute('aria-pressed', isolate); draw(); };
+const setBrush = v => { brush = Math.max(1, Math.min(80, Math.round(v))); $('#brush').value = brush; $('#brushOut').textContent = brush + ' px'; draw(); };
 $('#brush').addEventListener('input', e => setBrush(+e.target.value));
 $('#showAll').onclick = e => { showAll = !showAll; e.currentTarget.setAttribute('aria-pressed', showAll); refreshOverlay(); draw(); };
 
@@ -448,10 +508,11 @@ function gaitChanged() { if (unit) unit.rig.d.gait = { ...gait }; trails = {}; g
 $('#gaitReset').onclick = () => { gait = { ...GAIT_DEF[cfg.template] }; buildGaitUI(); gaitChanged(); };
 
 // ---------------- undo ----------------
-function snap(type) { undoS.push(type === 'bones' ? { type, data: JSON.stringify(pos) } : { type: 'mask', part, data: masks[part].slice() }); if (undoS.length > 40) undoS.shift(); redoS.length = 0; updUndo(); }
+function snap(type) { undoS.push(type === 'bones' ? { type, data: JSON.stringify(pos) } : type === 'paint' ? { type, part, data: new ImageData(new Uint8ClampedArray(paintD[part].data), W, H) } : { type: 'mask', part, data: masks[part].slice() }); if (undoS.length > 30) undoS.shift(); redoS.length = 0; updUndo(); }
 function swap(from, to) {
   const e = from.pop(); if (!e) return;
   if (e.type === 'bones') { to.push({ type: 'bones', data: JSON.stringify(pos) }); pos = JSON.parse(e.data); touched(null); }
+  else if (e.type === 'paint') { to.push({ type: 'paint', part: e.part, data: paintD[e.part] }); paintD[e.part] = e.data; flushPaint(e.part); touched(e.part, true); if (e.part !== part) pickPart(e.part); }
   else { to.push({ type: 'mask', part: e.part, data: masks[e.part] }); masks[e.part] = e.data; touched(e.part); if (e.part !== part) pickPart(e.part); }
   updUndo(); refreshOverlay(); draw(); rebuildSoon();
 }
@@ -485,8 +546,20 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0c100b'; ctx.fillRect(0, 0, cw, ch);
   ctx.save(); ctx.translate(view.ox, view.oy); ctx.scale(view.s, view.s); ctx.imageSmoothingEnabled = view.s < 1.5;
   ctx.fillStyle = '#26301f'; ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(art, 0, 0); if (tool !== 'joint') ctx.drawImage(ov, 0, 0);
+  const lp = LAYER_PARTS().includes(part);
+  if (isolate && lp) {
+    // this part alone, exactly as the rig uses it (with the filled-in hidden bits), over a faint copy of the picture
+    ctx.globalAlpha = 0.22; ctx.drawImage(art, 0, 0); ctx.globalAlpha = 1;
+    if (texC[part]) ctx.drawImage(texC[part], 0, 0);
+    ctx.drawImage(paintC[part], 0, 0);
+  } else {
+    ctx.drawImage(art, 0, 0);
+    for (const k of LAYER_PARTS()) if (k !== part) ctx.drawImage(paintC[k], 0, 0);
+    if (paintC[part]) ctx.drawImage(paintC[part], 0, 0);
+    if (tool !== 'joint' && !DRAWS.includes(tool)) ctx.drawImage(ov, 0, 0);
+  }
   ctx.restore();
+  if (tool === 'clone' && cloneSrc) { const [x, y] = [view.ox + cloneSrc[0] * view.s, view.oy + cloneSrc[1] * view.s]; ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.moveTo(x, y - 9); ctx.lineTo(x, y + 9); ctx.stroke(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(x - 2, y - 2, 4, 4); }
   const S = (x, y) => [view.ox + x * view.s, view.oy + y * view.s], jt = tool === 'joint';
   ctx.lineWidth = jt ? 2.5 : 1.5; ctx.strokeStyle = jt ? 'rgba(255,240,190,.9)' : 'rgba(255,240,190,.35)';
   for (const [n, , q] of cfg.bones) if (q && pos[q] && pos[n]) { const [a, b] = S(...pos[q]), [c, d] = S(...pos[n]); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); }
@@ -498,7 +571,7 @@ function draw() {
   }
   const lab = jt && (drag ? drag.bone : hover && nearestBone(hover.x, hover.y));
   if (lab) { const [x, y] = S(...pos[lab]); const t = JOINT_NAMES[lab] || lab; ctx.font = '600 13px system-ui'; const w = ctx.measureText(t).width + 12; ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(x + 12, y - 26, w, 22); ctx.fillStyle = '#fff'; ctx.fillText(t, x + 18, y - 10); }
-  if (hover && (tool === 'paint' || tool === 'erase')) { ctx.beginPath(); ctx.arc(hover.x, hover.y, Math.max(1.5, brush / 2 * view.s), 0, 7); ctx.lineWidth = 1.5; ctx.strokeStyle = tool === 'erase' ? '#ff6b6b' : PCOL[part]; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.globalCompositeOperation = 'destination-over'; ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+  if (hover && ['paint', 'erase', 'draw', 'clone', 'undraw'].includes(tool)) { ctx.beginPath(); ctx.arc(hover.x, hover.y, Math.max(1.5, brush / 2 * view.s), 0, 7); ctx.lineWidth = 1.5; ctx.strokeStyle = tool === 'erase' || tool === 'undraw' ? '#ff6b6b' : tool === 'draw' ? $('#col').value : tool === 'clone' ? '#ffffff' : PCOL[part]; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.globalCompositeOperation = 'destination-over'; ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
 }
 const toImg = (sx, sy) => [(sx - view.ox) / view.s, (sy - view.oy) / view.s];
 function nearestBone(sx, sy) { let best = null, bd = 22; for (const [n] of cfg.bones) { if (!pos[n]) continue; const d = Math.hypot(view.ox + pos[n][0] * view.s - sx, view.oy + pos[n][1] * view.s - sy); if (d < bd) { bd = d; best = n; } } return best; }
@@ -511,7 +584,28 @@ function stamp(ix, iy, val) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if ((x - ix + .5) ** 2 + (y - iy + .5) ** 2 <= r * r) M[y * W + x] = val;
   return [x0 - 1, y0 - 1, x1 + 2, y1 + 2];
 }
+function stampPaint(ix, iy) {
+  const r = Math.max(0.5, brush / 2), D = paintD[part].data, x0 = Math.max(0, Math.floor(ix - r)), x1 = Math.min(W - 1, Math.ceil(ix + r)), y0 = Math.max(0, Math.floor(iy - r)), y1 = Math.min(H - 1, Math.ceil(iy + r));
+  const col = hex($('#col').value);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if ((x - ix + .5) ** 2 + (y - iy + .5) ** 2 > r * r && !(r < 1)) continue;
+    const i = y * W + x, o = i * 4;
+    if (tool === 'undraw') { D[o + 3] = 0; continue; }
+    if (tool === 'draw') { D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255; continue; }
+    if (tool === 'clone') {
+      const sx = x + act.off[0], sy = y + act.off[1]; if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+      const j = (sy * W + sx) * 4, P_ = paintD[part].data;
+      const src = act.srcPaint && act.srcPaint[j + 3] ? act.srcPaint : px; if (!src[j + 3]) continue;
+      D[o] = src[j]; D[o + 1] = src[j + 1]; D[o + 2] = src[j + 2]; D[o + 3] = 255;
+    }
+  }
+}
 function strokeTo(p) {
+  if (DRAWS.includes(tool)) {
+    const [ix, iy] = toImg(p.x, p.y), [lx, ly] = act.last, n = Math.max(1, Math.ceil(Math.hypot(ix - lx, iy - ly) / Math.max(0.5, brush / 4)));
+    for (let k = 1; k <= n; k++) stampPaint(lx + (ix - lx) * k / n, ly + (iy - ly) * k / n);
+    act.last = [ix, iy]; flushPaint(part); draw(); return;
+  }
   const [ix, iy] = toImg(p.x, p.y), val = tool === 'paint' ? 1 : 0, [lx, ly] = act.last;
   const n = Math.max(1, Math.ceil(Math.hypot(ix - lx, iy - ly) / Math.max(1, brush / 4)));
   let bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
@@ -520,11 +614,15 @@ function strokeTo(p) {
 }
 cv.addEventListener('pointerdown', e => {
   if (!W) return; cv.setPointerCapture(e.pointerId); const p = local(e); ptrs.set(e.pointerId, p); hover = e.pointerType === 'mouse' ? p : null;
-  if (ptrs.size === 2) { if (act && act.type === 'stroke') { const u = undoS.pop(); masks[u.part] = u.data; updUndo(); refreshOverlay(); } if (drag) { pos = JSON.parse(undoS.pop().data); updUndo(); drag = null; } act = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; draw(); return; }
+  if (ptrs.size === 2) { if (act && act.type === 'stroke') { const u = undoS.pop(); if (u.type === 'paint') { paintD[u.part] = u.data; flushPaint(u.part); } else masks[u.part] = u.data; updUndo(); refreshOverlay(); } if (drag) { pos = JSON.parse(undoS.pop().data); updUndo(); drag = null; } act = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; draw(); return; }
   if (ptrs.size > 2) return;
   if (tool === 'pan' || spaceDown || e.button === 1) { act = { type: 'pan', x: p.x, y: p.y }; return; }
   if (tool === 'joint') { const b = nearestBone(p.x, p.y); if (b) { snap('bones'); drag = { bone: b }; draw(); } return; }
-  snap('mask'); const [ix, iy] = toImg(p.x, p.y); act = { type: 'stroke', last: [ix, iy] }; strokeTo(p);
+  const [ix, iy] = toImg(p.x, p.y);
+  if (tool === 'pick') { const x = Math.round(ix), y = Math.round(iy); if (x >= 0 && y >= 0 && x < W && y < H) { const i = (y * W + x) * 4, P_ = paintD[part] && paintD[part].data[i + 3] ? paintD[part].data : px; if (P_[i + 3]) { $('#col').value = '#' + [0, 1, 2].map(c => P_[i + c].toString(16).padStart(2, '0')).join(''); setTool('draw'); } } return; }
+  if (tool === 'clone' && (!cloneSrc || e.altKey)) { cloneSrc = [Math.round(ix), Math.round(iy)]; $('#hint').innerHTML = 'Now paint where the skin is needed. It copies from the cross, moving with your brush.'; draw(); return; }
+  if (DRAWS.includes(tool)) { snap('paint'); act = { type: 'stroke', last: [ix, iy], off: cloneSrc ? [Math.round(cloneSrc[0] - ix), Math.round(cloneSrc[1] - iy)] : [0, 0], srcPaint: tool === 'clone' ? new Uint8ClampedArray(paintD[part].data) : null }; strokeTo(p); return; }
+  snap('mask'); act = { type: 'stroke', last: [ix, iy] }; strokeTo(p);
 });
 cv.addEventListener('pointermove', e => {
   const p = local(e); if (e.pointerType === 'mouse' || ptrs.has(e.pointerId)) hover = p;
@@ -538,7 +636,7 @@ cv.addEventListener('pointermove', e => {
 function up(e) {
   ptrs.delete(e.pointerId);
   if (pinch) { if (ptrs.size < 2) pinch = null; return; }
-  if (act && act.type === 'stroke') { touched(part); rebuildSoon(); }
+  if (act && act.type === 'stroke') { touched(part, DRAWS.includes(tool)); rebuildSoon(); }
   if (drag) { touched(null); drag = null; rebuildSoon(); }
   act = null; if (e.pointerType !== 'mouse') hover = null; draw();
 }
@@ -549,7 +647,8 @@ window.addEventListener('keydown', e => {
   if (['TEXTAREA', 'INPUT', 'SELECT'].includes(e.target.tagName) || !$('#importDlg').hidden) return;
   const k = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); e.shiftKey ? swap(redoS, undoS) : swap(undoS, redoS); return; }
-  if (k === 'b') setTool('paint'); else if (k === 'e') setTool('erase'); else if (k === 'h') setTool('pan'); else if (k === 'j') setTool('joint');
+  if (k === 'p') setView(viewMode === 'edit' ? 'play' : 'edit');
+  else if (k === 'b') setTool('paint'); else if (k === 'e') setTool('erase'); else if (k === 'h') setTool('pan'); else if (k === 'j') setTool('joint'); else if (k === 'd') setTool('draw'); else if (k === 'c') setTool('clone'); else if (k === 'i') setTool('pick');
   else if (k === '[') setBrush(brush * 0.8); else if (k === ']') setBrush(brush * 1.25);
   else if (k === ' ') { spaceDown = true; e.preventDefault(); }
 });
@@ -557,7 +656,16 @@ window.addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; })
 
 // ---------------- the live preview ----------------
 const stage = $('#stage');
-let app = null, ground, world, unit = null, mode = 'walk', paused = false, slow = false, closeUp = true, tintOn = false, bonesOn = false, pathsOn = true, trails = {}, pathG = null;
+let viewMode = 'edit';
+function setView(m) {
+  viewMode = m; $('#mEdit').setAttribute('aria-pressed', m === 'edit'); $('#mPlay').setAttribute('aria-pressed', m === 'play');
+  $('#editBar').hidden = m !== 'edit'; $('#playBar').hidden = m !== 'play'; $('#editView').hidden = m !== 'edit'; $('#stage').hidden = m !== 'play';
+  $('#boxnote').hidden = m !== 'edit';
+  $('#modeNote').textContent = m === 'edit' ? 'Paint the parts and joints. Press Play to see it move.' : 'Watching the rig move. Press Edit to change it.';
+  if (m === 'play' && app) { app.resize(); if (unit) { place(); trails = {}; } } else { size(); draw(); }
+}
+$('#mEdit').onclick = () => setView('edit'); $('#mPlay').onclick = () => setView('play');
+let app = null, ground, world, unit = null, mode = 'walk', paused = false, slow = false, closeUp = false, tintOn = false, bonesOn = false, pathsOn = true, trails = {}, pathG = null;
 if (window.PIXI) {
   app = new PIXI.Application({ resizeTo: stage, background: '#2f5a26', antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true });
   stage.prepend(app.view);
@@ -566,21 +674,24 @@ if (window.PIXI) {
   world = new PIXI.Container(); app.stage.addChild(world);
   app.ticker.add(tick); hookRoutes();
 } else { stage.innerHTML = '<div class="loading">The animation library could not load. Reload to try again.</div>'; }
-function camS() { const sz = unit ? unit.rig.d.size : [476, 267]; return Math.min(app.screen.width / (sz[0] * 1.13), app.screen.height / (sz[1] * 1.12)); }
+function camS() { const sz = unit ? unit.rig.d.size : [476, 267]; return Math.max(0.05, Math.min(app.screen.width / (sz[0] * 1.13), app.screen.height / (sz[1] * 1.12))); }
 function place() {
   if (!unit) return; const Wp = app.screen.width, Hp = app.screen.height, s = camS(), sz = unit.rig.d.size, pv = unit.rig.d.feet.pivot;
   ground.width = Wp; ground.height = Hp; unit.rig.scale = s; unit.rig.body.scale.set(s, s);
-  unit.wrap.position.set(Wp / 2 + (pv[0] - sz[0] / 2) * s, Hp * 0.92);
-  if (closeUp) { const k = 2.1; world.scale.set(k); world.pivot.set(Wp / 2, Hp * 0.92 - sz[1] * 0.24 * s); world.position.set(Wp / 2, Hp / 2 + 10); ground.tileScale.set(k); }
+  const gy = Math.min(Hp * 0.93, Hp / 2 + sz[1] * s * 0.5); unit.wrap.position.set(Wp / 2 + (pv[0] - sz[0] / 2) * s, gy);
+  if (closeUp) { const k = 2.1; world.scale.set(k); world.pivot.set(Wp / 2, gy - sz[1] * 0.24 * s); world.position.set(Wp / 2, Hp / 2 + 10); ground.tileScale.set(k); }
   else { world.scale.set(1); world.pivot.set(0, 0); world.position.set(0, 0); ground.tileScale.set(1); }
 }
 let rbTimer = 0;
 function rebuildSoon(ms = 220) { clearTimeout(rbTimer); $('#busy').hidden = false; rbTimer = setTimeout(rebuild, ms); }
 function rebuild() {
   if (!app || !W) return;
-  const { rig, layers } = RigBuild.build(cfg, px, masks, pos, { gait: { ...gait } });
+  const paint = {}; for (const k of LAYER_PARTS()) if (paintD[k] && paintHas(k)) paint[k] = paintD[k].data;
+  const { rig, layers } = RigBuild.build(cfg, px, masks, pos, { gait: { ...gait }, paint });
+  texC = {};
   rig.layers = rig.layers.filter(L => L.v.length);
-  for (const L of rig.layers) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(layers[L.name], W, H), 0, 0); rig.tex[L.name] = { blue: c, red: c }; }
+  for (const L of rig.layers) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(layers[L.name], W, H), 0, 0); rig.tex[L.name] = { blue: c, red: c }; texC[L.name] = c; }
+  if (isolate) draw();
   const was = unit; const u = new Unit(rig, 'blue', 1); const wrap = new PIXI.Container();
   const sh = new PIXI.Graphics(); sh.beginFill(0x000000, .3).drawEllipse(0, 0, rig.size[0] * 0.26, 16).endFill(); wrap.addChild(sh, u.rig.root); world.addChild(wrap); u.wrap = wrap; u.shadow = sh;
   pathG = new PIXI.Graphics(); u.rig.body.addChild(pathG); trails = {};
@@ -646,7 +757,7 @@ function hookRoutes() {
   const end = () => { routeDrag = null; };
   v.addEventListener('pointerup', end); v.addEventListener('pointercancel', end);
 }
-$('#routeEdit').onclick = e => { routeEdit = !routeEdit; e.currentTarget.setAttribute('aria-pressed', routeEdit); $('#routeHelp').hidden = !routeEdit; if (app) app.view.style.touchAction = routeEdit ? 'none' : ''; if (routeEdit && mode !== 'walk') document.querySelector('[data-m=walk]').click(); };
+$('#routeEdit').onclick = e => { routeEdit = !routeEdit; e.currentTarget.setAttribute('aria-pressed', routeEdit); $('#routeHelp').hidden = !routeEdit; if (app) app.view.style.touchAction = routeEdit ? 'none' : ''; if (routeEdit) { setView('play'); if (mode !== 'walk') document.querySelector('[data-m=walk]').click(); } };
 $('#routeReset').onclick = () => { gait.routes = {}; gaitChanged(); };
 $('#routeEven').onclick = () => {
   if (!unit) return; const K = cfg.K || 0.5, R = {}, old = gait.routes || {};
@@ -671,7 +782,7 @@ function drawPaths() {
   }
 }
 function tick() {
-  if (!unit) return; place();
+  if (!unit || viewMode !== 'play' || app.screen.width < 20) return; place();
   if (!paused) {
     let dt = Math.min(0.05, app.ticker.deltaMS / 1000); if (slow) dt *= 0.25;
     const pose = unit.update(dt); if (unit.state === 'walk' || unit.state === 'run') ground.tilePosition.x -= pose.feet.speed * unit.rig.scale * dt;
