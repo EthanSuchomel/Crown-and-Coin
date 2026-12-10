@@ -7,14 +7,14 @@ R = '../../../'
 def url(path, webp=True):
     im = Image.open(path)
     b = io.BytesIO()
-    if webp: im.save(b, 'WEBP', lossless=True, method=6); kind = 'webp'
+    if webp: im.save(b, 'WEBP', quality=92, alpha_quality=100, method=6); kind = 'webp'
     else: im.save(b, 'PNG', optimize=True); kind = 'png'
     return f'data:image/{kind};base64,' + base64.b64encode(b.getvalue()).decode()
 old = {c: url(R + f'dino/trike_sheet_{c}.png', False) for c in ('blue', 'red')}
 new = {}
 for mv in ('idle', 'walk', 'attack', 'hit'):
     new[mv] = {'blue': url(f'{PX}/trike3d_{mv}.png'), 'red': url(f'{PX}/trike3d_{mv}_red.png'),
-               'n': Image.open(f'{PX}/trike3d_{mv}.png').width // 324}
+               'n': Image.open(f'{PX}/trike3d_{mv}.png').width // json.load(open(f'{PX}/trike3d_meta.json'))['frame'][0]}
 meta = open(f'{PX}/trike3d_meta.json').read()
 page = open('page3d.html').read().replace('__META__', meta).replace('__OLD__', json.dumps(old)).replace('__NEW__', json.dumps(new))
 open(OUT, 'w').write(page); print(OUT, len(page) // 1024, 'KB')

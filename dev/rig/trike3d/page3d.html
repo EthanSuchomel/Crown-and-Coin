@@ -31,7 +31,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Triceratops: 3D test</h1>
-  <p class="lead">Left: the arena's current sprite sheet. Right: frames rendered in Blender from your 3D model, with a skeleton and animations, then turned into pixel art with your sprite's own colours and a dark outline. Pick a move to compare.</p>
+  <p class="lead">Left: the arena's current sprite sheet. Right: frames rendered in Blender from your 3D model, with a skeleton and animations, kept exactly as the 3D render looks, with a thin dark outline. Pick a move to compare.</p>
   <div class="bar" role="group" aria-label="Move">
     <span class="lbl">Move</span>
     <button data-a="idle" aria-pressed="true">Idle</button>
@@ -54,7 +54,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <div class="note"><b>Nothing to cut out</b><p>The legs are part of a solid model, so when one swings there is real body behind it. No gaps, no patched skin.</p></div>
     <div class="note"><b>Feet stay planted</b><p>Each foot steps along the ground and the body travels at the same speed, so the feet don't slide when it walks across.</p></div>
     <div class="note"><b>More frames</b><p>24 frames per step cycle instead of 8, plus 18 for idle, 20 for the attack and 12 for a hit, all from one model.</p></div>
-    <div class="note"><b>Same look as the game</b><p>Rendered small, then matched to the sprite's colours with a hard pixel edge and outline, so it sits with the other units.</p></div>
+    <div class="note"><b>Same look as the 3D model</b><p>The frames keep the render's own colours and detail. They are only scaled down to game size, with a crisp edge and outline.</p></div>
   </div>
 </div>
 <script>
@@ -102,10 +102,10 @@ function drawNew(now){
   bg(ctx,cv,d,move==='across'?scroll*d*S():0);
   const mv=move==='across'?'walk':move, set=newImg[mv], im=set[team]; if(!im.complete) return;
   const n=set.n, f=Math.floor((clock%LEN[mv])/LEN[mv]*n)%n;
-  const k=NEWK*S()*d, W=324*k, H=190*k, gy=cv.height-44*d*(zoom?0.6:1);
+  const FW=META.frame[0], FH=META.frame[1], k=NEWK*S()*d, W=FW*k, H=FH*k, gy=cv.height-44*d*(zoom?0.6:1);
   const cx=cv.width/2;
   shadow(ctx,cx,gy-6*d,110*d*S());
-  ctx.drawImage(im,f*324,0,324,190,cx-CX*k,gy-FEET*k,W,H);
+  ctx.drawImage(im,f*FW,0,FW,FH,cx-CX*k,gy-FEET*k,W,H);
   $('#newInfo').textContent=`${mv}: frame ${f+1} of ${n}`;
 }
 // walking across: the ground moves exactly one stride per step cycle, so planted feet don't slide
