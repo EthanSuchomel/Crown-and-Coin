@@ -32,7 +32,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Triceratops: 3D test</h1>
-  <p class="lead">Left: the arena's current sprite sheet. Right: frames rendered in Blender from your 3D model, with a skeleton and animations, kept exactly as the 3D render looks, with a thin dark outline. Pick a move to compare.</p>
+  <p class="lead">Left: the Triceratops sheet the game uses right now (not changed yet). Right: frames rendered in Blender from your 3D model, with a skeleton and animations, kept exactly as the 3D render looks, with a thin dark outline. Pick a move to compare.</p>
   <div class="bar" role="group" aria-label="Move">
     <span class="lbl">Move</span>
     <button data-a="idle" aria-pressed="true">Idle</button>
@@ -48,8 +48,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <button id="red" aria-pressed="false">Red side</button>
   </div>
   <div class="panels">
-    <section class="pan"><h2><b>Now</b><span>sprite sheet: 13 drawn frames</span></h2><div class="stage"><canvas id="cOld"></canvas></div></section>
-    <section class="pan"><h2><b>3D</b><span id="newInfo">rendered from the model</span></h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+    <section class="pan"><h2><b>In the game today</b><span>old hand-drawn sheet, 13 frames</span></h2><div class="stage"><canvas id="cOld"></canvas></div></section>
+    <section class="pan"><h2><b>New, from your 3D model</b><span id="newInfo">rendered from the model</span></h2><div class="stage"><canvas id="cNew"></canvas></div></section>
   </div>
   <div class="notes">
     <div class="note"><b>Nothing to cut out</b><p>The legs are part of a solid model, so when one swings there is real body behind it. No gaps, no patched skin.</p></div>
