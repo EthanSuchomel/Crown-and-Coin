@@ -1398,6 +1398,7 @@ function build(){
   document.querySelectorAll('.orders button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.o==='attack'));
   HP0=[0,1].map(t=>Math.max(1,alive(t).reduce((s,f)=>s+Math.max(0,f.hp),0)+RES[t].reduce((s,k)=>s+unitHp(t,k),0))); hpShown='';
   setStatus(); draw();
+  if(!EMB) soloArt();
 }
 function alive(team){return F.filter(f=>f.team===team&&!f.dead);}
 // ---- Robot Knight shield walls ----
@@ -2469,7 +2470,7 @@ const STEP=1/30;          // one slice of battle time; every device takes exactl
 let ACC=0;
 function frame(ts){
   const real=Math.min(.1,(ts-last)/1000); last=ts;
-  if(!EMB||EMB.go){ ACC+=real*speed*(EMB?EMB.rate:1); let n=0; while(ACC>=STEP&&n<40){ update(STEP); ACC-=STEP; n++; } if(n>=40) ACC=0; }
+  if(EMB?EMB.go:ART_OK){ ACC+=real*speed*(EMB?EMB.rate:1); let n=0; while(ACC>=STEP&&n<40){ update(STEP); ACC-=STEP; n++; } if(n>=40) ACC=0; }
   if(EMB) embTick(real);
   draw(); requestAnimationFrame(frame);
 }
@@ -2569,11 +2570,20 @@ function setOrderSide(){   // Flee sits on the side of the field your army retre
 // ---- loading a battle's pictures before it starts (2026-12-05) ----
 // The sprites are files (myth/, dino/) or built-in pictures. They used to load only when a unit first appeared, so on
 // an iPad units could pop in late or not at all. Each picture is loaded and decoded once and then kept for the visit.
+// (2026-12-09) Ethan still saw units pop in a few seconds late (Dinosaurs and Robots, on every device): a battle only waited
+// 8 s and loaded both colours of every picture, including still pictures the battle never shows. Now it loads only what
+// each side shows, waits up to 25 s with a count, and the pictures of the armies in the game are fetched in the background
+// long before any battle (artWarm), so by the time one starts they're already here.
 const ART_KEEP={};
-function artLoad(u){
+function artLoad(u){   // fetched once and kept for the visit (not decoded yet)
   if(ART_KEEP[u]) return ART_KEEP[u].p;
-  const im=new Image(), p=new Promise(res=>{ im.onload=()=>{ (im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(res); }; im.onerror=()=>res(); });
+  const im=new Image(), p=new Promise(res=>{ im.onload=()=>res(true); im.onerror=()=>res(false); });
   im.src=u; ART_KEEP[u]={im,p}; return p;
+}
+function artDecode(u){   // fetched and decoded, ready to draw
+  const K=ART_KEEP[u]; if(K&&K.dp) return K.dp;
+  artLoad(u); const k=ART_KEEP[u];
+  return k.dp=k.p.then(ok=>ok&&k.im.decode?k.im.decode().catch(()=>{}):null).then(()=>{ k.done=true; });
 }
 let _cssArt=null;
 function cssArt(){   // every picture file the style sheet names (the animation sheets)
@@ -2581,19 +2591,44 @@ function cssArt(){   // every picture file the style sheet names (the animation 
   try{ for(const ss of document.styleSheets){ let rs; try{ rs=ss.cssRules; }catch(e){ continue; } for(const r of rs){ const t=r.cssText||''; for(const m of t.matchAll(/url\(["']?((?:myth|dino)\/[^"')]+)["']?\)/g)) out.add(m[1]); } } }catch(e){}
   return _cssArt=[...out];
 }
-function battleArt(){
-  const urls=new Set(), stems=new Set();
-  const walk=v=>{ if(typeof v==='string'){ if(/^(data:image|myth\/|dino\/)/.test(v)) urls.add(v); const m=v.match(/^((?:myth|dino)\/[a-z]+)_/); if(m) stems.add(m[1]); } else if(v&&typeof v==='object') for(const k in v) walk(v[k]); };
-  for(let t=0;t<2;t++) for(const k of ORDER) if(COUNTS[t][k]>0){ walk(IMG[k]); if(k==='mage') for(let l=0;l<4;l++) walk(IMG['mage'+l]); if(k==='dragon') stems.add('myth/flame'); }
-  for(const u of cssArt()) if([...stems].some(st=>u.startsWith(st+'_'))) urls.add(u);
+// the pictures one unit type shows in battle for one side: its animation sheets (from the style sheet), or, for the
+// units drawn from still pictures, that side's picture. Still pictures of sheet units are never shown, so they're skipped.
+function unitArt(t,k){
+  const T=TYPES[k], side=SIDE[t], urls=new Set(), stems=new Set();
+  const walk=v=>{ if(typeof v==='string'){ if(!T.sheet&&/^(data:image|myth\/|dino\/)/.test(v)) urls.add(v); const m=v.match(/^((?:myth|dino)\/[a-z]+)_/); if(m) stems.add(m[1]); } else if(v&&typeof v==='object') for(const c in v) walk(v[c]); };
+  const pick=o=>o&&typeof o==='object'&&o[side]!=null?o[side]:o;
+  walk(pick(IMG[k])); if(/^mage/.test(k)) for(let l=0;l<4;l++) walk(pick(IMG['mage'+l]));
+  if(k==='dragon') stems.add('myth/flame');
+  for(const u of cssArt()){ if(![...stems].some(st=>u.startsWith(st+'_'))) continue; const c=u.match(/_(blue|red)\.\w+$/); if(!c||c[1]===side) urls.add(u); }
   return [...urls];
 }
-function artReady(cb){
+function battleArt(){
+  const urls=new Set();
+  for(let t=0;t<2;t++) for(const k of ORDER) if(COUNTS[t][k]>0) for(const u of unitArt(t,k)) urls.add(u);
+  return [...urls];
+}
+// fetch (not decode) every picture the given factions can show, a few at a time, in the background
+const WARM_Q=[]; let warmBusy=0;
+function artWarm(facs){
+  for(const fac of facs||[]) for(const k of ORDER) if(facOf(k)===fac) for(const t of [0,1]) for(const u of unitArt(t,k))
+    if(!u.startsWith('data:')&&!ART_KEEP[u]&&!WARM_Q.includes(u)) WARM_Q.push(u);
+  warmPump();
+}
+function warmPump(){ while(warmBusy<3&&WARM_Q.length){ const u=WARM_Q.shift(); if(ART_KEEP[u]) continue; warmBusy++; artLoad(u).then(()=>{ warmBusy--; warmPump(); }); } }
+// this page on its own (Megaraptor Arena): a new battle holds still until its pictures are in
+let ART_OK=true, ARTGEN=0;
+function soloArt(){
+  const id=++ARTGEN; ART_OK=false; let ow=null;
+  const t=setTimeout(()=>{ if(!ART_OK&&id===ARTGEN){ document.querySelectorAll('.embwait').forEach(e=>e.remove()); ow=overlay('embwait','Getting the armies ready…'); } },150);
+  artReady(()=>{ if(id!==ARTGEN) return; clearTimeout(t); ART_OK=true; ACC=0; if(ow) ow.remove(); },(n,of)=>{ if(ow&&of>2) ow.textContent='Getting the armies ready… '+n+' of '+of; });
+}
+function artReady(cb,onCount){
   const urls=battleArt(), todo=urls.filter(u=>!ART_KEEP[u]||!ART_KEEP[u].done);
   if(!todo.length){ cb(); return; }
-  let fired=false; const go=()=>{ if(fired) return; fired=true; cb(); };
-  Promise.all(todo.map(u=>artLoad(u).then(()=>{ ART_KEEP[u].done=true; }))).then(go);
-  setTimeout(go,8000);   // never hold a battle back for long
+  let fired=false, n=0; const go=()=>{ if(fired) return; fired=true; cb(); };
+  if(onCount) onCount(0,todo.length);
+  Promise.all(todo.map(u=>artDecode(u).then(()=>{ n++; if(onCount&&!fired) onCount(n,todo.length); }))).then(go);
+  setTimeout(go,25000);   // a very slow connection: start anyway after 25 s
 }
 let SNAP_T=0, END_SENT=false, ENDED=null, HOSTCLK=null;
 function embSetup(m){
@@ -2615,7 +2650,9 @@ function embSetup(m){
   document.getElementById('arena').setAttribute('aria-label','Battle: '+EMB.title);
   clearOverlays(); const ow=overlay('embwait','Getting the armies ready…');
   const emb=EMB; artReady(()=>{ if(EMB!==emb) return; emb.art=true; if(ow) ow.remove();
-    if(m.role==='local'||emb.goWait) embGo(); else overlay('embwait','Waiting for both armies…'); });
+    if(m.role==='local'||emb.goWait) embGo(); else overlay('embwait','Waiting for both armies…'); },
+    (n,of)=>{ if(ow&&of>2) ow.textContent='Getting the armies ready… '+n+' of '+of; });
+  artWarm(m.factions||TEAM_FACTION);
   embLayout(); fitBattle();
 }
 function embLayout(){
@@ -2701,6 +2738,7 @@ addEventListener('message',e=>{
   if(m.cc==='setup') embSetup(m);
   else if(m.cc==='ping'){ if(!EMB&&window.parent!==window){ EMB={role:'local',seed:null,go:false,rate:1}; document.documentElement.classList.add('emb'); document.documentElement.dataset.theme='dark'; embLayout(); } if(EMB) embSend({cc:'ready'}); }   // asked by Crown & Coin: answer even if the page address lost its embed tag
   else if(m.cc==='go') embGo();
+  else if(m.cc==='warm') artWarm(m.factions);   // Crown & Coin: the factions in this game, fetched long before their first battle
   else if(m.cc==='snap') applySnap(m.s);
   else if(m.cc==='order'&&EMB&&EMB.role!=='guest'&&!over&&(m.team===0||m.team===1)&&['attack','hold','flee'].includes(m.o)&&STANCE[m.team]!=='flee'){ STANCE[m.team]=m.o; showOrders(); embSnapNow(); }
   else if(m.cc==='speed'&&EMB&&EMB.role!=='guest'&&[1,2,4].includes(m.v)){ speed=m.v; document.querySelectorAll('.spd').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.s===speed))); embSnapNow(); }
@@ -2709,7 +2747,7 @@ addEventListener('message',e=>{
 if(EMB){ document.documentElement.classList.add('emb'); document.documentElement.dataset.theme='dark'; embLayout(); embSend({cc:'ready'}); }
 if(window.parent!==window) embSend({cc:'boot',emb:!!EMB,h:location.hash.slice(0,12)});
 
-if(!EMB){ renderArmy(); build(); } fitBattle(); last=performance.now(); requestAnimationFrame(frame);
+if(!EMB){ renderArmy(); build(); setTimeout(()=>artWarm(TEAM_FACTION),1500); } fitBattle(); last=performance.now(); requestAnimationFrame(frame);
 addEventListener('load',fitBattle);
 </script>
 
