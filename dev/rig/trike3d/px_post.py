@@ -3,7 +3,7 @@
 # hand-drawn sprites.
 import sys, os, json, numpy as np
 from PIL import Image
-SRC = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/triceratops/renders/px/raw_%s.png'
+SRC = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/triceratops/renders/px/' + __import__('os').environ.get('RAWPFX', 'v3_') + '%s.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out/px'
 RW, RH = 648, 380          # raw render frame (68% of 953x560)
 FW, FH = 432, 253          # game frame: 2/3 of the raw render, about the old sheet's frame size (390x216)
