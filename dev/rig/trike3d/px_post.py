@@ -63,7 +63,7 @@ import json
 idle0 = np.array(Image.open(f'{OUT}/trike3d_idle.png'))[:, :FW, 3] > 0
 ys, xs = np.nonzero(idle0)
 anchor = {'frame': [FW, FH], 'centerX': int((xs.min() + xs.max()) // 2), 'feetY': int(ys.max()), 'height': int(ys.max() - ys.min()),
-          'stridePx': round(1.2 * FW * 0.68 / (11.2 * 0.68), 2), 'frames': meta}   # 1.2 m per step cycle; ortho 11.2 m across the frame
+          'stridePx': round(1.55 * FW / 11.2, 2), 'frames': meta}   # 1.55 m per step cycle; ortho 11.2 m across the frame
 json.dump(anchor, open(f'{OUT}/trike3d_meta.json', 'w')); print(anchor)
 
 # red team copies: the frill's blue trim becomes red, like the arena's red sheets

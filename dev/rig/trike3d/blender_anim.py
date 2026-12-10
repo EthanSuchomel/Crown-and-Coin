@@ -76,8 +76,7 @@ def pose(t_body, feet, extra=None):
             c = body_pt(head('chest')); v = hip - c; cc, ss = math.cos(chest_extra), math.sin(chest_extra)
             hip = c + Vector((v.x * cc - v.y * ss, v.x * ss + v.y * cc))
         dx, dz, toe = feet.get(leg, (0, 0, 0))
-        nx, nz = NEUTRAL.get(leg, (0, 0))
-        tgt = r['A'] + Vector((dx + nx, dz + nz))
+        tgt = r['A'] + Vector((dx, dz))
         tgt, toe = heel_roll(r, hip, tgt, toe)
         a1, a2 = solve(leg, hip, tgt)
         parent_rot = pitch + (chest_extra if leg.endswith('Front') else 0)
@@ -133,7 +132,9 @@ CROUCH = globals().get('CROUCH', 0.0)        # lowers the body a little in every
 HEAD_YAW = globals().get('HEAD_YAW', {})      # neck/head turn toward the camera (radians about the vertical)
 A, LIFT, STANCE = globals().get('STRIDE', 26) * S, globals().get('LIFTPX', 15) * S, 0.62
 PHASE = {'nearHind': 0.0, 'nearFront': 0.25, 'farHind': 0.5, 'farFront': 0.75}   # lateral-sequence walk
-def foot(phi):
+AMP = globals().get('AMP', {})               # per-leg half stride (m), overriding A
+def foot(phi, leg=None):
+    A = AMP.get(leg, globals()['A'])
     phi %= 1.0
     if phi < STANCE:
         return (A - 2 * A * phi / STANCE, 0.0, 0.0)
@@ -146,7 +147,10 @@ WALK_N = 24
 def walk_pose(phi):
     tw = 2 * math.pi * 2 * phi
     body = (0.0, -2.5 * S * math.cos(tw), math.radians(0.7) * math.sin(tw))
-    feet = {leg: foot(phi - p) for leg, p in PHASE.items()}
+    feet = {}
+    for leg, p in PHASE.items():     # the walk's feet swing around NEUTRAL; idle, attack and hit keep the model's stance
+        dx, dz, toe = foot(phi - p, leg); nx, nz = NEUTRAL.get(leg, (0, 0))
+        feet[leg] = (dx + nx, dz + nz, toe)
     extra = {f'tail{k}': math.radians(1.6) * math.sin(tw - 0.7 * k) for k in range(1, 5)}
     extra['head'] = math.radians(1.3) * math.sin(tw - 1.2)
     return body, feet, extra
