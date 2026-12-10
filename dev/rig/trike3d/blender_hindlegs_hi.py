@@ -40,7 +40,7 @@ def rebuild(chain, side, thigh_c, thigh_r, tube, low, rim=0.6):
     newW = others * (1 - share[:, None]); newW[:, cols] += sw * share[:, None]
     return newW, share
 near_side = 1 - ss(-0.9, -0.6, Y)                                              # 1 on the near flank (y < -0.9)
-W, sh_n = rebuild(['nThigh', 'nShin', 'nFoot'], near_side, (3.75, 2.4), (1.0, 1.1), 0.45, (3.1, 5.1, -2.4, -0.6, 1.25), rim=0.3)
+W, sh_n = rebuild(['nThigh', 'nShin', 'nFoot'], near_side, (3.75, 2.4), (1.0, 1.1), 0.45, (3.1, 4.85, -2.4, -0.6, 1.25), rim=0.3)
 far_side = ss(-0.85, -0.65, Y) * (1 - ss(0.55, 0.8, Y))                          # the far hind leg sits near the middle
 W, sh_f = rebuild(['fThigh', 'fShin', 'fFoot'], far_side, (2.55, 2.15), (0.75, 0.65), 0.4, (0.9, 3.2, -0.85, 0.85, 1.25))
 kd = kdtree.KDTree(n)
@@ -58,6 +58,10 @@ for _ in range(2):
     np.add.at(S, E[:, 0], W[E[:, 1]]); np.add.at(S, E[:, 1], W[E[:, 0]]); np.add.at(c, E[:, 0], 1); np.add.at(c, E[:, 1], 1)
     k = c > 0; W[k] = 0.5 * W[k] + 0.5 * S[k] / c[k, None]
 acc = np.zeros_like(W); cnt = np.zeros(n, np.float32); np.add.at(acc, rep, W); np.add.at(cnt, rep, 1); W = acc[rep] / cnt[rep, None]
+# hind legs never pull on the front legs (a stray bit of hind weight made a nub on the near front elbow)
+for chain, xmax in ((['nThigh', 'nShin', 'nFoot'], 4.95), (['fThigh', 'fShin', 'fFoot'], 3.7)):
+    far_fwd = X > xmax
+    for b in chain: W[far_fwd, ix[b]] = 0
 s = W.sum(1, keepdims=True); s[s == 0] = 1; W /= s; W[W < 0.01] = 0; s = W.sum(1, keepdims=True); s[s == 0] = 1; W /= s
 for g in ob.vertex_groups: g.remove(list(range(n)))
 for gi, g in enumerate(ob.vertex_groups):
