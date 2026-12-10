@@ -131,10 +131,12 @@ CROUCH = globals().get('CROUCH', 0.0)        # lowers the body a little while wa
 HEAD_YAW = globals().get('HEAD_YAW', {})      # neck/head turn toward the camera (radians about the vertical)
 A, LIFT, STANCE = globals().get('STRIDE', 26) * S, globals().get('LIFTPX', 15) * S, 0.62
 PHASE = {'nearHind': 0.0, 'nearFront': 0.25, 'farHind': 0.5, 'farFront': 0.75}   # lateral-sequence walk
+LIFTS = globals().get('LIFTS', {})           # per-leg swing height (m)
 AMP = globals().get('AMP', {})               # per-leg half stride (m), overriding A
 def foot(phi, leg=None):
     # a leg with a longer stride stays planted for longer, so its foot moves back at the same speed as the others
     # (no sliding); it then swings forward faster
+    LIFT_L = LIFTS.get(leg, LIFT)
     A = AMP.get(leg, globals()['A']); STANCE_L = min(0.85, STANCE * A / globals()['A'])
     phi %= 1.0
     if phi < STANCE_L:
@@ -142,7 +144,7 @@ def foot(phi, leg=None):
     s = (phi - STANCE_L) / (1 - STANCE_L); e = s * s * (3 - 2 * s)
     # the toes peel off pointing down, swing up level, and tip up a little just before the foot plants
     toe = -0.55 * math.sin(math.pi * min(1, s * 1.6)) * (1 - s) + 0.22 * math.sin(math.pi * s) * s
-    return (-A + 2 * A * e, LIFT * math.sin(math.pi * s), toe)
+    return (-A + 2 * A * e, LIFT_L * math.sin(math.pi * s), toe)
 
 WALK_N = 24
 def walk_pose(phi):

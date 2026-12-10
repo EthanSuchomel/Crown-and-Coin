@@ -46,12 +46,18 @@ RIM = globals().get('RIM', {})
 SPEC = {
     'nearHind': (['nThigh', 'nShin', 'nFoot'], 1 - ss(-0.9, -0.6, Y), (3.75, 2.4), (1.0, 1.1), 0.45, (3.1, 4.85, -2.4, -0.6, 1.25), 0.3),
     'farHind': (['fThigh', 'fShin', 'fFoot'], ss(-0.85, -0.65, Y) * (1 - ss(0.55, 0.8, Y)), (2.55, 2.15), (0.75, 0.65), 0.4, (0.9, 3.2, -0.85, 0.85, 1.25), 0.6),
-    'nearFront': (['nUp', 'nFore', 'nPaw'], 1 - ss(-0.75, -0.45, Y), (5.6, 2.0), (0.95, 0.9), 0.4, (5.15, 7.5, -2.2, -0.4, 1.2), 0.25),
+    'nearFront': (['nUp', 'nFore', 'nPaw'], 1 - ss(-0.6, -0.3, Y), (5.6, 2.0), (0.95, 0.9), 0.4, (5.15, 7.5, -2.2, -0.4, 1.2), 0.25),
     'farFront': (['fUp', 'fFore', 'fPaw'], ss(0.45, 0.75, Y), (5.9, 2.0), (0.95, 0.9), 0.4, (5.3, 7.7, 0.4, 2.3, 1.2), 0.25),
 }
 shares = {}
+# front legs: the back edge of the upper arm stays partly with the chest, so when the arm swings forward the skin
+# stretches across the armpit instead of opening onto the unpainted inside of the model
+BACK_FADE = {'nearFront': (4.95, 5.45), 'farFront': (5.2, 5.7)}
 for leg in LEGS:
     chain, side, c, r, tube, low, rim = SPEC[leg]
+    if leg in BACK_FADE:
+        x0, x1 = BACK_FADE[leg]
+        side = side * np.where(Z > 1.3, ss(x0, x1, X), 1.0)
     W, shares[leg] = rebuild(chain, side, c, r, tube, low, rim=RIM.get(leg, rim))
 kd = kdtree.KDTree(n)
 for i in range(n): kd.insert(co[i], i)
