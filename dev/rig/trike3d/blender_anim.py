@@ -5,8 +5,9 @@
 import bpy, math
 from mathutils import Quaternion, Vector
 
-sc = bpy.data.scenes['Triceratops']
-arm = sc.objects['TrikeRig']
+sc = bpy.data.scenes[globals().get('SCENE', 'Triceratops')]
+arm = sc.objects[globals().get('ARM', 'TrikeRig')]
+PFX = globals().get('PFX', '')
 P = arm.pose.bones
 REST = {b.name: b.matrix_local.copy() for b in arm.data.bones}
 
@@ -38,7 +39,8 @@ LEGS = {   # upper, lower, foot, joint names for hip/knee/ankle
 REST_LEG = {}
 for leg, (u, l, f) in LEGS.items():
     H, K, A = head(u), head(l), head(f)
-    side = 1 if (K - H).x * (A - H).y - (K - H).y * (A - H).x > 0 else -1
+    # knee side for solve(): +1 bends the joint forward (hind knees), -1 back (front elbows)
+    side = globals().get('KNEE', {}).get(leg, 1 if leg.endswith('Hind') else -1)
     REST_LEG[leg] = dict(H=H, K=K, A=A, L1=(K - H).length, L2=(A - K).length, a1=ang(K - H), a2=ang(A - K), side=side)
 ROOT = head('root')
 
@@ -72,7 +74,8 @@ def pose(t_body, feet, extra=None):
             c = body_pt(head('chest')); v = hip - c; cc, ss = math.cos(chest_extra), math.sin(chest_extra)
             hip = c + Vector((v.x * cc - v.y * ss, v.x * ss + v.y * cc))
         dx, dz, toe = feet.get(leg, (0, 0, 0))
-        tgt = r['A'] + Vector((dx, dz))
+        nx, nz = NEUTRAL.get(leg, (0, 0))
+        tgt = r['A'] + Vector((dx + nx, dz + nz))
         a1, a2 = solve(leg, hip, tgt)
         parent_rot = pitch + (chest_extra if leg.endswith('Front') else 0)
         d1 = a1 - r['a1']; d2 = a2 - r['a2']
@@ -96,7 +99,8 @@ def new_action(name):
     return act
 
 S = 0.01
-A, LIFT, STANCE = 26 * S, 15 * S, 0.62
+NEUTRAL = globals().get('NEUTRAL', {})      # where each planted foot sits, as an offset from the model's rest ankle
+A, LIFT, STANCE = globals().get('STRIDE', 26) * S, globals().get('LIFTPX', 15) * S, 0.62
 PHASE = {'nearHind': 0.0, 'nearFront': 0.25, 'farHind': 0.5, 'farFront': 0.75}   # lateral-sequence walk
 def foot(phi):
     phi %= 1.0
@@ -114,13 +118,13 @@ def walk_pose(phi):
     extra['head'] = math.radians(1.3) * math.sin(tw - 1.2)
     return body, feet, extra
 
-new_action('walk')
+new_action(PFX + 'walk')
 for i in range(WALK_N + 1):
     b, f, e = walk_pose(i / WALK_N)
     pose(b, f, e); key(i + 1)
 
 # idle: slow breathing and a small head turn
-new_action('idle')
+new_action(PFX + 'idle')
 for i in range(37):
     t = 2 * math.pi * i / 36
     pose((0, -1.2 * S * (1 - math.cos(t)) / 2, 0), {}, {'head': math.radians(1.5) * math.sin(t), 'tail1': math.radians(1) * math.sin(t - .5),
@@ -128,7 +132,7 @@ for i in range(37):
     key(i + 1)
 
 # attack: rear back, then charge the horns low and hook up
-new_action('attack')
+new_action(PFX + 'attack')
 KEYS = [(0, 0, 0, 0, 0), (6, -10, 3, math.radians(5), math.radians(8)), (10, 14, -6, math.radians(-4), math.radians(-14)),
         (13, 16, -6, math.radians(-4), math.radians(6)), (20, 0, 0, 0, 0)]
 def lerp(a, b, t): return a + (b - a) * t
@@ -142,14 +146,14 @@ for i in range(21):
     key(i + 1)
 
 # hit: knocked back a little
-new_action('hit')
+new_action(PFX + 'hit')
 for i in range(13):
     t = i / 12; k = math.sin(math.pi * min(1, t * 1.6)) * (1 - t)
     pose((-8 * S * k, -2 * S * k, math.radians(3) * k), {}, {'head': math.radians(6) * k, 'tail1': math.radians(-3) * k})
     key(i + 1)
 
-arm.animation_data.action = bpy.data.actions['walk']
+arm.animation_data.action = bpy.data.actions[PFX + 'walk']
 sc.frame_start, sc.frame_end = 1, WALK_N
 for act in bpy.data.actions:
-    act.use_fake_user = True
+    if act.name.startswith(PFX): act.use_fake_user = True
 result = {'actions': [a.name for a in bpy.data.actions], 'legs': {k: [round(v['L1'], 3), round(v['L2'], 3), v['side']] for k, v in REST_LEG.items()}}

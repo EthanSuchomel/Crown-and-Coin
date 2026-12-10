@@ -1,0 +1,123 @@
+<title>Triceratops 3D Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}}
+:root[data-theme="light"]{--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}
+:root[data-theme="dark"]{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:26px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 16px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.bar .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-right:4px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button[aria-pressed="true"]{background:var(--btnOn);color:var(--btnOnInk);border-color:transparent}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.panels{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:980px){.panels{grid-template-columns:1fr 1fr}}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pan h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0;padding:10px 14px;color:var(--mute);display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
+.pan h2 b{color:var(--ink)}
+.stage{position:relative;height:300px;overflow:hidden;background:#35632a}
+.stage canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.note b{display:block;margin-bottom:4px}
+.note p{margin:0;color:var(--mute);font-size:14px}
+@media (max-width:520px){.stage{height:230px}button{padding:8px 11px}}
+</style>
+<div class="wrap">
+  <h1>Triceratops: 3D test</h1>
+  <p class="lead">Left: the arena's current sprite sheet. Right: frames rendered in Blender from your 3D model, with a skeleton and animations, then turned into pixel art with your sprite's own colours and a dark outline. Pick a move to compare.</p>
+  <div class="bar" role="group" aria-label="Move">
+    <span class="lbl">Move</span>
+    <button data-a="idle" aria-pressed="true">Idle</button>
+    <button data-a="walk" aria-pressed="false">Walk</button>
+    <button data-a="across" aria-pressed="false">Walk across</button>
+    <button data-a="attack" aria-pressed="false">Attack</button>
+    <button data-a="hit" aria-pressed="false">Get hit</button>
+  </div>
+  <div class="bar">
+    <span class="lbl">View</span>
+    <button id="slow" aria-pressed="false">Slow motion</button>
+    <button id="zoom" aria-pressed="false">Close-up</button>
+    <button id="red" aria-pressed="false">Red side</button>
+  </div>
+  <div class="panels">
+    <section class="pan"><h2><b>Now</b><span>sprite sheet: 13 drawn frames</span></h2><div class="stage"><canvas id="cOld"></canvas></div></section>
+    <section class="pan"><h2><b>3D</b><span id="newInfo">rendered from the model</span></h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+  </div>
+  <div class="notes">
+    <div class="note"><b>Nothing to cut out</b><p>The legs are part of a solid model, so when one swings there is real body behind it. No gaps, no patched skin.</p></div>
+    <div class="note"><b>Feet stay planted</b><p>Each foot steps along the ground and the body travels at the same speed, so the feet don't slide when it walks across.</p></div>
+    <div class="note"><b>More frames</b><p>24 frames per step cycle instead of 8, plus 18 for idle, 20 for the attack and 12 for a hit, all from one model.</p></div>
+    <div class="note"><b>Same look as the game</b><p>Rendered small, then matched to the sprite's colours with a hard pixel edge and outline, so it sits with the other units.</p></div>
+  </div>
+</div>
+<script>
+const OLD=__OLD__, NEW=__NEW__;
+(function(){
+const $=s=>document.querySelector(s);
+let move='idle', slow=false, zoom=false, team='blue', t0=performance.now(), last=t0, clock=0, scroll=0;
+const img=src=>{ const i=new Image(); i.src=src; return i; };
+const oldImg={blue:img(OLD.blue), red:img(OLD.red)};
+const newImg={}; for(const m in NEW) newImg[m]={blue:img(NEW[m].blue), red:img(NEW[m].red), n:NEW[m].n};
+// timing of each move (seconds) and what follows it
+const LEN={idle:3.0, walk:1.6, attack:0.95, hit:0.5};
+// ground: grass texture that scrolls under walking units
+const gcv=document.createElement('canvas'); gcv.width=gcv.height=128; { const g=gcv.getContext('2d'); g.fillStyle='#35632a'; g.fillRect(0,0,128,128);
+  let s=7; const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<260;i++){ const x=r()*128,y=r()*128,l=r(); g.fillStyle=l<.5?`rgba(0,0,0,${.06+r()*.1})`:`rgba(190,230,120,${.05+r()*.08})`; g.fillRect(x,y,1+r()*2,1+r()*3); } }
+let fitS=1;
+function fit(cv){ const r=cv.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1); fitS=Math.min(1,r.width/470); const w=Math.round(r.width*d), h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } return d; }
+function bg(ctx,cv,d,off){ const p=ctx.createPattern(gcv,'repeat'); ctx.save(); ctx.translate(-off%128,0); ctx.fillStyle=p; ctx.fillRect(0,0,cv.width+128,cv.height); ctx.restore(); }
+function shadow(ctx,x,y,w){ ctx.save(); ctx.fillStyle='rgba(0,0,0,.28)'; ctx.filter='blur(4px)'; ctx.beginPath(); ctx.ellipse(x,y,w,w*0.1,0,0,7); ctx.fill(); ctx.restore(); }
+// the arena's current playback of the old sheet (same rules as the game)
+function drawOld(now){
+  const cv=$('#cOld'), ctx=cv.getContext('2d'), d=fit(cv); ctx.imageSmoothingEnabled=false;
+  bg(ctx,cv,d,move==='across'?scroll*d*S():0);
+  const im=oldImg[team]; if(!im.complete) return;
+  const fw=im.width/13, fh=im.height, k=S()*d*1.0*(340/390)/ (1) , W=fw*k, H=fh*k;
+  const gy=cv.height-44*d*(zoom?0.6:1);
+  let f=0, dx=0, t=clock;
+  if(move==='walk'||move==='across') f=1+Math.floor((t/0.8*8)%8);
+  else if(move==='attack'){ const u=(t%LEN.attack)/0.6; if(u<1){ f=Math.min(12,9+Math.min(3,Math.floor(u*4))); dx=Math.sin(u*Math.PI)*24*d*S(); } }
+  else if(move==='hit'){ const u=(t%LEN.hit)/0.3; if(u<1) dx=-Math.sin(u*Math.PI)*6*d*S(); }
+  const bob=move==='idle'?Math.sin(t*2.4)*1.5*d:0;
+  const cx=cv.width/2+dx;
+  shadow(ctx,cx,gy-6*d,110*d*S());
+  ctx.drawImage(im,f*fw,0,fw,fh,cx-W/2,gy-H+bob,W,H);
+  if(move==='hit'&&(t%LEN.hit)<0.12){ ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=.45; ctx.drawImage(im,f*fw,0,fw,fh,cx-W/2,gy-H,W,H); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; }
+}
+const S=()=>(zoom?1.7:1)*fitS;
+// the 3D frames. Old frame: animal 196px tall in a 216px frame drawn 340/390; new frame: 158px tall, feet at y=175
+const NEWK=(196*(340/390))/158, FEET=175;
+function drawNew(now){
+  const cv=$('#cNew'), ctx=cv.getContext('2d'), d=fit(cv); ctx.imageSmoothingEnabled=false;
+  bg(ctx,cv,d,move==='across'?scroll*d*S():0);
+  const mv=move==='across'?'walk':move, set=newImg[mv], im=set[team]; if(!im.complete) return;
+  const n=set.n, f=Math.floor((clock%LEN[mv])/LEN[mv]*n)%n;
+  const k=NEWK*S()*d, W=324*k, H=190*k, gy=cv.height-44*d*(zoom?0.6:1);
+  const cx=cv.width/2;
+  shadow(ctx,cx+8*k,gy-6*d,110*d*S());
+  ctx.drawImage(im,f*324,0,324,190,cx-W/2,gy-FEET*k,W,H);
+  $('#newInfo').textContent=`${mv}: frame ${f+1} of ${n}`;
+}
+// walking across: ground speed matches the stride (0.84 m per cycle; 30 px per metre in the 324px frame)
+const SPEED=0.84*30*NEWK/LEN.walk;
+function tick(now){
+  const dt=Math.min(0.05,(now-last)/1000)*(slow?0.25:1); last=now; clock+=dt;
+  if(move==='across') scroll+=SPEED*dt;
+  drawOld(now); drawNew(now); requestAnimationFrame(tick);
+}
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ move=b.dataset.a; clock=0;
+  document.querySelectorAll('[data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
+const tog=(id,fn)=>{ const b=$(id); b.onclick=()=>{ const v=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',v); fn(v); }; };
+tog('#slow',v=>slow=v); tog('#zoom',v=>zoom=v); tog('#red',v=>team=v?'red':'blue');
+requestAnimationFrame(tick);
+})();
+</script>
