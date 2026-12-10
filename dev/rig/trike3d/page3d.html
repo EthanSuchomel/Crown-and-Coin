@@ -22,7 +22,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .pan h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0;padding:10px 14px;color:var(--mute);display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
 .pan h2 b{color:var(--ink)}
 .stage{position:relative;height:300px;overflow:hidden;background:#35632a}
-.stage canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.stage canvas{display:block;width:100%;height:100%}
+#cOld{image-rendering:pixelated}
 .notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .note b{display:block;margin-bottom:4px}
@@ -98,7 +99,7 @@ const S=()=>(zoom?1.7:1)*fitS;
 // at 340/390), centred on the body, feet on the ground line
 const NEWK=(196*(340/390))/META.height, FEET=META.feetY, CX=META.centerX;
 function drawNew(now){
-  const cv=$('#cNew'), ctx=cv.getContext('2d'), d=fit(cv); ctx.imageSmoothingEnabled=false;
+  const cv=$('#cNew'), ctx=cv.getContext('2d'), d=fit(cv); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';   // rendered art scales smoothly
   bg(ctx,cv,d,move==='across'?scroll*d*S():0);
   const mv=move==='across'?'walk':move, set=newImg[mv], im=set[team]; if(!im.complete) return;
   const n=set.n, f=Math.floor((clock%LEN[mv])/LEN[mv]*n)%n;
