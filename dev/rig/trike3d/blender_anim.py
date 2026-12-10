@@ -39,9 +39,10 @@ LEGS = {   # upper, lower, foot, joint names for hip/knee/ankle
 REST_LEG = {}
 for leg, (u, l, f) in LEGS.items():
     H, K, A = head(u), head(l), head(f)
+    TOEV = xz(arm.data.bones[f].tail_local) - A        # ankle -> toe tip, at rest
     # knee side for solve(): +1 bends the joint forward (hind knees), -1 back (front elbows)
     side = globals().get('KNEE', {}).get(leg, 1 if leg.endswith('Hind') else -1)
-    REST_LEG[leg] = dict(H=H, K=K, A=A, L1=(K - H).length, L2=(A - K).length, a1=ang(K - H), a2=ang(A - K), side=side)
+    REST_LEG[leg] = dict(H=H, K=K, A=A, L1=(K - H).length, L2=(A - K).length, a1=ang(K - H), a2=ang(A - K), side=side, toe=TOEV)
 ROOT = head('root')
 
 def solve(leg, hip, target):
@@ -57,6 +58,7 @@ def solve(leg, hip, target):
 def pose(t_body, feet, extra=None):
     """t_body: (dx, dz, pitch) of the hips; feet: {leg: (dx, dz, toe)} offsets of each ankle from rest."""
     bx, bz, pitch = t_body
+    bz += CROUCH
     for n in P:
         n.rotation_mode = 'QUATERNION'; n.rotation_quaternion = (1, 0, 0, 0); n.location = (0, 0, 0)
     set_loc('root', bx, bz); set_rot('root', pitch)
@@ -76,6 +78,7 @@ def pose(t_body, feet, extra=None):
         dx, dz, toe = feet.get(leg, (0, 0, 0))
         nx, nz = NEUTRAL.get(leg, (0, 0))
         tgt = r['A'] + Vector((dx + nx, dz + nz))
+        tgt, toe = heel_roll(r, hip, tgt, toe)
         a1, a2 = solve(leg, hip, tgt)
         parent_rot = pitch + (chest_extra if leg.endswith('Front') else 0)
         d1 = a1 - r['a1']; d2 = a2 - r['a2']
@@ -83,6 +86,32 @@ def pose(t_body, feet, extra=None):
     for n, a in (extra or {}).items():
         if n != 'chest':
             set_rot(n, a)
+    for n, a in HEAD_YAW.items():      # turn the neck and head toward the camera, like the sprite's 3/4 head
+        q0 = REST[n].to_quaternion()
+        P[n].rotation_quaternion = P[n].rotation_quaternion @ (q0.inverted() @ Quaternion((0, 0, 1), a) @ q0)
+
+def rot2(v, a):
+    c, s_ = math.cos(a), math.sin(a)
+    return Vector((v.x * c - v.y * s_, v.x * s_ + v.y * c))
+
+def heel_roll(r, hip, tgt, toe):
+    """If the leg can't reach the planted ankle, lift the heel: pivot the foot on its toes so the ankle comes
+    closer to the hip (instead of the foot floating or sliding)."""
+    reach = 0.975 * (r['L1'] + r['L2'])
+    if (tgt - hip).length <= reach:
+        return tgt, toe
+    tip = tgt + rot2(r['toe'], toe)
+    best = (tgt, toe, (tgt - hip).length)
+    for k in range(1, 60):
+        for sgn in (1, -1):
+            e = sgn * 0.02 * k
+            ank = tip - rot2(r['toe'], toe + e)
+            d = (ank - hip).length
+            if d <= reach:
+                return ank, toe + e
+            if d < best[2]:
+                best = (ank, toe + e, d)
+    return best[0], best[1]
 
 def key(frame):
     for n in P:
@@ -100,6 +129,8 @@ def new_action(name):
 
 S = 0.01
 NEUTRAL = globals().get('NEUTRAL', {})      # where each planted foot sits, as an offset from the model's rest ankle
+CROUCH = globals().get('CROUCH', 0.0)        # lowers the body a little in every move so the legs can reach a long stride
+HEAD_YAW = globals().get('HEAD_YAW', {})      # neck/head turn toward the camera (radians about the vertical)
 A, LIFT, STANCE = globals().get('STRIDE', 26) * S, globals().get('LIFTPX', 15) * S, 0.62
 PHASE = {'nearHind': 0.0, 'nearFront': 0.25, 'farHind': 0.5, 'farFront': 0.75}   # lateral-sequence walk
 def foot(phi):
@@ -107,7 +138,9 @@ def foot(phi):
     if phi < STANCE:
         return (A - 2 * A * phi / STANCE, 0.0, 0.0)
     s = (phi - STANCE) / (1 - STANCE); e = s * s * (3 - 2 * s)
-    return (-A + 2 * A * e, LIFT * math.sin(math.pi * s), -0.35 * math.sin(math.pi * s))
+    # the toes peel off pointing down, swing up level, and tip up a little just before the foot plants
+    toe = -0.55 * math.sin(math.pi * min(1, s * 1.6)) * (1 - s) + 0.22 * math.sin(math.pi * s) * s
+    return (-A + 2 * A * e, LIFT * math.sin(math.pi * s), toe)
 
 WALK_N = 24
 def walk_pose(phi):

@@ -15,5 +15,6 @@ new = {}
 for mv in ('idle', 'walk', 'attack', 'hit'):
     new[mv] = {'blue': url(f'{PX}/trike3d_{mv}.png'), 'red': url(f'{PX}/trike3d_{mv}_red.png'),
                'n': Image.open(f'{PX}/trike3d_{mv}.png').width // 324}
-page = open('page3d.html').read().replace('__OLD__', json.dumps(old)).replace('__NEW__', json.dumps(new))
+meta = open(f'{PX}/trike3d_meta.json').read()
+page = open('page3d.html').read().replace('__META__', meta).replace('__OLD__', json.dumps(old)).replace('__NEW__', json.dumps(new))
 open(OUT, 'w').write(page); print(OUT, len(page) // 1024, 'KB')

@@ -58,7 +58,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   </div>
 </div>
 <script>
-const OLD=__OLD__, NEW=__NEW__;
+const OLD=__OLD__, NEW=__NEW__, META=__META__;
 (function(){
 const $=s=>document.querySelector(s);
 let move='idle', slow=false, zoom=false, team='blue', t0=performance.now(), last=t0, clock=0, scroll=0;
@@ -94,8 +94,9 @@ function drawOld(now){
   if(move==='hit'&&(t%LEN.hit)<0.12){ ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=.45; ctx.drawImage(im,f*fw,0,fw,fh,cx-W/2,gy-H,W,H); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; }
 }
 const S=()=>(zoom?1.7:1)*fitS;
-// the 3D frames. Old frame: animal 196px tall in a 216px frame drawn 340/390; new frame: 158px tall, feet at y=175
-const NEWK=(196*(340/390))/158, FEET=175;
+// the 3D frames, placed like the game sprite: same body height as the old sprite (196px in its 216px frame, drawn
+// at 340/390), centred on the body, feet on the ground line
+const NEWK=(196*(340/390))/META.height, FEET=META.feetY, CX=META.centerX;
 function drawNew(now){
   const cv=$('#cNew'), ctx=cv.getContext('2d'), d=fit(cv); ctx.imageSmoothingEnabled=false;
   bg(ctx,cv,d,move==='across'?scroll*d*S():0);
@@ -103,12 +104,12 @@ function drawNew(now){
   const n=set.n, f=Math.floor((clock%LEN[mv])/LEN[mv]*n)%n;
   const k=NEWK*S()*d, W=324*k, H=190*k, gy=cv.height-44*d*(zoom?0.6:1);
   const cx=cv.width/2;
-  shadow(ctx,cx+8*k,gy-6*d,110*d*S());
-  ctx.drawImage(im,f*324,0,324,190,cx-W/2,gy-FEET*k,W,H);
+  shadow(ctx,cx,gy-6*d,110*d*S());
+  ctx.drawImage(im,f*324,0,324,190,cx-CX*k,gy-FEET*k,W,H);
   $('#newInfo').textContent=`${mv}: frame ${f+1} of ${n}`;
 }
-// walking across: ground speed matches the stride (0.84 m per cycle; 30 px per metre in the 324px frame)
-const SPEED=0.84*30*NEWK/LEN.walk;
+// walking across: the ground moves exactly one stride per step cycle, so planted feet don't slide
+const SPEED=META.stridePx*NEWK/LEN.walk;
 function tick(now){
   const dt=Math.min(0.05,(now-last)/1000)*(slow?0.25:1); last=now; clock+=dt;
   if(move==='across') scroll+=SPEED*dt;
