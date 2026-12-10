@@ -80,6 +80,14 @@ for chain, xmax in ((['nThigh', 'nShin', 'nFoot'], 4.95), (['fThigh', 'fShin', '
     for b in chain: W[far_fwd, ix[b]] = 0
 for chain, xmin in ((['nUp', 'nFore', 'nPaw'], 5.0), (['fUp', 'fFore', 'fPaw'], 5.0)):   # and the front legs never pull on the hind ones
     for b in chain: W[X < xmin, ix[b]] = 0
+# the lower front legs (below the chest) belong to the leg only: any body weight left there makes the front of the
+# forearm lag behind and tear open when the leg swings forward
+for chain, sel in ((['nUp', 'nFore', 'nPaw'], (Y < -0.8) & (X > 5.0) & (X < 6.8) & (Z < 1.95)),
+                   (['fUp', 'fFore', 'fPaw'], (Y > 0.8) & (X > 5.2) & (X < 7.0) & (Z < 1.95))):
+    cols = [ix[b] for b in chain]
+    segs = [seg(b) for b in chain]; dd = np.stack([dist(co[sel], *s_) for s_ in segs], 1)
+    sw = 1 / (dd ** 2 + 1e-3); sw /= sw.sum(1, keepdims=True)
+    W[sel] = 0; W[np.ix_(np.nonzero(sel)[0], cols)] = sw
 s = W.sum(1, keepdims=True); s[s == 0] = 1; W /= s; W[W < 0.01] = 0; s = W.sum(1, keepdims=True); s[s == 0] = 1; W /= s
 for g in ob.vertex_groups: g.remove(list(range(n)))
 for gi, g in enumerate(ob.vertex_groups):
