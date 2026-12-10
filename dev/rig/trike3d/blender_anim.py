@@ -134,11 +134,13 @@ A, LIFT, STANCE = globals().get('STRIDE', 26) * S, globals().get('LIFTPX', 15) *
 PHASE = {'nearHind': 0.0, 'nearFront': 0.25, 'farHind': 0.5, 'farFront': 0.75}   # lateral-sequence walk
 AMP = globals().get('AMP', {})               # per-leg half stride (m), overriding A
 def foot(phi, leg=None):
-    A = AMP.get(leg, globals()['A'])
+    # a leg with a longer stride stays planted for longer, so its foot moves back at the same speed as the others
+    # (no sliding); it then swings forward faster
+    A = AMP.get(leg, globals()['A']); STANCE_L = min(0.85, STANCE * A / globals()['A'])
     phi %= 1.0
-    if phi < STANCE:
-        return (A - 2 * A * phi / STANCE, 0.0, 0.0)
-    s = (phi - STANCE) / (1 - STANCE); e = s * s * (3 - 2 * s)
+    if phi < STANCE_L:
+        return (A - 2 * A * phi / STANCE_L, 0.0, 0.0)
+    s = (phi - STANCE_L) / (1 - STANCE_L); e = s * s * (3 - 2 * s)
     # the toes peel off pointing down, swing up level, and tip up a little just before the foot plants
     toe = -0.55 * math.sin(math.pi * min(1, s * 1.6)) * (1 - s) + 0.22 * math.sin(math.pi * s) * s
     return (-A + 2 * A * e, LIFT * math.sin(math.pi * s), toe)
