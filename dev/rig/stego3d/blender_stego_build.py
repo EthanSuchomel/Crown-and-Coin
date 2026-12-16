@@ -79,12 +79,61 @@ def dist(p, a, b):
     return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
 SPINE = ['root', 'chest', 'neck', 'head', 'tail1', 'tail2', 'tail3', 'tail4']
 W = np.zeros((n, len(names)), np.float32)
-# body, plates and tail: nearest spine bone in the side plane (plates sit high above the bones, so the side-plane
-# distance keeps each plate with the stretch of back it stands on)
-p2 = co.copy(); p2[:, 1] = 0
-d = np.stack([dist(p2, BONES[b][0][:1] + (0,) + BONES[b][0][2:], BONES[b][1][:1] + (0,) + BONES[b][1][2:]) for b in SPINE], 1)
-sw = 1 / (d ** 4 + 1e-3); sw /= sw.sum(1, keepdims=True)
-for k, b in enumerate(SPINE): W[:, ix[b]] = sw[:, k]
+# body, plates and tail follow the spine by position along the body (x) only, so everything standing on the back
+# (the plates) moves exactly with the stretch of back below it instead of stretching when the tail or hips move.
+# Each plate (found as the thin part above the back ridge) is then made rigid: all of it takes the weights of the
+# middle of its base. The spikes at the end of the tail go wholly with tail4. (Ethan, 2026-12-15: "the tail and back
+# fins are lumped into movement together stretching the back fins when the tail bobs")
+JOINTS = globals().get('JOINTS', [(1.3, 0.15), (1.75, 0.18), (2.6, 0.25), (3.4, 0.3), (5.6, 0.35), (7.0, 0.3), (7.9, 0.25)])
+ORDER_X = ['tail4', 'tail3', 'tail2', 'tail1', 'root', 'chest', 'neck', 'head']   # back to front
+def spine_w(x):
+    t = [ss(b - w, b + w, x) for b, w in JOINTS]
+    out = []
+    for i in range(len(ORDER_X)):
+        lo = t[i - 1] if i > 0 else np.ones_like(x); hi = t[i] if i < len(t) else np.zeros_like(x)
+        out.append(lo * (1 - hi))
+    return np.stack(out, 1)
+W = np.zeros((n, len(names)), np.float32)
+SW = spine_w(X)
+for k, b in enumerate(ORDER_X): W[:, ix[b]] = SW[:, k]
+# the back ridge: going up through each slice of the body, where it narrows to the plates
+xs = np.arange(1.3, 8.05, 0.1); rz = np.full(len(xs), np.nan)
+for i, xv in enumerate(xs):
+    sl = co[np.abs(X - xv) < 0.06]
+    if len(sl) < 30: continue
+    wide = False
+    for zv in np.arange(1.5, 5.8, 0.05):
+        t_ = sl[np.abs(sl[:, 2] - zv) < 0.04]
+        wd = np.ptp(t_[:, 1]) if len(t_) > 3 else 0
+        if wd > 0.6: wide = True
+        elif wide and wd <= 0.45: rz[i] = zv; break
+okr = ~np.isnan(rz); rz = np.interp(xs, xs[okr], rz[okr]); rz = np.convolve(np.pad(rz, 2, mode='edge'), np.ones(5) / 5, 'valid')
+RIDGE = np.interp(X, xs, rz)
+plate = (X > 1.3) & (X < 8.0) & (Z > RIDGE + 0.05) & (np.abs(Y) < 0.6)
+spike = (X < 1.2) | ((X <= 1.6) & (Z > 4.15))
+ed0 = np.zeros(len(me.edges) * 2, np.int64); me.edges.foreach_get('vertices', ed0); ed0 = ed0.reshape(-1, 2)
+pe = ed0[plate[ed0[:, 0]] & plate[ed0[:, 1]]]
+par_ = np.arange(n)
+def fnd(a):
+    r = a
+    while par_[r] != r: r = par_[r]
+    while par_[a] != r: par_[a], a = r, par_[a]
+    return r
+for a_, b_ in pe:
+    ra, rb = fnd(a_), fnd(b_)
+    if ra != rb: par_[ra] = rb
+groups = {}
+for i in np.nonzero(plate)[0]: groups.setdefault(fnd(i), []).append(i)
+n_plates = 0
+for g in groups.values():
+    g = np.array(g)
+    if len(g) < 20: continue
+    base = g[Z[g] <= np.percentile(Z[g], 15)]
+    W[g] = spine_w(np.array([X[base].mean()]))[0][[ORDER_X.index(b) if b in ORDER_X else 0 for b in names]] * \
+        np.array([1.0 if b in ORDER_X else 0.0 for b in names])
+    n_plates += 1
+W[spike] = 0; W[spike, ix['tail4']] = 1
+RIGID = plate | spike
 SPEC = {   # bones, side gate, thigh/upper-arm ellipse centre (x,z) and radii, tube radius, lower-leg box (x0,x1,y0,y1,ztop), rim
     'nearHind': (['nThigh', 'nShin', 'nFoot'], 1 - ss(-0.7, -0.45, Y), (4.45, 1.95), (0.75, 0.75), 0.45, (3.9, 5.3, -2.1, -0.55, 1.3), 0.5),
     'farHind': (['fThigh', 'fShin', 'fFoot'], ss(0.3, 0.5, Y), (3.35, 1.95), (0.65, 0.7), 0.4, (1.55, 3.4, -0.35, 1.4, 1.3), 0.5),
@@ -114,11 +163,13 @@ for i in range(n):
         if j > i and rep[j] == j: rep[j] = i
 ed = np.zeros(len(me.edges) * 2, np.int64); me.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
 E = np.vstack([ed, np.array([[i, rep[i]] for i in range(n) if rep[i] != i]).reshape(-1, 2)])
+W_RIGID = W[RIGID].copy()
 for _ in range(globals().get('SMOOTH', 2)):
     S_ = np.zeros_like(W); cn = np.zeros(n, np.float32)
     np.add.at(S_, E[:, 0], W[E[:, 1]]); np.add.at(S_, E[:, 1], W[E[:, 0]]); np.add.at(cn, E[:, 0], 1); np.add.at(cn, E[:, 1], 1)
     k = cn > 0; W[k] = 0.5 * W[k] + 0.5 * S_[k] / cn[k, None]
 acc = np.zeros_like(W); cnt = np.zeros(n, np.float32); np.add.at(acc, rep, W); np.add.at(cnt, rep, 1); W = acc[rep] / cnt[rep, None]
+W[RIGID] = W_RIGID   # plates and spikes stay rigid
 # hind legs never pull on the front legs and the other way round
 for chain, sel in ((['nThigh', 'nShin', 'nFoot'], X > 5.6), (['fThigh', 'fShin', 'fFoot'], X > 4.4),
                    (['nUp', 'nFore', 'nPaw'], X < 5.4), (['fUp', 'fFore', 'fPaw'], X < 5.7)):
@@ -128,4 +179,4 @@ for nm in names:
     g = low.vertex_groups.new(name=nm); gi = ix[nm]
     idx = np.nonzero(W[:, gi])[0]; q = np.round(W[idx, gi] * 100) / 100
     for val in np.unique(q): g.add(idx[q == val].tolist(), float(val), 'REPLACE')
-result = {'verts': n, 'seam_pairs': int((rep != np.arange(n)).sum()), 'legs': {k: int((v > 0.5).sum()) for k, v in shares.items()}}
+result = {'plates': n_plates, 'rigid': int(RIGID.sum()), 'verts': n, 'seam_pairs': int((rep != np.arange(n)).sum()), 'legs': {k: int((v > 0.5).sum()) for k, v in shares.items()}}
