@@ -2,11 +2,15 @@
 # (no palette or colour changes), scaled down smoothly, with a hard alpha edge and a 1px dark outline like the
 # hand-drawn sprites.
 import sys, os, json, numpy as np
+def sh(a, dy, dx):   # shift with empty edges (no wrap-around)
+    o = np.zeros_like(a); H, W = a.shape[:2]
+    o[max(dy, 0):H + min(dy, 0), max(dx, 0):W + min(dx, 0)] = a[max(-dy, 0):H + min(-dy, 0), max(-dx, 0):W + min(-dx, 0)]
+    return o
 from PIL import Image
 SRC = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/' + __import__('os').environ.get('UNIT', 'stegosaurus') + '/renders/px/' + __import__('os').environ.get('RAWPFX', 'v2_') + '%s.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out/px'
-RW, RH = 648, 408          # raw render frame (68% of 953x600)
-FW, FH = 432, 272          # game frame: 2/3 of the raw render
+RW, RH = 648, int(os.environ.get('RAW_H', '489'))   # raw render frame (68% of 953x720: tall enough for the tail swing)
+FW, FH = 432, round(RH * 2 / 3)   # game frame: 2/3 of the raw render
 ORTHO = 11.2               # metres across the camera frame
 OUTLINE = (24, 16, 8)      # very dark brown, like the sprites' outlines
 os.makedirs(OUT, exist_ok=True)
@@ -24,15 +28,15 @@ def post(tile):
     al = a[..., 3] > 0.5
     rgb = (a[..., :3] * 255).round().astype(np.int32)
     # fill pinholes: a clear pixel with 3+ solid neighbours becomes solid (uses the neighbours' colour)
-    nb = sum(np.roll(np.roll(al, dy, 0), dx, 1) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    nb = sum(sh(al, dy, dx) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
     hole = ~al & (nb >= 3)
     if hole.any():
-        acc = sum(np.roll(np.roll(rgb * al[..., None], dy, 0), dx, 1) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        acc = sum(sh(rgb * al[..., None], dy, dx) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
         rgb[hole] = acc[hole] // nb[hole][:, None]; al = al | hole
     o = np.zeros((FH, FW, 4), np.uint8); o[al, :3] = rgb[al]; o[al, 3] = 255
     ring = np.zeros_like(al)
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        ring |= np.roll(np.roll(al, dy, 0), dx, 1)
+        ring |= sh(al, dy, dx)
     ring &= ~al
     o[ring, :3] = OUTLINE; o[ring, 3] = 255
     return o

@@ -25,18 +25,18 @@ TAILS = ['tail1', 'tail2', 'tail3', 'tail4']
 #                    tail lift deg (+ = up), head look-back (share of the body turn the neck/head undo))
 KEYS = globals().get('SWING_KEYS', [
     (1, 0, 0.0, 0.0, 0, 0, 0, 0.0),
-    (7, -8, 0.3, -0.14, 2, -40, 12, 0.6),      # wind-up: crouch, tail cocked away to the far side
-    (10, 14, 0.3, -0.10, 1, 25, 0, 0.7),       # the swing starts: hips and tail come round
-    (12, 38, 0.3, -0.04, 0, 115, 10, 0.8),     # the tail passes in front of the body
-    (13, 44, 0.3, -0.02, -1, 150, 14, 0.85),   # impact: the spikes come out past the head
-    (15, 48, 0.3, -0.02, -1, 165, 10, 0.85),   # follow-through
-    (19, 45, 0.3, -0.04, 0, 155, 6, 0.85),     # hold
-    (25, 16, 0.3, -0.06, 0, 45, 4, 0.6),       # coming back
+    (7, -8, 0.3, -0.14, 2, -40, 15, 0.6),      # wind-up: crouch, tail raised and cocked away to the far side
+    (10, 18, 0.3, -0.10, 1, 30, -10, 0.7),     # the swing starts: hips and tail come round
+    (12, 48, 0.3, -0.04, 0, 130, -35, 0.85),   # the tail comes round in front of the body, dropping level
+    (13, 58, 0.3, -0.02, -1, 170, -45, 0.9),   # impact: the spikes reach the neck and head
+    (15, 62, 0.3, -0.02, -1, 185, -45, 0.9),   # follow-through
+    (19, 58, 0.3, -0.04, 0, 175, -40, 0.9),    # hold
+    (25, 20, 0.3, -0.06, 0, 50, -15, 0.6),     # coming back
     (30, 0, 0.0, 0.0, 0, 0, 0, 0.0)])
-TAIL_SHARE = globals().get('TAIL_SHARE', [0.18, 0.24, 0.3, 0.28])
+TAIL_SHARE = globals().get('TAIL_SHARE', [0.35, 0.3, 0.2, 0.15])   # most of the turn near the base: a long sweeping arc
 LIFT_SHARE = [0.4, 0.3, 0.2, 0.1]
 # back feet: (leg, lift-off frame, landing frame, body turn they land at) — they step round with the hips, then back
-STEPS = globals().get('STEPS', [('nH', 8, 12, 44), ('fH', 9, 13, 44), ('nH', 21, 26, 0), ('fH', 23, 28, 0)])
+STEPS = globals().get('STEPS', [('nH', 8, 12, 58), ('fH', 9, 13, 58), ('nH', 21, 26, 0), ('fH', 23, 28, 0)])
 STEP_H = globals().get('STEP_H', 0.4)
 N = KEYS[-1][0]
 

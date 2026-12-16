@@ -4,8 +4,9 @@ import bpy, os, numpy as np
 D = r'C:\Users\ethan\Documents\CrownAndCoin-Godot\art3d\stegosaurus\renders'
 PX = os.path.join(D, 'px'); TMP = os.path.join(D, 'tmp'); os.makedirs(PX, exist_ok=True); os.makedirs(TMP, exist_ok=True)
 sc = bpy.data.scenes['Stego3D']; bpy.context.window.scene = sc; arm = sc.objects['StegoRig']
+sc.render.resolution_y = 720   # tall enough for the tail swing (68% -> 648x489)
 VER = globals().get('VER', 'v1_'); PFX = globals().get('PFX', 'st_')
-ACTS = globals().get('ACTS', [('walk', list(range(1, 25))), ('idle', list(range(1, 37, 2))), ('attack', list(range(1, 21))), ('hit', list(range(1, 13)))])
+ACTS = globals().get('ACTS', [('walk', list(range(1, 25))), ('idle', list(range(1, 37, 2))), ('attack', list(range(1, 31))), ('hit', list(range(1, 13)))])
 def use(name):
     a = bpy.data.actions[PFX + name]; arm.animation_data.action = a
     try: arm.animation_data.action_slot = a.slots[0]

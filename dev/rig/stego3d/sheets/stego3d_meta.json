@@ -1,1 +1,1 @@
-{"frame": [432, 272], "centerX": 210, "feetY": 260, "height": 247, "stridePx": 38.57, "frames": {"walk": 24, "idle": 18, "attack": 20, "hit": 12}}
+{"frame": [432, 326], "centerX": 210, "feetY": 287, "height": 247, "stridePx": 38.57, "frames": {"walk": 24, "idle": 18, "attack": 30, "hit": 12}}

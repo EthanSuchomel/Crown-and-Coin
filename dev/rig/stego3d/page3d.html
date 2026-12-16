@@ -54,7 +54,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div class="notes">
     <div class="note"><b>Nothing to cut out</b><p>The legs are part of a solid model, so when one swings there is real body behind it. No gaps, no patched skin.</p></div>
     <div class="note"><b>Feet stay planted</b><p>Each foot steps along the ground and the body travels at the same speed, so the feet don't slide when it walks across.</p></div>
-    <div class="note"><b>Tail strike</b><p>The attack lifts the spiked tail, then whips it down and round toward the enemy, like the old sheet but in 20 frames.</p></div>
+    <div class="note"><b>Full-body tail swing</b><p>It crouches and cocks the tail, then the hips swing round toward you, the back legs step round and the tail whips from behind it round in front of the body, then it steps back. 30 frames.</p></div>
     <div class="note"><b>Same look as the 3D model</b><p>The frames keep the render's own colours and detail. They are only scaled down to game size, with a crisp edge and outline.</p></div>
   </div>
 </div>
@@ -67,7 +67,7 @@ const img=src=>{ const i=new Image(); i.src=src; return i; };
 const oldImg={blue:img(OLD.blue), red:img(OLD.red)};
 const newImg={}; for(const m in NEW) newImg[m]={blue:img(NEW[m].blue), red:img(NEW[m].red), n:NEW[m].n};
 // timing of each move (seconds) and what follows it
-const LEN={idle:3.0, walk:1.6, attack:0.95, hit:0.5};
+const LEN={idle:3.0, walk:1.6, attack:1.4, hit:0.5};
 // ground: grass texture that scrolls under walking units
 const gcv=document.createElement('canvas'); gcv.width=gcv.height=128; { const g=gcv.getContext('2d'); g.fillStyle='#35632a'; g.fillRect(0,0,128,128);
   let s=7; const r=()=>(s=(s*16807)%2147483647)/2147483647;
