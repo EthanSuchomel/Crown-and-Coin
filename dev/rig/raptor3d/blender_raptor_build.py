@@ -140,9 +140,16 @@ acc = np.zeros_like(W); cnt = np.zeros(n, np.float32); np.add.at(acc, rep, W); n
 for chain, sel in ((['nThigh', 'nShin', 'nMeta', 'nToe', 'fThigh', 'fShin', 'fMeta', 'fToe'], X > 6.0),
                    (['nArm', 'nFore', 'nHand', 'fArm', 'fFore', 'fHand'], X < 5.6), (['jaw'], X < 7.6)):
     for b in chain: W[sel, ix[b]] = 0
+# any point the cut-offs left with no weight at all goes with its stretch of spine (a point with no weight stays put
+# when the body moves and floats in the air)
+_z = W.sum(1) < 1e-6
+if _z.any():
+    for i_, b_ in enumerate(ORDER_X):
+        lo_ = t_[i_ - 1] if i_ > 0 else np.ones(n); hi_ = t_[i_] if i_ < len(t_) else np.zeros(n)
+        W[_z, ix[b_]] = (lo_ * (1 - hi_))[_z]
 s = W.sum(1, keepdims=True); s[s == 0] = 1; W /= s; W[W < 0.01] = 0; s = W.sum(1, keepdims=True); s[s == 0] = 1; W /= s
 for nm in names:
     g = low.vertex_groups.new(name=nm); gi = ix[nm]
     idx = np.nonzero(W[:, gi])[0]; q = np.round(W[idx, gi] * 100) / 100
     for val in np.unique(q): g.add(idx[q == val].tolist(), float(val), 'REPLACE')
-result = {'palate': int(palate.sum()), 'verts': n, 'seam_pairs': int((rep != np.arange(n)).sum()), 'jaw': int((jaw > 0.5).sum()), 'parts': {k: int((v > 0.5).sum()) for k, v in shares.items()}}
+result = {'unweighted_fixed': int(_z.sum()), 'palate': int(palate.sum()), 'verts': n, 'seam_pairs': int((rep != np.arange(n)).sum()), 'jaw': int((jaw > 0.5).sum()), 'parts': {k: int((v > 0.5).sum()) for k, v in shares.items()}}
