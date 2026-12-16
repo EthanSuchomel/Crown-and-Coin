@@ -4,7 +4,16 @@ import bpy, os, numpy as np
 D = r'C:\Users\ethan\Documents\CrownAndCoin-Godot\art3d\megaraptor\renders'
 PX = os.path.join(D, 'px'); TMP = os.path.join(D, 'tmp'); os.makedirs(PX, exist_ok=True); os.makedirs(TMP, exist_ok=True)
 sc = bpy.data.scenes['Raptor3D']; bpy.context.window.scene = sc; arm = sc.objects['RaptorRig']
-sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 953, 600, 68
+# rendered straight at game size with the texture's pixels kept crisp (no blur from scaling down), using the
+# re-themed texture (tex/retheme.py): Ethan found the first version soft and off theme next to the game art
+sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 953, 600, globals().get('PCT', 45)
+sc.render.filter_size = 0.7; sc.render.use_freestyle = False
+_nt = bpy.data.materials['raptor_unlit'].node_tree; _tn = [n for n in _nt.nodes if n.bl_idname == 'ShaderNodeTexImage'][0]
+_tex = globals().get('TEX', r'C:\Users\ethan\Documents\CrownAndCoin-Godot\art3d\megaraptor\src\raptor_tex_v2.jpg')
+if _tex:
+    _im = next((i for i in bpy.data.images if i.filepath and bpy.path.abspath(i.filepath).lower() == _tex.lower()), None) or bpy.data.images.load(_tex)
+    _tn.image = _im
+_tn.interpolation = 'Closest'
 VER = globals().get('VER', 'v1_'); PFX = globals().get('PFX', 'mr_')
 ACTS = globals().get('ACTS', [('walk', list(range(1, 25))), ('idle', list(range(1, 37, 2))), ('attack', list(range(1, 21))), ('hit', list(range(1, 13)))])
 def use(name):

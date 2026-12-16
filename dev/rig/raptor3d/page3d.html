@@ -23,7 +23,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .pan h2 b{color:var(--ink)}
 .stage{position:relative;height:300px;overflow:hidden;background:#35632a}
 .stage canvas{display:block;width:100%;height:100%}
-#cOld{image-rendering:pixelated}
+#cOld,#cNew{image-rendering:pixelated}
 .notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .note b{display:block;margin-bottom:4px}
@@ -32,7 +32,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Megaraptor: 3D test</h1>
-  <p class="lead">Left: the Megaraptor sheet the game uses right now (not changed yet). Right: frames rendered in Blender from your 3D model, with a skeleton and animations, kept exactly as the 3D render looks, with a thin dark outline. Pick a move to compare.</p>
+  <p class="lead">Left: the Megaraptor sheet the game uses right now (not changed yet). Right: frames rendered in Blender from your 3D model, with a skeleton and animations, with the texture re-coloured to the game's look, drawn with crisp pixels and the sprites' dark outline. Pick a move to compare.</p>
   <div class="bar" role="group" aria-label="Move">
     <span class="lbl">Move</span>
     <button data-a="idle" aria-pressed="true">Idle</button>
@@ -55,7 +55,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <div class="note"><b>Nothing to cut out</b><p>The legs are part of a solid model, so when one swings there is real body behind it. No gaps, no patched skin.</p></div>
     <div class="note"><b>Feet stay planted</b><p>Each foot steps along the ground and the body travels at the same speed, so the feet don't slide when it walks across.</p></div>
     <div class="note"><b>Lunge, bite and claw</b><p>It rears back with its jaws wide and claws drawn, lunges over its planted feet, snaps its jaws shut and rakes with both hand claws.</p></div>
-    <div class="note"><b>Same look as the 3D model</b><p>The frames keep the render's own colours and detail. They are only scaled down to game size, with a crisp edge and outline.</p></div>
+    <div class="note"><b>Matched to the game art</b><p>The model's skin is re-coloured to the game Megaraptor's stronger stripes and contrast, rendered at game size with crisp pixels and the same dark outline as the sprites.</p></div>
   </div>
 </div>
 <script>
@@ -99,7 +99,7 @@ const S=()=>(zoom?1.7:1)*fitS;
 // at 340/390), centred on the body, feet on the ground line
 const NEWK=(145*(340/350))/META.height, FEET=META.feetY, CX=META.centerX;
 function drawNew(now){
-  const cv=$('#cNew'), ctx=cv.getContext('2d'), d=fit(cv); ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';   // rendered art scales smoothly
+  const cv=$('#cNew'), ctx=cv.getContext('2d'), d=fit(cv); ctx.imageSmoothingEnabled=false;   // crisp pixels, like the game sprites
   bg(ctx,cv,d,move==='across'?scroll*d*S():0);
   const mv=move==='across'?'walk':move, set=newImg[mv], im=set[team]; if(!im.complete) return;
   const n=set.n, f=Math.floor((clock%LEN[mv])/LEN[mv]*n)%n;

@@ -9,13 +9,18 @@ def sh(a, dy, dx):   # shift with empty edges (no wrap-around)
 from PIL import Image
 SRC = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/' + __import__('os').environ.get('UNIT', 'megaraptor') + '/renders/px/' + __import__('os').environ.get('RAWPFX', 'v2_') + '%s.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out/px'
-RW, RH = 648, int(os.environ.get('RAW_H', '408'))   # raw render frame (68% of 953x720: tall enough for the tail swing)
-FW, FH = 432, round(RH * 2 / 3)   # game frame: 2/3 of the raw render
+RW, RH = int(os.environ.get('RAW_W', '429')), int(os.environ.get('RAW_H', '270'))   # raw render frame (45% of 953x600, rendered at game size)
+FW, FH = (RW, RH) if os.environ.get('NATIVE', '1') == '1' else (432, round(RH * 2 / 3))   # game frame: the raw frame itself (NATIVE=0: 2/3 of a bigger render)
 ORTHO = 11.2               # metres across the camera frame
-OUTLINE = (24, 16, 8)      # very dark brown, like the sprites' outlines
+OUTLINE = tuple(int(v) for v in os.environ.get('OUTLINE', '10,10,6').split(','))   # near-black, like the sprite's outline
+OUT_W = int(os.environ.get('OUTLINE_W', '2'))       # the sprite's outline is about 2 px
 os.makedirs(OUT, exist_ok=True)
 
-def down(tile):   # premultiplied-alpha resize, so edges don't pick up dark or green fringes
+def down(tile):
+    if tile.size == (FW, FH):   # rendered at game size already: no scaling
+        a = np.array(tile).astype(np.float32) / 255; return a
+    return down_(tile)
+def down_(tile):   # premultiplied-alpha resize, so edges don't pick up dark or green fringes
     a = np.array(tile).astype(np.float32) / 255
     a[..., :3] *= a[..., 3:4]
     chans = [np.array(Image.fromarray(a[..., c]).resize((FW, FH), Image.LANCZOS)) for c in range(4)]
@@ -34,9 +39,12 @@ def post(tile):
         acc = sum(sh(rgb * al[..., None], dy, dx) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
         rgb[hole] = acc[hole] // nb[hole][:, None]; al = al | hole
     o = np.zeros((FH, FW, 4), np.uint8); o[al, :3] = rgb[al]; o[al, 3] = 255
-    ring = np.zeros_like(al)
-    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        ring |= sh(al, dy, dx)
+    ring = al.copy()
+    for _ in range(OUT_W):
+        g = ring.copy()
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            g |= sh(ring, dy, dx)
+        ring = g
     ring &= ~al
     o[ring, :3] = OUTLINE; o[ring, 3] = 255
     return o
