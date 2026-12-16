@@ -8,6 +8,12 @@ sc = bpy.data.scenes['Raptor3D']; bpy.context.window.scene = sc; arm = sc.object
 # re-themed texture (tex/retheme.py): Ethan found the first version soft and off theme next to the game art
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 953, 600, globals().get('PCT', 45)
 sc.render.filter_size = 0.7; sc.render.use_freestyle = False
+# camera: side-on, turned 8 deg toward the head, looking down PITCH deg (Ethan 2026-12-15: less from above; was 12)
+import math
+from mathutils import Vector, Euler
+_cam = sc.objects['RaptorCam']; _pitch = globals().get('PITCH', 5); _tgt = Vector(globals().get('CAM_TARGET', (4.6, 0, 1.95)))
+_cam.rotation_euler = Euler((math.radians(90 - _pitch), 0, math.radians(8)), 'XYZ')
+_cam.location = _tgt - (_cam.rotation_euler.to_matrix() @ Vector((0, 0, -1))) * 40
 _nt = bpy.data.materials['raptor_unlit'].node_tree; _tn = [n for n in _nt.nodes if n.bl_idname == 'ShaderNodeTexImage'][0]
 _tex = globals().get('TEX', r'C:\Users\ethan\Documents\CrownAndCoin-Godot\art3d\megaraptor\src\raptor_tex_v2.jpg')
 if _tex:
