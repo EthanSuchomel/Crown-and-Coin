@@ -82,8 +82,11 @@ for i, b in enumerate(ORDER_X):
     lo = t_[i - 1] if i > 0 else np.ones(n); hi = t_[i] if i < len(t_) else np.zeros(n)
     W[:, ix[b]] = lo * (1 - hi)
 # the lower jaw: everything in the head below the mouth line
-MOUTH = globals().get('MOUTH', ((7.75, 2.98), (9.0, 2.98)))
-mz = np.interp(X, [MOUTH[0][0], MOUTH[1][0]], [MOUTH[0][1], MOUTH[1][1]])
+# the mouth line, measured from the gap between the jaws in the model: the lower jaw ends at x 8.55, so in front of
+# that the line drops away and the whole snout stays with the head (a straight line put the snout tip on the jaw,
+# and it poked up through the head when the jaw closed)
+MOUTH = globals().get('MOUTH', [(7.75, 2.98), (8.3, 2.98), (8.5, 2.9), (8.58, 2.3), (9.2, 2.3)])
+mz = np.interp(X, [p[0] for p in MOUTH], [p[1] for p in MOUTH])
 jaw = ss(7.7, 7.95, X) * (1 - ss(mz - 0.03, mz + 0.03, Z))
 W *= (1 - jaw[:, None]); W[:, ix['jaw']] += jaw
 SPEC = {   # bones, side gate, upper ellipse centre (x,z) and radii, tube radius, lower box (x0,x1,y0,y1,ztop), rim

@@ -59,6 +59,7 @@ def leg_pose(leg, hip, ball, toe_rot, meta_rot=None):
     return a1, a2, am, r['at'] + toe_rot
 
 S = 0.01
+JAW0 = globals().get('JAW0', 0.48)   # turn that closes the model's open mouth (Ethan: mouth closed, open only to bite)
 def pose(body, legs, extra=None, yaws=None):
     """body: (dx, dz, pitch); legs: {leg: (ball dx, ball dz, toe_rot[, meta_rot])} offsets of each ball from rest."""
     bx, bz, pitch = body
@@ -74,6 +75,7 @@ def pose(body, legs, extra=None, yaws=None):
         a1, a2, am, at = leg_pose(leg, hip, ball, lv[2], lv[3] if len(lv) > 3 else None)
         d1 = a1 - r['a1']; d2 = a2 - r['a2']; dm = am - r['am']; dt = at - r['at']
         set_rot(t, d1 - pitch); set_rot(s, d2 - d1); set_rot(m, dm - d2); set_rot(o, dt - dm)
+    set_rot('jaw', JAW0 - (extra or {}).pop('jaw_open', 0.0) * JAW0)
     for n, a in (extra or {}).items(): set_rot(n, a)
     for n, a in (yaws or {}).items(): yaw(n, a)
 
@@ -110,8 +112,7 @@ for i in range(NF):
     sway = math.sin(2 * math.pi * phi)
     extra = {'chest': -0.015 * math.cos(4 * math.pi * phi), 'neck': 0.03 * math.cos(4 * math.pi * phi + 0.6), 'head': 0.02 * math.cos(4 * math.pi * phi + 1.0),
              'tail1': 0.025 * math.cos(4 * math.pi * phi + 0.8), 'tail2': 0.03 * math.cos(4 * math.pi * phi + 1.4), 'tail3': 0.035 * math.cos(4 * math.pi * phi + 2.0), 'tail4': 0.04 * math.cos(4 * math.pi * phi + 2.6),
-             'nArm': 0.12 * sway, 'fArm': -0.12 * sway, 'nFore': 0.05 * sway, 'fFore': -0.05 * sway,
-             'jaw': 0.04 * math.sin(4 * math.pi * phi)}
+             'nArm': 0.12 * sway, 'fArm': -0.12 * sway, 'nFore': 0.05 * sway, 'fFore': -0.05 * sway}
     yaws = {'tail1': 0.04 * sway, 'tail2': 0.05 * math.sin(2 * math.pi * phi - 0.6), 'tail3': 0.06 * math.sin(2 * math.pi * phi - 1.2), 'tail4': 0.07 * math.sin(2 * math.pi * phi - 1.8)}
     pose((0, bob, -0.02), legs, extra, yaws); key(i + 1)
 pose((0, -0.06 - 0.07, -0.02), {leg: (CENTER + foot(ph)[0] - R[leg]['B'].x, foot(ph)[1], foot(ph)[2]) for leg, ph in (('near', 0.0), ('far', 0.5))})
@@ -119,7 +120,7 @@ pose((0, -0.06 - 0.07, -0.02), {leg: (CENTER + foot(ph)[0] - R[leg]['B'].x, foot
 new_action(PFX + 'idle')
 for i in range(36):
     t = i / 36 * 2 * math.pi
-    pose((0, -0.02 * (1 - math.cos(t)), 0), {}, {'chest': 0.012 * math.sin(t), 'neck': -0.03 * math.sin(t + 0.5), 'head': 0.03 * math.sin(t + 1.0), 'jaw': -0.05 * (1 - math.cos(t)),
+    pose((0, -0.02 * (1 - math.cos(t)), 0), {}, {'chest': 0.012 * math.sin(t), 'neck': -0.03 * math.sin(t + 0.5), 'head': 0.03 * math.sin(t + 1.0),
          'tail1': 0.015 * math.sin(t - 0.5), 'tail2': 0.02 * math.sin(t - 1.0), 'tail3': 0.03 * math.sin(t - 1.5), 'tail4': 0.04 * math.sin(t - 2.0),
          'nArm': 0.03 * math.sin(t), 'fArm': 0.03 * math.sin(t + 0.4)},
          {'tail2': 0.03 * math.sin(t), 'tail3': 0.04 * math.sin(t - 0.6), 'tail4': 0.05 * math.sin(t - 1.2)})
@@ -127,13 +128,13 @@ for i in range(36):
 # ---------------- attack: rear back, lunge, bite and grab with the hand claws ----------------
 new_action(PFX + 'attack')
 # frame: body dx (m), dz, pitch (+ = nose down), neck, head, jaw (+ = open wider), arms reach, tail lift
-KEYS = globals().get('ATTACK_KEYS', [
+KEYS = globals().get('ATTACK_KEYS', [   # jaw: how open (0 shut, 1 as modelled, 1.7 wide)
     (1, 0, 0, 0, 0, 0, 0, 0, 0),
-    (6, -0.35, -0.05, -0.12, -0.12, -0.18, 0.35, -0.35, 0.12),    # rear back: head up, jaw wide, claws drawn
-    (9, 0.55, -0.12, 0.16, 0.12, 0.06, 0.40, 0.55, -0.10),        # lunge
-    (10, 0.75, -0.14, 0.2, 0.16, 0.12, -0.32, 0.75, -0.14),       # snap: jaws shut, claws rake
-    (12, 0.70, -0.13, 0.18, 0.14, 0.14, -0.30, 0.6, -0.12),       # hold the bite
-    (17, 0.1, -0.03, 0.02, 0.02, 0.0, 0.05, 0.05, 0.0),
+    (6, -0.35, -0.05, -0.12, -0.12, -0.18, 1.7, -0.35, 0.12),     # rear back: head up, jaws wide, claws drawn
+    (9, 0.55, -0.12, 0.16, 0.12, 0.06, 1.8, 0.55, -0.10),         # lunge, jaws still wide
+    (10, 0.75, -0.14, 0.2, 0.16, 0.12, 0.0, 0.75, -0.14),         # snap: jaws shut, claws rake
+    (12, 0.70, -0.13, 0.18, 0.14, 0.14, 0.0, 0.6, -0.12),         # hold the bite
+    (17, 0.1, -0.03, 0.02, 0.02, 0.0, 0.0, 0.05, 0.0),
     (20, 0, 0, 0, 0, 0, 0, 0, 0)])
 # the feet stay planted: the body lunges over them (balls stay put, the toes stay flat)
 for i in range(1, KEYS[-1][0] + 1):
@@ -142,14 +143,14 @@ for i in range(1, KEYS[-1][0] + 1):
             t = smooth((i - f0) / max(1, f1 - f0)); v = [u + (w - u) * t for u, w in zip(a, b)]; break
     dx, dz, pitch, nk, hd, jw, reach, tl = v
     # (set_rot turns counter-clockwise as the camera sees it, so nose-down / jaw-open are negative turns)
-    pose((dx, dz, -pitch), {}, {'neck': -nk, 'head': -hd, 'jaw': -jw, 'nArm': reach, 'fArm': reach * 0.9, 'nFore': reach * 0.5, 'fFore': reach * 0.45,
+    pose((dx, dz, -pitch), {}, {'neck': -nk, 'head': -hd, 'jaw_open': jw, 'nArm': reach, 'fArm': reach * 0.9, 'nFore': reach * 0.5, 'fFore': reach * 0.45,
                               'nHand': reach * 0.3, 'fHand': reach * 0.3, 'tail1': tl + pitch * 0.5, 'tail2': tl * 0.6, 'tail3': tl * 0.4})
     key(i)
 # ---------------- hit: knocked back ----------------
 new_action(PFX + 'hit')
 for i in range(12):
     u = i / 11; k = math.sin(math.pi * min(1, u * 1.6)) * (1 - u) ** 0.5
-    pose((-0.25 * k, -0.04 * k, 0.08 * k), {}, {'neck': 0.12 * k, 'head': 0.1 * k, 'jaw': -0.15 * k, 'tail1': 0.06 * k, 'tail2': 0.08 * k, 'nArm': -0.2 * k, 'fArm': -0.2 * k})
+    pose((-0.25 * k, -0.04 * k, 0.08 * k), {}, {'neck': 0.12 * k, 'head': 0.1 * k, 'tail1': 0.06 * k, 'tail2': 0.08 * k, 'nArm': -0.2 * k, 'fArm': -0.2 * k})
     key(i + 1)
 arm.animation_data.action = bpy.data.actions[PFX + 'walk']
 result = {'legs': {k: {kk: round(vv, 3) for kk, vv in v.items() if isinstance(vv, float)} for k, v in R.items()}}
