@@ -59,12 +59,14 @@ def leg_pose(leg, hip, ball, toe_rot, meta_rot=None):
     return a1, a2, am, r['at'] + toe_rot
 
 S = 0.01
-JAW0 = globals().get('JAW0', 0.48)   # turn that closes the model's open mouth (Ethan: mouth closed, open only to bite)
+JAW0 = globals().get('JAW0', 0.62)   # turn that closes the model's open mouth (Ethan: mouth closed, open only to bite)
+JAWS = globals().get('JAWS', 1.18)   # the modelled lower jaw is short (it was made open): shut, it lengthens so the chin
+                                     # meets the front of the snout, like a real theropod's closed mouth
 def pose(body, legs, extra=None, yaws=None):
     """body: (dx, dz, pitch); legs: {leg: (ball dx, ball dz, toe_rot[, meta_rot])} offsets of each ball from rest."""
     bx, bz, pitch = body
     for n in P:
-        n.rotation_mode = 'QUATERNION'; n.rotation_quaternion = (1, 0, 0, 0); n.location = (0, 0, 0)
+        n.rotation_mode = 'QUATERNION'; n.rotation_quaternion = (1, 0, 0, 0); n.location = (0, 0, 0); n.scale = (1, 1, 1)
     set_loc('root', bx, bz); set_rot('root', pitch)
     cp, sp = math.cos(pitch), math.sin(pitch)
     for leg, (t, s, m, o) in LEGS.items():
@@ -75,13 +77,14 @@ def pose(body, legs, extra=None, yaws=None):
         a1, a2, am, at = leg_pose(leg, hip, ball, lv[2], lv[3] if len(lv) > 3 else None)
         d1 = a1 - r['a1']; d2 = a2 - r['a2']; dm = am - r['am']; dt = at - r['at']
         set_rot(t, d1 - pitch); set_rot(s, d2 - d1); set_rot(m, dm - d2); set_rot(o, dt - dm)
-    set_rot('jaw', JAW0 - (extra or {}).pop('jaw_open', 0.0) * JAW0)
+    op = (extra or {}).pop('jaw_open', 0.0)
+    set_rot('jaw', JAW0 - op * JAW0); P['jaw'].scale = (1, 1 + (JAWS - 1) * max(0.0, 1 - op), 1)
     for n, a in (extra or {}).items(): set_rot(n, a)
     for n, a in (yaws or {}).items(): yaw(n, a)
 
 def key(f):
     for n in P:
-        n.keyframe_insert('rotation_quaternion', frame=f); n.keyframe_insert('location', frame=f)
+        n.keyframe_insert('rotation_quaternion', frame=f); n.keyframe_insert('location', frame=f); n.keyframe_insert('scale', frame=f)
 def new_action(name):
     a = bpy.data.actions.get(name)
     if a: bpy.data.actions.remove(a)

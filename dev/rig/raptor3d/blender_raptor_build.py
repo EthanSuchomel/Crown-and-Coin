@@ -15,7 +15,7 @@ BONES = {   # name: (head, tail, parent)
     'chest': ((5.9, 0, 2.85), (6.6, 0, 2.9), 'root'),
     'neck': ((6.6, 0, 2.9), (7.7, 0, 3.15), 'chest'),
     'head': ((7.7, 0, 3.15), (8.95, 0, 3.15), 'neck'),
-    'jaw': ((7.8, 0, 2.95), (8.35, 0, 2.5), 'head'),
+    'jaw': ((7.92, 0, 3.02), (8.48, 0, 2.43), 'head'),   # hinge at the back corner of the mouth, tip at the chin
     'tail1': ((4.0, -0.16, 2.65), (2.9, -0.4, 2.6), 'root'),
     'tail2': ((2.9, -0.4, 2.6), (1.8, -0.73, 2.65), 'tail1'),
     'tail3': ((1.8, -0.73, 2.65), (0.95, -1.2, 2.8), 'tail2'),
@@ -50,7 +50,7 @@ me = bpy.data.meshes.new_from_object(ev); old = low.data; low.modifiers.clear();
 src.hide_render = True; src.hide_viewport = True
 inner = bpy.data.materials.get('raptor_inner') or bpy.data.materials.new('raptor_inner')
 inner.use_nodes = True; nt = inner.node_tree; nt.nodes.clear()
-o_ = nt.nodes.new('ShaderNodeOutputMaterial'); e_ = nt.nodes.new('ShaderNodeEmission'); e_.inputs['Color'].default_value = (0.14, 0.17, 0.08, 1)
+o_ = nt.nodes.new('ShaderNodeOutputMaterial'); e_ = nt.nodes.new('ShaderNodeEmission'); e_.inputs['Color'].default_value = (0.25, 0.27, 0.13, 1)   # mid olive: gaps at seams don't show as dark patches
 nt.links.new(e_.outputs[0], o_.inputs['Surface'])
 me.materials.clear(); me.materials.append(bpy.data.materials['raptor_unlit']); me.materials.append(inner)
 ad = bpy.data.armatures.new('RaptorRig'); arm = bpy.data.objects.new('RaptorRig', ad); sc.collection.objects.link(arm)
@@ -88,6 +88,17 @@ for i, b in enumerate(ORDER_X):
 MOUTH = globals().get('MOUTH', [(7.75, 2.98), (8.3, 2.98), (8.5, 2.9), (8.58, 2.3), (9.2, 2.3)])
 mz = np.interp(X, [p[0] for p in MOUTH], [p[1] for p in MOUTH])
 jaw = ss(7.7, 7.95, X) * (1 - ss(mz - 0.03, mz + 0.03, Z))
+# the red roof of the mouth at the back corner: with the jaw shut it showed as a red wedge above the jaw, so it goes
+# partly with the jaw and tucks up inside the head when the mouth closes
+uvl = me.uv_layers.active.data; lv = np.zeros(len(me.loops), np.int64); me.loops.foreach_get('vertex_index', lv)
+uv = np.zeros(len(uvl) * 2); uvl.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+vuv = np.zeros((n, 2)); vuv[lv] = uv
+_img = [nd.image for nd in bpy.data.materials['raptor_unlit'].node_tree.nodes if nd.bl_idname == 'ShaderNodeTexImage'][0].copy()
+_img.scale(1024, 1024); _px = np.zeros(1024 * 1024 * 4, np.float32); _img.pixels.foreach_get(_px); _px = _px.reshape(1024, 1024, 4); bpy.data.images.remove(_img)
+_c = _px[np.clip((vuv[:, 1] * 1024).astype(int), 0, 1023), np.clip((vuv[:, 0] * 1024).astype(int), 0, 1023), :3]
+red = (_c[:, 0] > 1.35 * _c[:, 1]) & (_c[:, 0] > 1.35 * _c[:, 2]) & (_c[:, 0] > 0.2)
+palate = red & (X > 7.85) & (X < 8.6) & (Z > 2.9) & (Z < 3.3) & (jaw < 0.5)
+jaw = np.where(palate, np.maximum(jaw, globals().get('PALATE', 0.65)), jaw)
 W *= (1 - jaw[:, None]); W[:, ix['jaw']] += jaw
 SPEC = {   # bones, side gate, upper ellipse centre (x,z) and radii, tube radius, lower box (x0,x1,y0,y1,ztop), rim
     'nearLeg': (['nThigh', 'nShin', 'nMeta', 'nToe'], 1 - ss(-0.3, -0.12, Y), (4.72, 2.45), (0.72, 0.68), 0.38, (2.9, 4.6, -2.3, -0.4, 1.0), 0.55),
@@ -134,4 +145,4 @@ for nm in names:
     g = low.vertex_groups.new(name=nm); gi = ix[nm]
     idx = np.nonzero(W[:, gi])[0]; q = np.round(W[idx, gi] * 100) / 100
     for val in np.unique(q): g.add(idx[q == val].tolist(), float(val), 'REPLACE')
-result = {'verts': n, 'seam_pairs': int((rep != np.arange(n)).sum()), 'jaw': int((jaw > 0.5).sum()), 'parts': {k: int((v > 0.5).sum()) for k, v in shares.items()}}
+result = {'palate': int(palate.sum()), 'verts': n, 'seam_pairs': int((rep != np.arange(n)).sum()), 'jaw': int((jaw > 0.5).sum()), 'parts': {k: int((v > 0.5).sum()) for k, v in shares.items()}}
