@@ -59,6 +59,9 @@ def leg_pose(leg, hip, ball, toe_rot, meta_rot=None):
     return a1, a2, am, r['at'] + toe_rot
 
 S = 0.01
+# the model's tail curves round toward the camera (2 m at the tip); Ethan wants it straight behind the body. Each tail
+# bone turns back by its share of the curve, measured from the bones (12, 17, 29 and 41 deg off straight back)
+TAIL_STRAIGHT = globals().get('TAIL_STRAIGHT', {'tail1': -0.215, 'tail2': -0.077, 'tail3': -0.213, 'tail4': -0.218})
 JAW0 = globals().get('JAW0', 0.62)   # turn that closes the model's open mouth (Ethan: mouth closed, open only to bite)
 JAWS = globals().get('JAWS', 1.18)   # the modelled lower jaw is short (it was made open): shut, it lengthens so the chin
                                      # meets the front of the snout, like a real theropod's closed mouth
@@ -81,6 +84,7 @@ def pose(body, legs, extra=None, yaws=None):
     set_rot('jaw', JAW0 - op * JAW0); P['jaw'].scale = (1, 1 + (JAWS - 1) * max(0.0, 1 - op), 1)
     for n, a in (extra or {}).items(): set_rot(n, a)
     for n, a in (yaws or {}).items(): yaw(n, a)
+    for n, a in TAIL_STRAIGHT.items(): yaw(n, a)
 
 def key(f):
     for n in P:
