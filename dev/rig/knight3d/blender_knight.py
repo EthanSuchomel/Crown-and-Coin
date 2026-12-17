@@ -32,6 +32,7 @@ n = len(me.vertices); assert len(lab) == n, (len(lab), n)
 co = np.zeros(n * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
 G = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)                       # Blender -> GLB
 if 'fix_idx' in D: G[D['fix_idx'], 1] += D['fix_dy']                    # the taller shield (its panel stretched above and below the grip)
+if 'fix_dx' in D: G[D['fix_idx'], 0] += D['fix_dx']                    # v5b: and a little wider
 cd = bpy.data.cameras.new('KnightCam'); cam = bpy.data.objects.new('KnightCam', cd); sc.collection.objects.link(cam); sc.camera = cam
 cd.type = 'ORTHO'; cd.ortho_scale = ORTHO
 y, p = np.radians(YAW), np.radians(PITCH)

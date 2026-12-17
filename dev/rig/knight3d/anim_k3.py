@@ -10,9 +10,9 @@ import numpy as np
 from rig_k import *
 from anim_k import GROUND, SOLE, FOOT_H, L1, L2, ik, legrot, ease, pivot_offset, armdir, march_foot, STRIDE, DUTY
 SHIELD_FACE = (-0.93, 0.0, 0.36)               # toward the viewer (-x), a little forward
-SHIELD_AT = np.array([0.05, -0.119, 0.29])     # shield centre from the waist, in the chest's frame
+SHIELD_AT = np.array([0.05, -0.089, 0.25])     # shield centre from the waist, in the chest's frame
 SHIELD_UA = (70, -8)                           # far (shield) upper arm: reaching forward
-GUARD_HAND = np.array([-0.06, 0.015, 0.105])   # sword wrist from the waist: fist in front of the chest, behind the shield edge
+GUARD_HAND = np.array([-0.06, 0.015, 0.09])    # sword wrist from the waist: fist in front of the chest, behind the shield edge
 GUARD_BLADE = (0.0, 1.0, -0.05)
 GUARD_UA = (22, 8)
 STANCE = {'L': (-0.15, 0, 0), 'R': (0.10, 0, 0)}   # near (sword) foot back, far (shield) foot forward
@@ -64,8 +64,10 @@ def frames(P, lab):
     out.append(build(P, lab, STANCE, 0.282, root_z=0.022, lean=8, twist=-8, sword_pose=((48, 2), (70, 0), bladedir(132))))
     return out
 def save_npz(path, P0, lab, fr):
-    from shield_fix import shield_offsets
+    from shield_fix import shield_offsets, shield_dx
     names = list(ORDER); li = np.array([names.index(p) for p in lab], np.uint8)
     W = np.array([[f[1][p] for p in names] for f in fr], np.float32); T = np.array([[f[2][p] for p in names] for f in fr], np.float32)
-    piv = np.array([PIVOT[p] for p in names], np.float32); dy = shield_offsets(P0, lab); idx = np.nonzero(dy)[0]
-    np.savez_compressed(path, lab=li, W=W, T=T, piv=piv, names=np.array(names), fix_idx=idx.astype(np.int32), fix_dy=dy[idx].astype(np.float32))
+    piv = np.array([PIVOT[p] for p in names], np.float32); dy = shield_offsets(P0, lab); dx = shield_dx(P0, lab)
+    idx = np.nonzero((dy != 0) | (dx != 0))[0]
+    np.savez_compressed(path, lab=li, W=W, T=T, piv=piv, names=np.array(names), fix_idx=idx.astype(np.int32),
+                        fix_dy=dy[idx].astype(np.float32), fix_dx=dx[idx].astype(np.float32))
