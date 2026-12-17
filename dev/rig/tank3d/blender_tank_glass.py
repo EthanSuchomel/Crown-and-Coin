@@ -16,7 +16,7 @@ B = lambda g: np.array([S * g[2], S * g[0], S * (g[1] - YMIN)])          # GLB p
 sc = bpy.context.scene; cann = sc.objects['TankCannon']; body = sc.objects['TankBody']
 sc.eevee.taa_render_samples = globals().get('SAMPLES', 64)
 # ---- the cannon's axis and shape (measured from the model, GLB units) ----
-BASE, ORB, ORB_R = B((0.015, 0.140, -0.297)), B((0.0313, 0.1130, 0.4635)), 0.0497 * S
+BASE, ORB, ORB_R = B((0.015, 0.140, -0.297)), B((0.0325, 0.1137, 0.4478)), 0.0526 * S   # orb: least-squares sphere fit
 AX = ORB - BASE; LEN = np.linalg.norm(AX); U = AX / LEN
 E1 = np.cross(U, [0, 0, 1.0]); E1 /= np.linalg.norm(E1); E2 = np.cross(U, E1)
 PROF_T = np.array([0, .067, .133, .2, .267, .333, .4, .467, .533, .6, .667, .733, .8, .867, .933, 1.0])
@@ -37,8 +37,8 @@ def newmat(name):
     m = bpy.data.materials.get(name)
     if m: bpy.data.materials.remove(m)
     m = bpy.data.materials.new(name); m.use_nodes = True; m.node_tree.nodes.clear(); return m, m.node_tree.nodes, m.node_tree.links
-def glass_mat():
-    m, N, L = newmat('tank_glass')
+def glass_mat(name='tank_glass', veins=True, a0=0.16, fpow=1.6, hl_at=0.86, hl_k=10.0):
+    m, N, L = newmat(name)
     out = N.new('ShaderNodeOutputMaterial'); mix = N.new('ShaderNodeMixShader'); tr = N.new('ShaderNodeBsdfTransparent'); em = N.new('ShaderNodeEmission')
     tex = N.new('ShaderNodeTexImage'); tex.image = img; tex.interpolation = 'Cubic'
     lw = N.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.35
@@ -49,13 +49,13 @@ def glass_mat():
             if isinstance(v, (int, float)): n.inputs[i].default_value = v
             else: L.new(v, n.inputs[i])
         return n.outputs[0]
-    fres = mth('POWER', lw.outputs['Facing'], 1.6)                                   # 0 facing the camera, 1 at the edges
+    fres = mth('POWER', lw.outputs['Facing'], fpow)                                   # 0 facing the camera, 1 at the edges
     sep = N.new('ShaderNodeSeparateColor'); L.new(tex.outputs['Color'], sep.inputs[0])
     mx = mth('MAXIMUM', sep.outputs[1], sep.outputs[2], False)
-    vein = mth('MULTIPLY', mth('SUBTRACT', mth('SUBTRACT', sep.outputs[0], mx, False), 0.08, False), 4.0)   # the model's red glow lines
+    vein = mth('MULTIPLY', mth('SUBTRACT', mth('SUBTRACT', sep.outputs[0], mx, False), 0.08, False), 4.0 if veins else 0.0)   # the model's red glow lines
     geo = N.new('ShaderNodeNewGeometry'); dp = N.new('ShaderNodeVectorMath'); dp.operation = 'DOT_PRODUCT'
     L.new(geo.outputs['Normal'], dp.inputs[0]); dp.inputs[1].default_value = (0.25, -0.45, 0.86)
-    hl = mth('MULTIPLY', mth('SUBTRACT', dp.outputs['Value'], 0.86, False), 10.0)     # a highlight along the top of the glass
+    hl = mth('MULTIPLY', mth('SUBTRACT', dp.outputs['Value'], hl_at, False), hl_k)     # a highlight along the top of the glass
     tint = N.new('ShaderNodeRGB'); tint.outputs[0].default_value = (0.42, 0.62, 0.78, 1)
     white = N.new('ShaderNodeRGB'); white.outputs[0].default_value = (0.92, 0.97, 1.0, 1)
     c1 = N.new('ShaderNodeMix'); c1.data_type = 'RGBA'; L.new(fres, c1.inputs['Factor']); L.new(tint.outputs[0], c1.inputs[6]); L.new(white.outputs[0], c1.inputs[7])
@@ -64,7 +64,7 @@ def glass_mat():
     L.new(tex.outputs['Color'], vcol.inputs[6]); vcol.inputs[7].default_value = (1.6, 1.6, 1.6, 1)
     c3 = N.new('ShaderNodeMix'); c3.data_type = 'RGBA'; L.new(vein, c3.inputs['Factor']); L.new(c2.outputs[2], c3.inputs[6]); L.new(vcol.outputs[2], c3.inputs[7])
     L.new(c3.outputs[2], em.inputs['Color'])
-    a = mth('ADD', mth('ADD', mth('ADD', 0.16, mth('MULTIPLY', fres, 0.75), False), vein, False), mth('MULTIPLY', hl, 0.7, False))
+    a = mth('ADD', mth('ADD', mth('ADD', a0, mth('MULTIPLY', fres, 0.75), False), vein, False), mth('MULTIPLY', hl, 0.7, False))
     L.new(a, mix.inputs[0]); L.new(tr.outputs[0], mix.inputs[1]); L.new(em.outputs[0], mix.inputs[2]); L.new(mix.outputs[0], out.inputs['Surface'])
     try: m.surface_render_method = 'DITHERED'
     except Exception: pass
@@ -84,18 +84,29 @@ def core_mat():   # white-hot down the middle, red toward its edges
     L.new(mix.outputs[2], em.inputs['Color']); L.new(em.outputs[0], out.inputs['Surface']); return m
 GLASS, CORE, ARC = glass_mat(), core_mat(), flat('tank_arc', (1, 1, 1))
 HOLD, CLEAR = flat('tank_hold', None, 'Holdout'), flat('tank_clear', None, 'Transparent')
+ORBG = glass_mat('tank_orb_glass', veins=False, a0=0.06, fpow=2.2, hl_at=0.93, hl_k=25.0)   # the orb: clear glass marble, sharp highlight
 while len(me.materials) > 1: me.materials.pop()
-me.materials.append(GLASS)
-me.polygons.foreach_set('material_index', (flab == 1).astype(np.int32)); me.update()
+me.materials.append(GLASS); me.materials.append(CLEAR)   # slot 2: the model's own orb, hidden (replaced by TankOrbGlass)
+me.polygons.foreach_set('material_index', np.where(flab == 3, 2, (flab == 1).astype(np.int32)).astype(np.int32)); me.update()   # cone and orb are glass (orb: Ethan 2026-12-17)
 # ---- the energy core ----
 def core_obj(r0, r1):
     o = sc.objects.get('TankCore')
     if o: bpy.data.objects.remove(o)
     bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1, depth=1); o = bpy.context.active_object; o.name = 'TankCore'
     m = o.data; co = np.zeros(len(m.vertices) * 3); m.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
-    t = np.where(co[:, 2] > 0, 0.95, 0.03); r = np.where(co[:, 2] > 0, r1, r0)
+    t = np.where(co[:, 2] > 0, 1 - ORB_R * 0.7 / LEN, 0.03); r = np.where(co[:, 2] > 0, r1, r0)
     P = BASE + np.outer(t * LEN, U) + (co[:, 0:1] * E1 + co[:, 1:2] * E2) * r[:, None]
     o.location = (0, 0, 0); m.vertices.foreach_set('co', P.ravel()); m.update(); m.materials.append(CORE); return o
+def orb_glass():   # the model's orb has inner faces that show through clear glass: a clean sphere of the same size and place
+    o = sc.objects.get('TankOrbGlass')
+    if o: bpy.data.objects.remove(o)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=ORB_R, location=tuple(ORB)); o = bpy.context.active_object; o.name = 'TankOrbGlass'
+    bpy.ops.object.shade_smooth(); o.data.materials.append(ORBG); return o
+def orb_core(r):   # a glowing ball of energy inside the glass orb
+    o = sc.objects.get('TankOrbCore')
+    if o: bpy.data.objects.remove(o)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=r, location=tuple(ORB)); o = bpy.context.active_object; o.name = 'TankOrbCore'
+    o.data.materials.append(CORE); return o
 # ---- lightning ----
 def bolt(a, b, rng, rough=0.22, levels=5, keep=None):
     pts = [np.array(a), np.array(b)]
@@ -153,6 +164,7 @@ def arc_obj(L_, width):
 def render(path):
     sc.render.filepath = path; bpy.ops.render.render(write_still=True)
 body.hide_render = True; cann.hide_render = False
+OG = orb_glass()
 done = []
 for kind, n, seed0 in (('idle', IDLE_N, 100), ('fire', FIRE_N, 200)):
     for i in range(n):
@@ -160,9 +172,11 @@ for kind, n, seed0 in (('idle', IDLE_N, 100), ('fire', FIRE_N, 200)):
         pulse = 1 + 0.25 * np.sin(i / n * 2 * np.pi * (2 if fire else 1))
         core = core_obj((0.20 if fire else 0.13) * pulse, (0.12 if fire else 0.08) * pulse)
         arcs_o = arc_obj(arcs(rng, fire), 0.034 if fire else 0.026)
-        me.materials[0] = UNLIT; me.materials[1] = GLASS; arcs_o.hide_render = False; core.hide_render = False
+        oc = orb_core(ORB_R * (0.55 if fire else 0.38) * (1 + 0.18 * np.sin(i * 2.3)))
+        OG.hide_render = False; me.materials[0] = UNLIT; me.materials[1] = GLASS; arcs_o.hide_render = False; core.hide_render = False; oc.hide_render = False
         render(os.path.join(OUT, f'{PFX}cannon_{kind}_{i}.png'))
-        me.materials[0] = HOLD; me.materials[1] = CLEAR                    # glow mask: arcs and core only
+        OG.hide_render = True; me.materials[0] = HOLD; me.materials[1] = CLEAR                    # glow mask: arcs and core only
         render(os.path.join(OUT, f'{PFX}glow_{kind}_{i}.png')); done.append(f'{kind}_{i}')
-me.materials[0] = UNLIT; me.materials[1] = GLASS; body.hide_render = False
-result = {'done': done}
+OG.hide_render = False; me.materials[0] = UNLIT; me.materials[1] = GLASS; body.hide_render = False
+from bpy_extras.object_utils import world_to_camera_view
+v = world_to_camera_view(sc, sc.camera, Vector(ORB)); result = {'done': done, 'muzzle': [round(v.x, 4), round(1 - v.y, 4)]}
