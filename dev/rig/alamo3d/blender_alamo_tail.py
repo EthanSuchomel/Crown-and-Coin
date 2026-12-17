@@ -45,3 +45,23 @@ if globals().get('CENTRE_TAIL', True):
     co[:, 1] -= shift
     me.vertices.foreach_set('co', co.ravel()); me.update()
     result['centred_tip_m'] = round(float(mids[0]), 3)
+
+# Ethan (2026-12-16): "the tail is crooked instead of a nice straight tail". Seen from the side it dipped behind the
+# hips and rose again to an up-turned tip: each thin slice of the tail (x step 0.05) now moves up or down so its middle
+# lies on one straight line from the hips (x LEVEL_FROM) back to the tip, at the height of the tail's base
+if globals().get('LEVEL_TAIL', False):
+    X, Y, Z = co[:, 0], co[:, 1], co[:, 2]
+    X0 = globals().get('LEVEL_FROM', 3.3); FADE = 0.4
+    xs = np.arange(co[:, 0].min(), X0 + 0.01, 0.05); mids = []
+    for x in xs:
+        m = (X > x - 0.04) & (X < x + 0.04) & (np.abs(Y) < 0.35) & (Z > 1.0)
+        mids.append((Z[m].min() + Z[m].max()) / 2 if m.sum() > 10 else np.nan)
+    mids = np.array(mids); ok = ~np.isnan(mids)
+    mids = np.interp(xs, xs[ok], mids[ok]); mids = np.convolve(np.pad(mids, 2, mode='edge'), np.ones(5) / 5, 'valid')
+    base = mids[-1]; tip_z = globals().get('TIP_Z', base)
+    line = base + (tip_z - base) * (X0 - xs) / (X0 - xs[0])
+    dz = np.interp(X, xs, line - mids) * (1 - np.clip((X - (X0 - FADE)) / FADE, 0, 1))
+    dz[X > X0] = 0
+    co[:, 2] += dz
+    me.vertices.foreach_set('co', co.ravel()); me.update()
+    result['levelled_max_m'] = round(float(np.abs(line - mids).max()), 3)

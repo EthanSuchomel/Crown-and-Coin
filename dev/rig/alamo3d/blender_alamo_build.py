@@ -19,6 +19,7 @@ BONES = {   # name: (head, tail, parent) -- placed 1:1 from the straightened mod
     'neck2': ((7.45, 0, 3.6), (7.78, 0, 4.8), 'neck'),
     'neck3': ((7.78, 0, 4.8), (8.0, 0, 5.65), 'neck2'),
     'head': ((8.0, 0, 5.65), (9.0, 0, 5.95), 'neck3'),
+    'jaw': ((8.52, 0, 5.73), (8.95, 0, 5.66), 'head'),   # hinge at the back of the mouth (600 px/m head render)
     'tail1': ((3.8, 0, 2.05), (2.6, 0, 1.8), 'root'),
     'tail2': ((2.6, 0, 1.8), (1.4, 0, 1.95), 'tail1'),
     'tail3': ((1.4, 0, 1.95), (0.3, 0, 2.15), 'tail2'),
@@ -65,7 +66,9 @@ for nm, (h, t, p) in BONES.items():
 bpy.ops.object.mode_set(mode='OBJECT')
 low.parent = arm
 am = low.modifiers.new('Armature', 'ARMATURE'); am.object = arm
-core = low.modifiers.new('Core', 'SOLIDIFY'); core.thickness, core.offset, core.use_rim, core.material_offset = 0.05, -1, False, 1
+core = low.modifiers.new('Core', 'SOLIDIFY'); core.thickness, core.offset, core.use_rim, core.material_offset = 0.05, -1, False, globals().get('CORE_MAT', 0)
+# (CORE_MAT 0: the inner shell wears the skin texture, so a gap in the model shows skin; the plain brown shell showed
+# as a flat plate through the gap under the jaw)
 # ---- weights ----
 n = len(me.vertices); co = np.zeros(n * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
 X, Y, Z = co[:, 0], co[:, 1], co[:, 2]
@@ -100,6 +103,11 @@ def spine_w(sv):
     return out
 SW = spine_w(s_along)
 for k, b in enumerate(SPINE): W[:, ix[b]] = SW[:, k]
+# the lower jaw: the head below the mouth line, in front of the hinge (measured from a 600 px/m render of the head)
+MOUTH = globals().get('MOUTH', [(8.5, 5.745), (8.7, 5.735), (8.9, 5.715), (9.1, 5.70)])
+mz = np.interp(X, [q[0] for q in MOUTH], [q[1] for q in MOUTH])
+jaw = ss(8.47, 8.6, X) * (1 - ss(mz - 0.012, mz + 0.012, Z)) * (Z > 5.5)
+W *= (1 - jaw[:, None]); W[:, ix['jaw']] += jaw
 SPEC = {   # bones, side gate, thigh/upper-arm ellipse centre (x,z) and radii, tube radius, lower box (x0,x1,y0,y1,ztop), rim
     # side gates: at the body each leg takes only its own side (|y| > 0.35-0.55); below the belly (z < 1.0) it takes
     # everything on its side of the middle. Lower boxes reach z 1.0 (the belly is at z ~1.15-1.25).
@@ -148,7 +156,7 @@ for _ in range(globals().get('SMOOTH', 2)):
 acc = np.zeros_like(W); cnt = np.zeros(n, np.float32); np.add.at(acc, rep, W); np.add.at(cnt, rep, 1); W = acc[rep] / cnt[rep, None]
 # hind legs never pull on the front legs, neck or tail, and the other way round
 for chain, sel in ((['nThigh', 'nShin', 'nFoot', 'fThigh', 'fShin', 'fFoot'], (X > 5.7) | (X < 3.5)),
-                   (['nUp', 'nFore', 'nPaw', 'fUp', 'fFore', 'fPaw'], (X < 5.6) | (Z > 2.9))):
+                   (['nUp', 'nFore', 'nPaw', 'fUp', 'fFore', 'fPaw'], (X < 5.6) | (Z > 2.9)), (['jaw'], X < 8.4)):
     for b in chain: W[sel, ix[b]] = 0
 # any point the cut-offs left with no weight at all goes with its stretch of spine (a point with no weight stays put
 # when the body moves and floats in the air)
@@ -160,4 +168,4 @@ for nm in names:
     g = low.vertex_groups.new(name=nm); gi = ix[nm]
     idx = np.nonzero(W[:, gi])[0]; q = np.round(W[idx, gi] * 100) / 100
     for val in np.unique(q): g.add(idx[q == val].tolist(), float(val), 'REPLACE')
-result = {'unweighted_fixed': int(_z.sum()), 'verts': n, 'seam_pairs': int((rep != np.arange(n)).sum()), 'path_len': round(float(S0[-1]), 2), 'parts': {k: int((v > 0.5).sum()) for k, v in shares.items()}}
+result = {'jaw': int((jaw > 0.5).sum()), 'unweighted_fixed': int(_z.sum()), 'verts': n, 'seam_pairs': int((rep != np.arange(n)).sum()), 'path_len': round(float(S0[-1]), 2), 'parts': {k: int((v > 0.5).sum()) for k, v in shares.items()}}

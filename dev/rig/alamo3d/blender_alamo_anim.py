@@ -82,8 +82,9 @@ def pose(t_body, feet, extra=None):
         parent_rot = pitch + (chest_extra if leg.endswith('Front') else 0)
         d1 = a1 - r['a1']; d2 = a2 - r['a2']
         set_rot(u, d1 - parent_rot); set_rot(l, d2 - d1); set_rot(f, toe - d2)
-    for n, a in (extra or {}).items():
-        if n != 'chest':
+    ex2 = dict(extra or {}); ex2['head'] = ex2.get('head', 0.0) + HEAD_UP; ex2['jaw'] = ex2.get('jaw', 0.0) + JAW_SHUT
+    for n, a in ex2.items():
+        if n != 'chest' and n in P:
             set_rot(n, a)
     for n, a in HEAD_YAW.items():      # turn the neck and head toward the camera, like the sprite's 3/4 head
         q0 = REST[n].to_quaternion()
@@ -127,6 +128,9 @@ def new_action(name):
     return act
 
 S = 0.01
+# Ethan (2026-12-16): the head looked awkward: it drooped with the mouth half open. It is tilted up a little and the
+# lower jaw turned up to shut the mouth, in every pose
+HEAD_UP = math.radians(globals().get('HEAD_UP_DEG', 12)); JAW_SHUT = math.radians(globals().get('JAW_SHUT_DEG', 7))
 NEUTRAL = globals().get('NEUTRAL', {})      # where each planted foot sits, as an offset from the model's rest ankle
 CROUCH = globals().get('CROUCH', 0.0)        # lowers the body a little while walking so the legs can reach a long stride
 HEAD_YAW = globals().get('HEAD_YAW', {})      # neck/head turn toward the camera (radians about the vertical)

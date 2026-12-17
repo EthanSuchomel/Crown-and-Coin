@@ -30,5 +30,10 @@ dk = N('ShaderNodeMapRange'); dk.name = 'CR_dark'; dk.inputs['From Min'].default
 dk.inputs['To Min'].default_value = 1.0; dk.inputs['To Max'].default_value = 0.0; L(bw.outputs['Val'], dk.inputs['Value'])
 f = N('ShaderNodeMath'); f.name = 'CR_f'; f.operation = 'MULTIPLY'; L(at.outputs['Fac'], f.inputs[0]); L(dk.outputs['Result'], f.inputs[1])
 mx = N('ShaderNodeMix'); mx.name = 'CR_mix'; mx.data_type = 'RGBA'; mx.inputs[7].default_value = globals().get('TAN', (0.43, 0.22, 0.10, 1))   # linear: the skin's mid tan
-L(f.outputs['Value'], mx.inputs['Factor']); L(tex.outputs['Color'], mx.inputs[6]); L(mx.outputs[2], em.inputs['Color'])
+L(f.outputs['Value'], mx.inputs['Factor']); L(tex.outputs['Color'], mx.inputs[6])
+# Ethan (2026-12-16): "the coloring looks too dark, lighten it up": a gamma lift (brightens the mid and dark tones,
+# keeps the lights) and a touch more colour, toward the game sprite's warmer tan
+gm = N('ShaderNodeGamma'); gm.name = 'CR_gamma'; gm.inputs['Gamma'].default_value = globals().get('GAMMA', 0.8); L(mx.outputs[2], gm.inputs['Color'])
+hs = N('ShaderNodeHueSaturation'); hs.name = 'CR_hsv'; hs.inputs['Saturation'].default_value = globals().get('SAT', 1.08); hs.inputs['Value'].default_value = globals().get('VAL', 1.04)
+L(gm.outputs['Color'], hs.inputs['Color']); L(hs.outputs['Color'], em.inputs['Color'])
 result = {'crease_verts': int((cr > 0.5).sum())}
