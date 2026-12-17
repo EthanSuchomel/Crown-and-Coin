@@ -267,6 +267,7 @@ button,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .roar.screech{border-color:rgba(255,236,150,.95);box-shadow:0 0 12px rgba(255,210,90,.9)}
 @media (prefers-reduced-motion: reduce){.fire{animation:none}.poof{animation-duration:.2s}}
 .mms.fls.mms-griffin,.mms.fls.mms-dragon{background-size:2400% 100%}   /* 24 frames */
+.mms-ptero{aspect-ratio:450/370}.mms.fls.mms-ptero{background-size:2400% 100%}.fighter.blue .mms-ptero{background-image:url('dino/ptero_sheet3d_blue.webp')}.fighter.red .mms-ptero{background-image:url('dino/ptero_sheet3d_red.webp')}   /* 3D-rendered: 16 wingbeat frames, then 8 dive-attack frames */
 .mms-griffin{aspect-ratio:261/256}.fighter.blue .mms-griffin{background-image:url('myth/griffin_hover_blue.png')}.fighter.red .mms-griffin{background-image:url('myth/griffin_hover_red.png')}
 .fighter.soar.blue .mms-griffin{background-image:url('myth/griffin_soar_blue.png')}.fighter.soar.red .mms-griffin{background-image:url('myth/griffin_soar_red.png')}
 /* landed Dragon or Griffin: Ethan's folded-wing picture, walking (frame 0 standing, 1-8 the walk) */
@@ -623,7 +624,7 @@ const TYPES={
         flying:false,antiAir:false,rank:0,basic:true,lungeDur:.32,strikeAt:.14,lungeFwd:0.012,bob:0.05,bobRate:1.6},   // charges in at 160% until its first hit; every head-butt slows that enemy for the rest of the battle (speed -15%, attacks 0.3s slower; once per enemy) and it moves on to a different enemy after each one
   dilo:{label:'Dilophosaurus',cost:8,hp:15,dmg:2,rate:0.6,range:50,dodgeCharge:0.5,speed:5.4,w:6.4,artW:8.099,ratio:0.4895,aimFrac:0.415,walkSheet:true,sheet:21,sheetClass:'mms dns-dilo',runFrames:12,runCycle:0.55,atkFrames:13,atkSteps:[0.178,0.267,0.333,0.38,0.46,0.58,0.73],stride:2.115,ranged:true,hitKey:'archer',armor:{},preferAir:true,noRepeat:true,grounds:{dur:3},spit:true,shotAt:[0.953,0.321],
         flying:false,antiAir:true,rank:2,basic:true,lungeDur:.3,strikeAt:.12,bob:0.05,bobRate:1.4},   // spits venom; goes after flyers first and knocks them down to the ground for 3s; never spits at the same target twice in a row
-  ptero:{label:'Pterodactyl',cost:5,hp:10,dmg:5,rate:1.5,range:3.5,speed:7.02,w:2.961,ratio:1.2717,aimFrac:0.352,ranged:false,hitKey:'air',armor:{},
+  ptero:{label:'Pterodactyl',cost:5,hp:10,dmg:5,rate:1.5,range:3.5,speed:7.02,w:2.961,artW:4.917,ratio:1.4038,aimFrac:0.38,sheet:24,sheetClass:'mms fls mms-ptero',flapSheet:true,flapN:16,atkFrames:16,atkSteps:[0.188,0.312,0.406,0.48,0.571,0.714,0.857],ranged:false,hitKey:'air',armor:{},
         flying:true,antiAir:false,rank:1,basic:true,lungeDur:.5,strikeAt:.25,flap:.4},
   mega:{label:'Megaraptor',heavy:true,stunImmune:true,cost:12,hp:35,dmg:12,bigDmg:20,twin:true,rate:1.0,range:4.3,speed:6.21,w:9.5,artW:11.009,ratio:0.515,aimFrac:0.412,walkSheet:true,sheet:21,sheetClass:'mms dns-mega',runFrames:12,runCycle:0.5,atkFrames:13,atkSteps:[0.18,0.27,0.36,0.43,0.511,0.633,0.786],stride:3.054,ranged:false,hitKey:'melee',armor:{},entryBurst:{mult:1.85/1.15},
         flying:false,antiAir:false,rank:0,lungeDur:.4,strikeAt:.18,lungeFwd:0.012,bob:0.05,bobRate:1.3},   // bites 2 enemies at once; 20 to large units; can't be stunned; sprints in from reserve
@@ -2423,8 +2424,10 @@ function draw(){
         if(bw!==!!f.blowShown){ f.blowShown=bw; e.classList.toggle('blowing',bw); }
         const ld=!!(f.grounded&&!f.dead);   // landed Dragon or Griffin: its standing picture
         if(ld!==!!f.landedShown){ f.landedShown=ld; e.classList.toggle('landed',ld); }
-        fr=f.dead?(f.frame||0):ld?((f.walking&&!over&&!(f.stun>0))?1+Math.floor(f.phase/9/f.T.walkCycle*8)%8:0)   // landed: walking, or standing still
-          :Math.floor(((clock+(f.wph??(f.wph=f.phase)))/(so?f.T.soar.period:f.T.flap))*f.T.sheet)%f.T.sheet;   // (its own steady clock: f.phase races ahead while it moves)
+        const FN=f.T.flapN||f.T.sheet;
+        fr=f.dead?(f.frame||0):ld?((f.walking&&!over&&!(f.stun>0)&&f.T.walkCycle)?1+Math.floor(f.phase/9/f.T.walkCycle*8)%8:0)   // landed: walking, or standing still
+          :(f.T.atkFrames&&f.lunge>=0&&!over&&!(f.stun>0))?(()=>{ const q=f.lunge/f.T.lungeDur, S=f.T.atkSteps; let k=S.findIndex(v=>q<v); if(k<0) k=S.length; return f.T.atkFrames+k; })()   // Pterodactyl: its dive
+          :Math.floor(((clock+(f.wph??(f.wph=f.phase)))/(so?f.T.soar.period:f.T.flap))*FN)%FN;   // (its own steady clock: f.phase races ahead while it moves)
       } else if(f.T.walkSheet){   // Dinosaurs: standing, or the 8-step walk while moving
         if(f.lunge>=0&&f.T.atkFrames&&!over&&!(f.stun>0)){ const q=f.lunge/f.T.lungeDur, S=f.T.atkSteps; let k=S?S.findIndex(v=>q<v):(q<0.3?0:q<0.62?1:2); if(k<0) k=S.length; fr=(f.T.atk2Frames&&f.alt2?f.T.atk2Frames:f.T.atkFrames)+k; }   // spear thrust / bite
         else if(f.walking&&!over&&f.lunge<0&&!(f.stun>0)){
@@ -2600,7 +2603,8 @@ function unitArt(t,k){
   const pick=o=>o&&typeof o==='object'&&o[side]!=null?o[side]:o;
   walk(pick(IMG[k])); if(/^mage/.test(k)) for(let l=0;l<4;l++) walk(pick(IMG['mage'+l]));
   if(k==='dragon') stems.add('myth/flame');
-  if(k==='alamo') stems.add('dino/alamo');   // its 3D sheet (its still picture is built in)
+  if(k==='alamo') stems.add('dino/alamo');
+  if(k==='ptero') stems.add('dino/ptero');   // its 3D sheet (its still pictures are built in)   // its 3D sheet (its still picture is built in)
   for(const u of cssArt()){ if(![...stems].some(st=>u.startsWith(st+'_'))) continue; const c=u.match(/_(blue|red)\.\w+$/); if(!c||c[1]===side) urls.add(u); }
   return [...urls];
 }
