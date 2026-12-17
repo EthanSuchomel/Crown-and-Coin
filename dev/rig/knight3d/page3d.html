@@ -1,0 +1,106 @@
+<meta charset="utf-8">
+<title>Robot Knight 3D Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+@media (prefers-color-scheme: light){:root{--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:26px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 16px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.bar .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-right:4px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button[aria-pressed="true"]{background:var(--btnOn);color:var(--btnOnInk);border-color:transparent}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.panels{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:980px){.panels{grid-template-columns:1fr 1fr}}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pan h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0;padding:10px 14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.pan h2 b{color:var(--ink)}
+.stage{position:relative;height:340px;overflow:hidden;background:#35632a}
+.stage canvas{display:block;width:100%;height:100%}
+.notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.note b{display:block;margin-bottom:4px}
+.note p{margin:0;color:var(--mute);font-size:14px}
+.frames{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.frames h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0 0 8px;color:var(--mute)}
+.frames .strip{overflow-x:auto;background:#35632a;border-radius:8px;padding:6px}
+.frames img{display:block;height:120px;max-width:none}
+@media (max-width:520px){.stage{height:250px}button{padding:8px 11px}}
+</style>
+<div class="wrap">
+  <h1>Robot Knight: 3D test</h1>
+  <p class="lead">Left: the Knight the game uses now. Right: the frames rendered from your 3D model, with the same frames as the game: standing guard, an 8-frame march, and the sword cut (wind-up, the hit, follow-through). The tower shield is taller: a little off the ground, and he can just see over it.</p>
+  <div class="bar" role="group" aria-label="What it does">
+    <span class="lbl">Move</span>
+    <button data-mv="stand" aria-pressed="false">Stand</button>
+    <button data-mv="run" aria-pressed="false">March</button>
+    <button data-mv="across" aria-pressed="true">March across</button>
+    <button data-mv="swing" aria-pressed="false">Sword cut</button>
+  </div>
+  <div class="bar">
+    <span class="lbl">Team</span>
+    <button data-team="blue" aria-pressed="true">Blue</button>
+    <button data-team="red" aria-pressed="false">Red</button>
+    <span class="sep"></span>
+    <span class="lbl">Size</span>
+    <button data-z="1" aria-pressed="false">Game size</button>
+    <button data-z="2" aria-pressed="true">Big</button>
+    <span class="sep"></span>
+    <span class="lbl">Speed</span>
+    <button data-sp="1" aria-pressed="true">Normal</button>
+    <button data-sp="0.25" aria-pressed="false">Slow</button>
+  </div>
+  <div class="panels">
+    <section class="pan"><h2><b>Now</b>: the game's drawn Knight</h2><div class="stage"><canvas id="cOld"></canvas></div></section>
+    <section class="pan"><h2><b>New</b>: from your 3D model</h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+  </div>
+  <div class="notes">
+    <div class="note"><b>Rig</b><p>Every armour part moves as one solid piece and turns about its joint (found from the blue joint lights), so nothing bends or stretches like jello. The shield is strapped to the forearm and moves with it.</p></div>
+    <div class="note"><b>March</b><p>A heavy armoured march: each foot lands heel first, stays planted while he walks over it, and rolls onto the toes to push off, so the feet don't slide. The sword stays upright and the shield held out in front.</p></div>
+    <div class="note"><b>Sword cut</b><p>He raises the sword back over his shoulder, then cuts forward and down across his body as his chest turns into it and his weight shifts forward. The middle frame is the hit. The shield stays up.</p></div>
+  </div>
+  <div class="frames"><h2>All 12 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 12 new Knight frames in a row: standing, eight marching, then wind-up, cut and follow-through"></div></div>
+</div>
+<script>
+const OLD=__OLD__, NEW=__NEW__;
+const st={mv:'across',team:'blue',z:2,sp:1};
+const load=u=>{const i=new Image();i.src=u;return i;};
+const pics={old:{},new:{}}; for(const t of ['blue','red']){pics.old[t]=load(OLD[t]);pics.new[t]=load(NEW[t]);}
+document.getElementById('strip').src=NEW.blue;
+function setP(sel,attr,val){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));}
+document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;setP('[data-mv]','mv',st.mv);});
+document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{st.team=b.dataset.team;setP('[data-team]','team',st.team);});
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{st.z=+b.dataset.z;setP('[data-z]','z',b.dataset.z);});
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sp=+b.dataset.sp;setP('[data-sp]','sp',b.dataset.sp);});
+const RUN_PX=0.22;   // march speed in drawn heights per second
+function frameOf(D,t,W,H){
+  if(st.mv==='stand') return 0;
+  if(st.mv==='run'||st.mv==='across'){
+    if(D.strideFrac){ const odo=t*RUN_PX*H, n=D.runN; return 1+Math.floor(odo/(D.strideFrac*W)*n)%n; }   // new: by distance, feet planted
+    return 1+Math.floor(t/0.78*8)%8; }
+  // sword cut: one a second, 0.32 s each (the game's rate and lunge time); frames as the game picks them
+  const k=Math.floor(t), q=(t-k);
+  if(q>=0.32) return 0;
+  return 1+(D.runN||8)+(q<0.14*0.7?0:q<0.14+0.07?1:2);
+}
+let x0=0;
+function draw(cv,k,D,t){
+  const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  const Hd=(st.z===2?0.78:0.3)*r.height, H=Hd/D.bodyH, W=H/D.ratio;   // same standing height for both
+  let cx=r.width*0.45;
+  if(st.mv==='across'){ const span=r.width+W; cx=((t*RUN_PX*Hd)%span)-W/2; }
+  const left=cx-W*D.cx, top=r.height*0.86-H*D.foot;
+  g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,r.height*0.86,W*0.33,H*0.035,0,0,Math.PI*2); g.fill();
+  const fr=frameOf(D,t,W,Hd), img=pics[k][st.team];
+  if(img.complete) g.drawImage(img,fr*D.fw,0,D.fw,D.fh,left,top,W,H);
+}
+const cOld=document.getElementById('cOld'), cNew=document.getElementById('cNew'); let T=0, last=performance.now();
+function loop(now){ T+=(now-last)/1000*st.sp; last=now; draw(cOld,'old',OLD,T); draw(cNew,'new',NEW,T); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
