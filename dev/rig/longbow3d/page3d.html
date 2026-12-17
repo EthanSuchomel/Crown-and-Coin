@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Robot Longbow: 3D test</h1>
-  <p class="lead">Left: the Longbow the game uses now. Right: the frames rendered from your 3D model, with the same 10 frames as the game: standing, 6 frames of the treads rolling, aimed, and two firing frames. Same angle as the drawn Longbow: turned toward you with both cannons pointing forward.</p>
+  <p class="lead">Left: the Longbow the game uses now. Right: the frames rendered from your 3D model, with the same 10 frames as the game: standing, 6 frames of the treads rolling, aimed, and two firing frames. Turned three-quarters toward you, a little more to the side than the drawn Longbow, with both cannons pointing forward.</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="stand" aria-pressed="false">Stand</button>
@@ -92,8 +92,11 @@ function draw(cv,k,D,t){
   const Hd=(st.z===2?0.62:0.26)*r.height, H=Hd/D.bodyH, W=H/D.ratio;   // same standing height for both
   let cx=r.width*(st.mv==='fire'?0.3:0.45);
   if(st.mv==='across'){ const span=r.width+W; cx=((t*RUN*Hd)%span)-W/2; }
-  const floor=r.height*0.86, left=cx-W*D.cx, top=floor-H*D.foot;
-  g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor,W*0.4,H*0.04,0,0,Math.PI*2); g.fill();
+  const floor=r.height*0.86; let left=cx-W*D.cx, top=floor-H*D.foot;
+  if(D.ground){   // new: its treads' flat bottoms sit on the ground line, the shadow spread under the whole footprint
+    const [gx,gy,rx,ry]=D.ground; top=floor-H*gy; left=cx-W*D.cx;
+    g.fillStyle='rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(left+W*gx,floor,W*rx*1.12,Math.max(H*ry*1.25,H*0.03),0,0,Math.PI*2); g.fill(); }
+  else { g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor,W*0.4,H*0.04,0,0,Math.PI*2); g.fill(); }
   const fr=frameOf(D,t,W,Hd), img=pics[k][st.team];
   if(img.complete) g.drawImage(img,fr*D.fw,0,D.fw,D.fh,left,top,W,H);
   if(st.mv==='fire'){   // the game's lasers: a short glowing bolt from each muzzle, in the team's colour

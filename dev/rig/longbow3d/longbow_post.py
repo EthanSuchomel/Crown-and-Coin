@@ -5,7 +5,7 @@
 import sys, os, json, numpy as np, cv2
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
-V = os.environ.get('V', 'v1_'); N = 10; RUN_N = 6
+V = os.environ.get('V', 'v2_'); N = 10; RUN_N = 6
 R = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/longbow3d/renders/' + V + 'f_%02d.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'; os.makedirs(OUT, exist_ok=True)
 K = 2; OUTLINE = (10, 10, 6)
@@ -59,6 +59,15 @@ for team in ('blue', 'red'):
     Image.fromarray(np.concatenate(fr, 1)).save(f'{OUT}/longbow3d_{team}.png')
 link_px = abs(fx(PROBES[0][3])[0] - fx(PROBES[0][2])[0])
 mz = [[round(fx(p)[0] / size[0], 4), round(fx(p)[1] / size[1], 4)] for p in PROBES[7][:2]]
-meta = {'frames': N, 'runFrames': RUN_N, 'frame': [int(size[0]), int(size[1])], 'linkPx': round(link_px, 2), 'strideFrac': round(link_px / size[0], 5),
+# where it touches the ground: the treads' flat bottom runs (y < -0.37), projected with the camera's (orthographic, so
+# affine) map, fitted from the probe points -> the ground centre and the shadow's half-widths, as frame fractions
+MZ = np.array([[-0.2319, 0.1188, 0.5001], [0.2262, 0.1268, 0.4747]]); LINK = 0.05770014; X_, Y_ = [], []
+for i, rec in ((0, 0.0), (8, 0.026), (9, 0.011)):
+    for p_, s_ in zip([MZ[0] - [0, 0, rec], MZ[1] - [0, 0, rec], [-0.22, -0.38, 0.0], [-0.22, -0.38, LINK]], PROBES[i]): X_.append(list(p_) + [1]); Y_.append(s_)
+A_ = np.linalg.lstsq(np.array(X_), np.array(Y_), rcond=None)[0]
+G_ = np.load('/home/claude/longbow/P.npy'); G_ = G_[(G_[:, 1] < -0.37) & (np.abs(G_[:, 2] + 0.12) < 0.2)]
+pg = np.c_[G_, np.ones(len(G_))] @ A_; gx = (pg[:, 0] * W - x0) / K / size[0]; gy = (pg[:, 1] * H - y0) / K / size[1]
+ground = [round(float((gx.min() + gx.max()) / 2), 4), round(float((gy.min() + gy.max()) / 2), 4), round(float((gx.max() - gx.min()) / 2), 4), round(float((gy.max() - gy.min()) / 2), 4)]
+meta = {'ground': ground, 'frames': N, 'runFrames': RUN_N, 'frame': [int(size[0]), int(size[1])], 'linkPx': round(link_px, 2), 'strideFrac': round(link_px / size[0], 5),
         'muzzles': [mz[1], mz[0]], 'crop': [int(x0), int(y0), int(x1), int(y1)]}
 json.dump(meta, open(f'{OUT}/longbow3d_meta.json', 'w')); print(meta)
