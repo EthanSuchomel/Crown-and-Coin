@@ -1,1 +1,1 @@
-{"frames": 12, "runFrames": 8, "frame": [191, 265], "stridePx": 149.84, "strideFrac": 0.7845, "muzzles": [[0.8835, 0.3677], [0.8349, 0.3025]], "standBox": [38, 7, 138, 251], "crop": [108, 61, 490, 591]}
+{"frames": 18, "runFrames": 8, "frame": [199, 258], "stridePx": 149.84, "strideFrac": 0.753, "atkFrames": 9, "shotFrames": [11, 15], "muzzles": [[0.8244, 0.2868], [0.9542, 0.2639]], "standBox": [38, 7, 137, 250], "crop": [109, 62, 507, 578]}

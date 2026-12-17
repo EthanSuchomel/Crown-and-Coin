@@ -25,7 +25,7 @@ def parts(P):
         leg = side & (ax < 0.135) & (y < 0.030)
         lab[leg & (y >= -0.157)] = 'th' + k; lab[leg & (y < -0.157) & (y >= -0.350)] = 'shin' + k; lab[leg & (y < -0.350)] = 'ft' + k
     lab[(y < 0.075) & (y >= 0.030) & (ax < 0.135)] = 'pelvis'
-    lab[(y < 0.030) & (ax < 0.04)] = 'pelvis'
+    lab[(y < 0.030) & (y > -0.05) & (ax < 0.04)] = 'pelvis'      # the crotch only (the feet's inner edges reach |x| 0.027)
     lab[(y > 0.290) & (ax < 0.12)] = 'head'
     return lab
 def rx(a): a = np.radians(a); c, s = np.cos(a), np.sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])

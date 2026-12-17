@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Robot Archer: 3D test</h1>
-  <p class="lead">Left: the Archer the game uses now. Right: the frames rendered from your 3D model, with the same 12 frames as the game: standing, an 8-frame run, aimed, and two firing frames. Turned three-quarters toward you and facing right, like the drawn Archer's run.</p>
+  <p class="lead">Left: the Archer the game uses now. Right: the frames rendered from your 3D model, with the game's standing frame and 8-frame run, and a new 9-frame attack: arms bent, then each arm in turn straightens, fires and bends back. Turned three-quarters toward you and facing right, like the drawn Archer's run.</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="stand" aria-pressed="false">Stand</button>
@@ -62,9 +62,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div class="notes">
     <div class="note"><b>Rig</b><p>Every part moves as one solid piece and turns about its joint, found from the blue joint lights, so nothing bends or stretches. Each hand's cannon is turned to run along the forearm, so the arms read as arm-cannons like the drawn Archer.</p></div>
     <div class="note"><b>Run</b><p>A light, quick run with a small lean: each foot lands heel first, stays planted while it moves back at running speed (so it doesn't slide), rolls onto the toes and pushes off. The hips and chest twist against each other and the arms carry the cannons forward, swinging against the legs. The frames are picked by distance run.</p></div>
-    <div class="note"><b>Firing</b><p>It aims with the near arm straight out at the target and the far cannon at its chest; the shot kicks both cannons up with a white-hot flash in the team's colour at each muzzle, then they settle back. The laser bolts here leave from the muzzles.</p></div>
+    <div class="note"><b>Firing</b><p>It holds both arms bent with the cannons forward at its chest, then the near arm punches straight out, fires (the cannon kicks up with a white-hot flash in the team's colour) and bends back; then the far arm does the same. Each laser bolt leaves from the cannon that fires.</p></div>
   </div>
-  <div class="frames"><h2>All 12 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 12 new Archer frames in a row: standing, eight running, aimed and two firing frames"></div></div>
+  <div class="frames"><h2>All 18 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 18 new Archer frames in a row: standing, eight running, and the nine-frame attack"></div></div>
 </div>
 <script>
 const OLD=__OLD__, NEW=__NEW__;
@@ -77,13 +77,14 @@ document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset
 document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{st.team=b.dataset.team;setP('[data-team]','team',st.team);});
 document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{st.z=+b.dataset.z;setP('[data-z]','z',b.dataset.z);});
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sp=+b.dataset.sp;setP('[data-sp]','sp',b.dataset.sp);});
-const RUN=0.45, RATE=1.0, LUNGE=0.32, STRIKE=0.14;   // run speed in body heights per second; the game's fire rate and timing
+const RUN=0.45, RATE=1.0, LUNGE=0.32, STRIKE=0.14, ATK_T=1.2, ATK_SLOTS=12;   // new attack: 9 frames over 0.9 s, then held bent   // run speed in body heights per second; the game's fire rate and timing
 function frameOf(D,t,W,H){
   if(st.mv==='stand') return 0;
   if(st.mv==='run'||st.mv==='across'){
     if(D.strideFrac){ const odo=t*RUN*H, n=D.runN; return 1+Math.floor(odo/(D.strideFrac*W)*n)%n; }   // new: by distance, feet planted
     return 1+Math.floor(t/0.62*8)%8; }                                                            // drawn: the game's 0.62 s cycle
-  const q=(t%RATE)-STRIKE; if(t%RATE>=LUNGE) return 1+D.runN;                                   // aimed, as the game
+  if(D.atkN){ const s=Math.floor((t%ATK_T)/ATK_T*ATK_SLOTS); return 1+D.runN+Math.min(s,D.atkN-1); }   // new: bent, near arm fires, far arm fires, bent
+  const q=(t%RATE)-STRIKE; if(t%RATE>=LUNGE) return 1+D.runN;                                   // drawn: aimed, as the game
   return q<0?1+D.runN:q<.07?2+D.runN:q<.15?3+D.runN:1+D.runN;
 }
 function draw(cv,k,D,t){
@@ -104,9 +105,10 @@ function draw(cv,k,D,t){
   else { g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor,W*0.4,H*0.04,0,0,Math.PI*2); g.fill(); }
   const fr=frameOf(D,t,W,Hd), img=pics[k][st.team];
   if(img.complete) g.drawImage(img,fr*D.fw,0,D.fw,D.fh,left,top,W,H);
-  if(st.mv==='fire'){   // the game's lasers: a short glowing bolt from each muzzle, in the team's colour
-    const q=(t%RATE)-STRIKE; if(q>=0&&q<0.45){ const col=st.team==='blue'?'90,200,255':'255,110,80';
-      for(const m of D.muzzles){ const x=left+m[0]*W+q*r.width*2.2, y=top+m[1]*H, L=Hd*0.35;
+  if(st.mv==='fire'){   // the game's lasers: a short glowing bolt from the muzzle that fires, in the team's colour
+    const shots=D.atkN?D.shots.map((f,i)=>({q:(t%ATK_T)-(f-1-D.runN)/ATK_SLOTS*ATK_T, m:D.muzzles[i]})):D.muzzles.map(m=>({q:(t%RATE)-STRIKE,m}));
+    const col=st.team==='blue'?'90,200,255':'255,110,80';
+    for(const {q,m} of shots){ if(!(q>=0&&q<0.45)) continue; { const x=left+m[0]*W+q*r.width*2.2, y=top+m[1]*H, L=Hd*0.35;
         g.save(); g.shadowColor=`rgba(${col},.9)`; g.shadowBlur=8; g.strokeStyle=`rgba(${col},.95)`; g.lineWidth=Math.max(2,Hd*0.025); g.lineCap='round';
         g.beginPath(); g.moveTo(x,y); g.lineTo(x+L,y); g.stroke(); g.strokeStyle='rgba(240,250,255,.95)'; g.lineWidth=Math.max(1,Hd*0.01); g.stroke(); g.restore(); } } }
 }

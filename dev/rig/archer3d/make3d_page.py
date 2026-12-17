@@ -15,6 +15,6 @@ oh, of, oc = box('old/archer_blue.png', 144); nh, nf, nc = box(f'{PX}/archer3d_b
 OLD = {t: url(f'old/archer_{t}.png', False) for t in ('blue', 'red')}
 OLD.update({'fw': 144, 'fh': 154, 'ratio': 154 / 144, 'bodyH': oh, 'foot': of, 'cx': oc, 'runN': 8, 'muzzles': [[0.8758, 0.4172], [0.6359, 0.3917]]})
 NEW = {t: url(f'{PX}/archer3d_{t}.png') for t in ('blue', 'red')}
-NEW.update({'fw': fw, 'fh': fh, 'ratio': fh / fw, 'bodyH': nh, 'foot': nf, 'cx': nc, 'strideFrac': M['strideFrac'], 'runN': M['runFrames'], 'muzzles': M['muzzles']})
+NEW.update({'fw': fw, 'fh': fh, 'ratio': fh / fw, 'bodyH': nh, 'foot': nf, 'cx': nc, 'strideFrac': M['strideFrac'], 'runN': M['runFrames'], 'muzzles': M['muzzles'], 'atkN': M['atkFrames'], 'shots': M['shotFrames']})
 page = open('page3d.html').read().replace('__OLD__', json.dumps(OLD)).replace('__NEW__', json.dumps(NEW))
 open(OUT, 'w').write(page); print(OUT, len(page) // 1024, 'KB', 'old h', round(oh, 3), 'new h', round(nh, 3))

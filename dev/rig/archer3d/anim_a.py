@@ -66,11 +66,23 @@ def run(P, lab, u):
 def frames(P, lab):
     F = [build(P, lab, STAND_FEET, 0.392, lean=1, arms=STAND_ARMS)]
     for i in range(RUN_N): F.append(run(P, lab, i / RUN_N))
-    F.append(build(P, lab, AIM_FEET, 0.385, lean=0, twist=6, arms=AIM))
-    kick = {'L': ((80, 4), (101, 0)), 'R': ((32, 10), (102, -14))}           # the shot kicks the cannons up and back
-    F.append(build(P, lab, AIM_FEET, 0.385, lean=-2, twist=8, arms=kick))
-    back = {'L': ((83, 4), (94, 0)), 'R': ((33, 10), (98, -14))}
-    F.append(build(P, lab, AIM_FEET, 0.385, lean=-1, twist=7, arms=back))
+    F += attack(P, lab)
+    return F
+# v2 attack (Ethan: "make it so the arms start out bent then alternate straightening out in front of it fire then bend
+# back"): 9 frames from frame 9: both arms bent with the cannons forward at the chest | near arm straightens (half,
+# straight + shot, flash fading, bending back) | far arm the same. The chest turns a little toward the punching arm.
+BENT = ((32, 12), (104, -10))                       # upper arm down-forward, forearm level forward: cannon at the chest
+STRAIGHT = ((86, 3), (89, 0)); KICK = ((84, 3), (97, 0))
+def mixa(a, b, t): return tuple(tuple(x + (y - x) * t for x, y in zip(p, q)) for p, q in zip(a, b))
+ATK = []                                            # (near arm, far arm, twist) per frame
+for k in ('L', 'R'):
+    tw = 9 if k == 'L' else -9
+    for arm_, t in ((mixa(BENT, STRAIGHT, 0.5), 0.5), (KICK, 1.0), (STRAIGHT, 1.0), (mixa(BENT, STRAIGHT, 0.4), 0.4)):
+        ATK.append(({'L': arm_, 'R': BENT} if k == 'L' else {'L': BENT, 'R': arm_}, tw * t))
+SHOTS = {11: (0, 1.0), 12: (0, 0.55), 15: (1, 1.0), 16: (1, 0.55)}   # frame: (muzzle 0 near / 1 far, flash strength)
+def attack(P, lab):
+    F = [build(P, lab, AIM_FEET, 0.385, lean=1, twist=0, arms={'L': BENT, 'R': BENT})]
+    for arms_, tw in ATK: F.append(build(P, lab, AIM_FEET, 0.385, lean=1, twist=tw, arms=arms_))
     return F
 MUZ = {'L': np.array([-0.4665, 0.2434, 0.1036]), 'R': np.array([0.4681, 0.2438, 0.1029])}
 def muzzles(F):
