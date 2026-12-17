@@ -21,7 +21,7 @@ def parts(P):
     for s, k in ((-1, 'L'), (1, 'R')):
         side = x * s > 0
         arm = side & (ax > 0.1275) & (y > 0.19) & (y < 0.31)
-        lab[arm & (ax <= 0.304)] = 'ua' + k; lab[arm & (ax > 0.304) & (ax < 0.400)] = 'fa' + k; lab[arm & (ax >= 0.400)] = 'ha' + k
+        lab[arm & (ax <= 0.304)] = 'ua' + k; lab[arm & (ax > 0.304) & (ax < 0.420)] = 'fa' + k; lab[arm & (ax >= 0.420)] = 'ha' + k   # v5: hand = the cannon alone; the wrist ring stays on the forearm
         leg = side & (ax < 0.135) & (y < 0.030)
         lab[leg & (y >= -0.157)] = 'th' + k; lab[leg & (y < -0.157) & (y >= -0.350)] = 'shin' + k; lab[leg & (y < -0.350)] = 'ft' + k
     lab[(y < 0.075) & (y >= 0.030) & (ax < 0.135)] = 'pelvis'
@@ -40,11 +40,11 @@ def frame_rot(a0, b0, a1, b1):
     def basis(a, b):
         a = nl(a); b = nl(np.asarray(b, float) - (np.asarray(b, float) @ a) * a); return np.stack([a, b, np.cross(a, b)], 1)
     return basis(a1, b1) @ basis(a0, b0).T
-def pose(P, lab, R, root=(0, 0, 0)):
-    W = {}; T = {}
+def pose(P, lab, R, root=(0, 0, 0), SH=None):
+    W = {}; T = {}; SH = SH or {}
     for p in ORDER:
         par = PARENT[p]; Rw = R.get(p, W[par] if par else np.eye(3)); W[p] = Rw
-        T[p] = (np.array(root, float) + PIVOT[p]) if par is None else T[par] + W[par] @ (PIVOT[p] - PIVOT[par])
+        T[p] = ((np.array(root, float) + PIVOT[p]) if par is None else T[par] + W[par] @ (PIVOT[p] - PIVOT[par])) + SH.get(p, 0)
     out = P.copy()
     for p in ORDER:
         m = lab == p; out[m] = (P[m] - PIVOT[p]) @ W[p].T + T[p]

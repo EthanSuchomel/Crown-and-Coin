@@ -6,7 +6,7 @@
 import sys, os, json, numpy as np, cv2
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
-V = os.environ.get('V', 'v4_'); N = 18; RUN_N = 8
+V = os.environ.get('V', 'v5_'); N = 18; RUN_N = 8
 R = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/archer3d/renders/' + V + 'f_%02d.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'; os.makedirs(OUT, exist_ok=True)
 K = 2; OUTLINE = (10, 10, 6)
