@@ -106,19 +106,21 @@ for k, b in enumerate(SPINE): W[:, ix[b]] = SW[:, k]
 # the lower jaw: the head below the mouth line, in front of the hinge (measured from a 600 px/m render of the head)
 MOUTH = globals().get('MOUTH', [(8.5, 5.745), (8.7, 5.735), (8.9, 5.715), (9.1, 5.70)])
 mz = np.interp(X, [q[0] for q in MOUTH], [q[1] for q in MOUTH])
-jaw = ss(8.47, 8.6, X) * (1 - ss(mz - 0.012, mz + 0.012, Z)) * (Z > 5.5)
+JX0, JX1 = globals().get('JAW_X', (8.47, 8.6)); jaw = ss(JX0, JX1, X) * (1 - ss(mz - 0.012, mz + 0.012, Z)) * (Z > globals().get('JAW_ZMIN', 5.5))
 W *= (1 - jaw[:, None]); W[:, ix['jaw']] += jaw
+# the front legs' upper-arm ellipse and how high their lower box reaches (moved by the reshape: the front legs are longer)
+FC = tuple(globals().get('FRONT_C', (6.55, 1.85))); FR = tuple(globals().get('FRONT_R', (0.52, 0.58))); FZ = globals().get('FRONT_BOXZ', 0.95)
 SPEC = {   # bones, side gate, thigh/upper-arm ellipse centre (x,z) and radii, tube radius, lower box (x0,x1,y0,y1,ztop), rim
     # side gates: at the body each leg takes only its own side (|y| > 0.35-0.55); below the belly (z < 1.0) it takes
     # everything on its side of the middle. Lower boxes reach z 1.0 (the belly is at z ~1.15-1.25).
     'nearHind': (['nThigh', 'nShin', 'nFoot'], (1 - ss(-0.55, -0.35, Y)) * ss(0.95, 1.2, Z) + (1 - ss(-0.06, 0.0, Y)) * (1 - ss(0.95, 1.2, Z)), (4.65, 1.85), (0.6, 0.62), 0.38, (3.6, 5.2, -1.7, -0.4, 0.95), 0.55),
     'farHind': (['fThigh', 'fShin', 'fFoot'], ss(0.35, 0.55, Y) * ss(0.95, 1.2, Z) + ss(0.0, 0.06, Y) * (1 - ss(0.95, 1.2, Z)), (4.75, 1.85), (0.6, 0.62), 0.38, (3.9, 5.4, 0.4, 1.7, 0.95), 0.55),
-    'nearFront': (['nUp', 'nFore', 'nPaw'], (1 - ss(-0.5, -0.3, Y)) * ss(0.95, 1.2, Z) + (1 - ss(-0.06, 0.0, Y)) * (1 - ss(0.95, 1.2, Z)), (6.55, 1.85), (0.52, 0.58), 0.36, (5.85, 7.2, -1.6, -0.35, 0.95), 0.55),
-    'farFront': (['fUp', 'fFore', 'fPaw'], ss(0.3, 0.5, Y) * ss(0.95, 1.2, Z) + ss(0.0, 0.06, Y) * (1 - ss(0.95, 1.2, Z)), (6.55, 1.85), (0.52, 0.58), 0.36, (6.0, 7.45, 0.35, 1.6, 0.95), 0.55),
+    'nearFront': (['nUp', 'nFore', 'nPaw'], (1 - ss(-0.5, -0.3, Y)) * ss(FZ, FZ + 0.25, Z) + (1 - ss(-0.06, 0.0, Y)) * (1 - ss(FZ, FZ + 0.25, Z)), FC, FR, 0.36, (5.85, 7.25, -1.6, -0.35, FZ), 0.55),
+    'farFront': (['fUp', 'fFore', 'fPaw'], ss(0.3, 0.5, Y) * ss(FZ, FZ + 0.25, Z) + ss(0.0, 0.06, Y) * (1 - ss(FZ, FZ + 0.25, Z)), FC, FR, 0.36, (6.0, 7.5, 0.35, 1.6, FZ), 0.55),
 }
 SPEC.update(globals().get('SPEC_EDIT', {}))
 FRONT_FADE = globals().get('FRONT_FADE', {'nearHind': 1.6, 'farHind': 1.6, 'nearFront': 1.3, 'farFront': 1.3})
-THIGH_TUBE_Z = globals().get('THIGH_TUBE_Z', {'nearHind': (1.5, 1.8), 'farHind': (1.5, 1.8), 'nearFront': (1.5, 1.8), 'farFront': (1.5, 1.8)})
+THIGH_TUBE_Z = globals().get('THIGH_TUBE_Z', {'nearHind': (1.5, 1.8), 'farHind': (1.5, 1.8), 'nearFront': (FZ + 0.55, FZ + 0.85), 'farFront': (FZ + 0.55, FZ + 0.85)})
 shares = {}
 for leg, (chain, side, c, r, tube, box_, rim) in SPEC.items():
     dd = np.stack([dist(co, *BONES[b][:2]) for b in chain], 1)
@@ -156,7 +158,7 @@ for _ in range(globals().get('SMOOTH', 2)):
 acc = np.zeros_like(W); cnt = np.zeros(n, np.float32); np.add.at(acc, rep, W); np.add.at(cnt, rep, 1); W = acc[rep] / cnt[rep, None]
 # hind legs never pull on the front legs, neck or tail, and the other way round
 for chain, sel in ((['nThigh', 'nShin', 'nFoot', 'fThigh', 'fShin', 'fFoot'], (X > 5.7) | (X < 3.5)),
-                   (['nUp', 'nFore', 'nPaw', 'fUp', 'fFore', 'fPaw'], (X < 5.6) | (Z > 2.9)), (['jaw'], X < 8.4)):
+                   (['nUp', 'nFore', 'nPaw', 'fUp', 'fFore', 'fPaw'], (X < 5.6) | (Z > globals().get('FRONT_ZCUT', 2.9))), (['jaw'], X < globals().get('JAW_CUT', 8.4))):
     for b in chain: W[sel, ix[b]] = 0
 # any point the cut-offs left with no weight at all goes with its stretch of spine (a point with no weight stays put
 # when the body moves and floats in the air)
