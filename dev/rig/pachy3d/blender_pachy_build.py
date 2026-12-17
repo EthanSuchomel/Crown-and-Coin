@@ -112,11 +112,15 @@ SPEC = {   # bones, side gate, upper ellipse centre (x,z) and radii, tube radius
     'farArm': (['fArm', 'fFore', 'fHand'], ss(0.15, 0.3, Y), (7.35, 2.2), (0.3, 0.35), 0.24, (7.25, 8.1, 0.12, 1.1, 1.6), 0.7),
 }
 SPEC.update(globals().get('SPEC_EDIT', {}))
+FRONT_FADE = globals().get('FRONT_FADE', {'nearLeg': 1.6, 'farLeg': 1.6})
 shares = {}
 for leg, (chain, side, c, r, tube, box_, rim) in SPEC.items():
     dd = np.stack([dist(co, *BONES[b][:2]) for b in chain], 1)
     e = np.sqrt(((X - c[0]) / r[0]) ** 2 + ((Z - c[1]) / r[1]) ** 2)
-    share = 1 - ss(rim, 1.05, e)
+    # in front of the thigh the blend into the body is longer (FRONT_FADE): with a short blend the thigh's front edge
+    # slid under the belly skin when the leg swung forward and showed as a cut through the thigh (Ethan 2026-12-16)
+    fo = np.where(X > c[0], FRONT_FADE.get(leg, 1.05), 1.05)
+    share = 1 - np.clip((e - rim) / (fo - rim), 0, 1) ** 2 * (3 - 2 * np.clip((e - rim) / (fo - rim), 0, 1))
     for k in range(1, len(chain)):
         share = np.maximum(share, 1 - ss(tube, tube + 0.15, dd[:, k]))
     share = share * side
