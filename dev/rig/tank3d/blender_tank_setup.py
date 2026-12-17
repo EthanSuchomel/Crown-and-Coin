@@ -50,7 +50,7 @@ def make(name, V, F, UVv, mats):
     ob = bpy.data.objects.new(name, m); sc.collection.objects.link(ob); return ob
 # cannon
 Tc = T[can[T].all(1)]; vc = np.unique(Tc); rc = -np.ones(nv, np.int64); rc[vc] = np.arange(len(vc))
-make('TankCannon', X[vc], rc[Tc], UV[vc], [MAT])
+make('TankCannon', X[vc], rc[Tc], UV[vc], [MAT]); np.save(os.path.join(SRC, 'tank_cannon_vc.npy'), vc)
 # body: static triangles (no cannon, no straight-run belt) + link copies
 Ts = T[~can[T].any(1) & ~st]; vb = np.unique(Ts); rb = -np.ones(nv, np.int64); rb[vb] = np.arange(len(vb))
 V = [X[vb]]; F = [rb[Ts]]; U = [UV[vb]]; n = len(vb); copies = []

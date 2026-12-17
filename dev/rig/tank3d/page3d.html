@@ -31,7 +31,7 @@ input[type=range]{width:160px;accent-color:var(--gold)}
 </style>
 <div class="wrap">
   <h1>Laser Tank: 3D test</h1>
-  <p class="lead">Left: the Laser Tank the game uses now. Right: the frames rendered from your 3D model in Blender, drawn the same way the game draws them: the body (treads rolling while it drives), then the cannon on top, turned to aim and blazing while the beam fires.</p>
+  <p class="lead">Left: the Laser Tank the game uses now. Right: the frames rendered from your 3D model in Blender, drawn the same way the game draws them: the body (treads rolling while it drives), then the glass cannon on top, turned to aim, with electricity crackling round it all the time and far more while the beam fires.</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="stand" aria-pressed="false">Stand</button>
@@ -58,7 +58,7 @@ input[type=range]{width:160px;accent-color:var(--gold)}
   </div>
   <div class="notes">
     <div class="note"><b>Treads</b><p>The top and bottom runs of the track slide one link per cycle (6 frames), the top forward and the bottom back, like a real track. The pads round the wheels stay as you modelled them.</p></div>
-    <div class="note"><b>Cannon</b><p>The cannon is its own layer, so the game keeps turning it up to 22&deg; either way to aim. While the beam fires the glow lines, rings and orb blaze (3 flickering frames).</p></div>
+    <div class="note"><b>Glass cannon</b><p>The cone is see-through glass with bright edges and a highlight along the top, and a glowing energy core runs down the middle. It's still its own layer, so the game keeps turning it up to 22&deg; either way to aim.</p></div><div class="note"><b>Electricity</b><p>Real 3D lightning, new every frame: a few thin arcs crackle between the rings and over the glass all the time (8 frames). While the beam fires there are many thick arcs, sparks off the orb and a blazing orb (6 frames).</p></div>
     <div class="note"><b>Team colours</b><p>Your model's glow is red, so that's Red's tank as modelled. Blue's has the glow switched to blue.</p></div>
   </div>
 </div>
@@ -88,7 +88,7 @@ function draw(cv,k,D,t,x){
   const fr=driving?1+Math.floor(t/D.cycle*6)%6:0;
   if(P.body.complete) g.drawImage(P.body,fr*D.fw,0,D.fw,D.fh,left,top,W,H);
   const aim=st.sweep?Math.sin(t*1.4)*22:st.aim;   // degrees, + aims down (screen y grows downward), like the game
-  const cf=st.fire?1+Math.floor(t*14)%3:0;
+  const cf=D.idleN?(st.fire?D.idleN+Math.floor(t*14)%D.fireN:Math.floor(t*12)%D.idleN):(st.fire?1+Math.floor(t*14)%3:0);   // new: electricity crackles all the time
   const px=left+W*D.pivot[0], py=top+H*D.pivot[1];
   g.save(); g.translate(px,py); g.rotate(aim*Math.PI/180); g.translate(-px,-py);
   if(P.cannon.complete) g.drawImage(P.cannon,cf*D.fw,0,D.fw,D.fh,left,top,W,H);
