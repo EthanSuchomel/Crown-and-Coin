@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Robot Knight: 3D test</h1>
-  <p class="lead">Left: the Knight the game uses now. Right: the frames rendered from your 3D model, with the same frames as the game: standing guard, an 8-frame march, and the sword cut (wind-up, the hit, follow-through). The tower shield is taller: a little off the ground, and he can just see over it.</p>
+  <p class="lead">Left: the Knight the game uses now. Right: the frames rendered from your 3D model, with the same frames as the game: standing guard, an 8-frame march, and the sword cut (wind-up, the hit, follow-through). The tower shield is taller (a little off the ground, and he can just see over it) and held out in front: his legs march behind it and the sword is held upright behind it.</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="stand" aria-pressed="false">Stand</button>
@@ -61,8 +61,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   </div>
   <div class="notes">
     <div class="note"><b>Rig</b><p>Every armour part moves as one solid piece and turns about its joint (found from the blue joint lights), so nothing bends or stretches like jello. The shield is strapped to the forearm and moves with it.</p></div>
-    <div class="note"><b>March</b><p>A heavy armoured march: each foot lands heel first, stays planted while he walks over it, and rolls onto the toes to push off, so the feet don't slide. The sword stays upright and the shield held out in front.</p></div>
-    <div class="note"><b>Sword cut</b><p>He raises the sword back over his shoulder, then cuts forward and down across his body as his chest turns into it and his weight shifts forward. The middle frame is the hit. The shield stays up.</p></div>
+    <div class="note"><b>March</b><p>He marches behind the shield: it is held upright out in front with its face to the viewer, his legs step behind it, and the sword is held upright behind it with only the blade showing above. Each foot lands heel first, stays planted while he walks over it, and rolls onto the toes, so the feet don't slide.</p></div>
+    <div class="note"><b>Sword cut</b><p>From behind the shield he raises the sword back over his shoulder, then cuts forward past the shield's front edge and down, as his chest turns into it and his weight shifts forward. The middle frame is the hit. The shield stays up.</p></div>
   </div>
   <div class="frames"><h2>All 12 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 12 new Knight frames in a row: standing, eight marching, then wind-up, cut and follow-through"></div></div>
 </div>

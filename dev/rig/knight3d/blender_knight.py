@@ -7,6 +7,7 @@ from mathutils import Vector
 SRC = globals().get('SRC', r'C:\Users\ethan\Documents\CrownAndCoin-Godot\art3d\knight3d\src')
 OUT = globals().get('OUT', os.path.join(SRC, '..', 'renders')); os.makedirs(OUT, exist_ok=True)
 YAW, PITCH, ORTHO = globals().get('YAW', 12), globals().get('PITCH', 6), globals().get('ORTHO', 1.3)
+SIDE = globals().get('SIDE', -1)   # -1: camera on -X (front to the right); +1: on +X, the shield side (front to the left: mirror the picture)
 TARGET = Vector(globals().get('TARGET', (0.0, 0.0, 0.0))); RES = globals().get('RES', (640, 640)); PFX = globals().get('PFX', 'v1_')
 sc = bpy.data.scenes.get('Knight3D') or bpy.data.scenes.new('Knight3D'); bpy.context.window.scene = sc
 for s_ in list(bpy.data.scenes):
@@ -34,7 +35,7 @@ if 'fix_idx' in D: G[D['fix_idx'], 1] += D['fix_dy']                    # the ta
 cd = bpy.data.cameras.new('KnightCam'); cam = bpy.data.objects.new('KnightCam', cd); sc.collection.objects.link(cam); sc.camera = cam
 cd.type = 'ORTHO'; cd.ortho_scale = ORTHO
 y, p = np.radians(YAW), np.radians(PITCH)
-cam.location = TARGET + Vector((-np.cos(y) * np.cos(p), -np.sin(y) * np.cos(p), np.sin(p))) * 10
+cam.location = TARGET + Vector((SIDE * np.cos(y) * np.cos(p), -np.sin(y) * np.cos(p), np.sin(p))) * 10
 cam.rotation_euler = (TARGET - cam.location).to_track_quat('-Z', 'Y').to_euler()
 sc.render.engine = 'BLENDER_EEVEE'; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'
 sc.render.resolution_x, sc.render.resolution_y = RES; sc.render.resolution_percentage = 100; sc.render.filter_size = 1.5

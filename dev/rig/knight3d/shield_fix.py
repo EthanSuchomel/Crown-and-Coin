@@ -6,7 +6,7 @@ TOP_RAMP, BOT_RAMP = (0.105, 0.155), (-0.20, -0.04)
 EXTRA = 0.08                                  # added height, split 40% above the grip, 60% below
 def shield_offsets(P, lab, extra=None):
     e = EXTRA if extra is None else extra; TOP_D, BOT_D = 0.4 * e, 0.6 * e
-    S = (lab == 'faR') & (P[:, 0] > 0.245); y = P[:, 1]; dy = np.zeros(len(P))
+    S = np.isin(lab, ['faR', 'shield']) & (P[:, 0] > 0.245); y = P[:, 1]; dy = np.zeros(len(P))
     up = np.clip((y - TOP_RAMP[0]) / (TOP_RAMP[1] - TOP_RAMP[0]), 0, 1) * TOP_D
     dn = -np.clip((BOT_RAMP[1] - y) / (BOT_RAMP[1] - BOT_RAMP[0]), 0, 1) * BOT_D
     dy[S] = (up + dn)[S]; return dy
