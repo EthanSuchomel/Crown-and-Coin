@@ -4,7 +4,7 @@
 # model units per run cycle), so the game can move it exactly as fast as its feet push.
 import sys, os, json, numpy as np
 from PIL import Image
-V = os.environ.get('V', 'v2_'); N = int(os.environ.get('N', '19')); RUN_N = int(os.environ.get('RUN_N', '12'))
+V = os.environ.get('V', 'v4_'); N = int(os.environ.get('N', '19')); RUN_N = int(os.environ.get('RUN_N', '12'))
 R = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/brawler3d/renders/' + V + 'f_%02d.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'; os.makedirs(OUT, exist_ok=True)
 K = 2; OUTLINE = (10, 10, 6)

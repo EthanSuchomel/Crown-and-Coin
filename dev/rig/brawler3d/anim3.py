@@ -19,14 +19,26 @@ def catmull(pts, t):
     P = np.array(pts, float); n = len(P) - 1; x = min(t * n, n - 1e-9); i = int(x); f = x - i
     p0 = P[max(i - 1, 0)]; p1 = P[i]; p2 = P[i + 1]; p3 = P[min(i + 2, n)]
     return 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f ** 3)
+TOE, HEEL, SOLE = 0.085, 0.034, 0.0468         # foot: toe tip ahead of the ankle, heel behind it, sole below it
+def ease(x): x = min(max(x, 0.0), 1.0); return x * x * (3 - 2 * x)
 def foot(u):
-    """ankle (z from the hip, height above flat-foot level, foot pitch: + toes down) at cycle share u (0 = touchdown)"""
-    td, to = STRIDE * DUTY * 0.22, -STRIDE * DUTY * 0.78             # lands a little ahead of the hip, pushes off further back
-    if u < DUTY: return to + (td - to) * (1 - u / DUTY), 0.0, (12 * ((u / DUTY - 0.75) / 0.25) if u / DUTY > 0.75 else 0.0)
+    """ankle path (z from the hip, height above flat-foot level) and foot pitch (+ toes down) at cycle share u (0 = touchdown).
+    v4 (Ethan: "give the ankle some natural movement during the run"): heel strike with the toes up, rolls flat, heel rises
+    and the foot rolls onto the toes to push off; in the air the toes point down, then come up ready for the next landing."""
+    td, to = STRIDE * DUTY * 0.22, -STRIDE * DUTY * 0.78
+    if u < DUTY:
+        s = u / DUTY; z = to + (td - to) * (1 - s)
+        pitch = -14 * (1 - ease(s / 0.14)) + 34 * ease((s - 0.5) / 0.5) ** 1.3
+        return z, 0.0, pitch
     v = (u - DUTY) / (1 - DUTY)
-    # v3 (Ethan: "have the feet not go up as high"): heights about 60% of v2's (0.10, 0.19, 0.15, 0.07)
-    keys = [(to, 0.0, 12), (to - 0.025, 0.06, 32), (-0.05, 0.11, 22), (0.05, 0.09, 4), (td + 0.03, 0.04, -6), (td, 0.0, 0)]
+    keys = [(to, 0.0, 34), (to - 0.025, 0.06, 40), (-0.05, 0.11, 22), (0.05, 0.09, 2), (td + 0.03, 0.04, -12), (td, 0.0, -14)]
     return tuple(catmull(keys, v))
+def pivot_offset(p):
+    """how far the ankle moves when the foot tips by p degrees about the point touching the ground (toe tip when the
+    toes point down, heel when they point up), so that point stays put"""
+    r = np.radians(abs(p)); c, s_ = np.cos(r), np.sin(r)
+    if p >= 0: return -TOE * (c - 1) + SOLE * s_, TOE * s_ + SOLE * (c - 1)       # heel up, rolling over the toe
+    return HEEL * (c - 1) - SOLE * s_, HEEL * s_ + SOLE * (c - 1)                 # toes up, rocking on the heel
 def run_pose(P, lab, u):
     hip_h = HIP0 - BOB * np.cos(4 * np.pi * (u - DUTY / 2) )           # lowest mid-stance, highest in the air
     sw = np.sin(2 * np.pi * (u - DUTY / 2 + 0.25))                      # +1 when the near leg is furthest forward
@@ -36,7 +48,7 @@ def run_pose(P, lab, u):
     for k, o in (('L', 0.0), ('R', 0.5)):
         z, up, pitch = foot((u + o) % 1)
         hipw = np.array([0, root_y, 0]) + PIVOT['pelvis'] + Rp @ (J['hip' + k] - PIVOT['pelvis'])
-        up = up + 0.09 * np.sin(np.radians(max(pitch, 0)))              # toes down: the ankle rises so the toe stays on the ground
+        dz, du = pivot_offset(pitch); z, up = z + dz, up + du                # the foot tips about the point on the ground
         dy = hipw[1] - (GROUND + FOOT_H + up); th, sh = ik(z - hipw[2], dy)
         R['th' + k] = legrot(th); R['shin' + k] = legrot(sh); R['ft' + k] = rx(pitch - 0)
     # arms: swing from the shoulder opposite the legs (near leg forward -> near arm back); elbows ~90 degrees
