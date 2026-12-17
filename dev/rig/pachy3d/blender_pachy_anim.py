@@ -45,9 +45,13 @@ def leg_pose(leg, hip, ball, toe_rot, meta_rot=None):
     (or meta_rot sets its tilt). toe_rot: the toes' turn from rest (0 = flat on the ground)."""
     r = R[leg]
     if meta_rot is None:
+        # two tilts can give the right hip-heel distance; only the one with the heel behind and above the ball
+        # (metatarsus pointing down and forward, -89..-3 deg) is a real foot. The other put the heel in front and
+        # threw the thigh into the belly on some frames (the glitching leg).
         best = None
-        for k in range(-60, 61):
+        for k in range(-180, 181):
             am = r['am'] + math.radians(k)
+            if not math.radians(-89) <= am <= math.radians(-3): continue
             heel = ball - r['Lm'] * Vector((math.cos(am), math.sin(am)))
             err = abs((heel - hip).length - r['hd'])
             if best is None or err < best[0]: best = (err, am)
