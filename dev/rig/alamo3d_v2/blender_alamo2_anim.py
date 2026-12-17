@@ -176,9 +176,13 @@ def walk_pose(phi):
     span = REST_LEG['nearFront']['H'].x - REST_LEG['nearHind']['H'].x
     body = (0.0, CROUCH + dh, math.atan2(df - dh, span))
     extra = {f'tail{k}': math.radians(1.6) * math.sin(tw - 0.7 * k) for k in range(1, 5)}
-    extra['head'] = math.radians(1.3) * math.sin(tw - 1.2)
+    HS, NS = globals().get('WALK_HEAD_DEG', 1.3), globals().get('WALK_NECK_DEG', 1.2)
+    extra['head'] = math.radians(HS) * math.sin(tw - 1.2)
     for k, nb in enumerate(NECK):   # the long neck sways a little against each step
-        extra[nb] = math.radians(1.2) * math.sin(tw - 0.6 - 0.5 * k)
+        extra[nb] = math.radians(NS) * math.sin(tw - 0.6 - 0.5 * k)
+    # v2 (Ethan 2026-12-17: "lessen the head bob"): the body's walking pitch would swing the long neck like a lever,
+    # so the base of the neck turns back against it (NECK_COUNTER share) and the head stays steady
+    extra['neck'] = extra.get('neck', 0.0) - globals().get('NECK_COUNTER', 0.0) * body[2]
     return body, feet, extra
 
 new_action(PFX + 'walk')
