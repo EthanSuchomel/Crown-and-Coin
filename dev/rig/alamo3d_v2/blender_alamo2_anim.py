@@ -170,7 +170,10 @@ def walk_pose(phi):
             if dz > 1e-4: continue
             ax = r['A'].x + dx; L = r['restd'] * STRAIGHT; hx = r['H'].x
             vals.append(r['A'].y + math.sqrt(max(0.0, L * L - (hx - ax) ** 2)) - r['H'].y)
-        return sum(vals) / len(vals) if vals else None
+        if not vals: return None
+        # WALK_HEIGHT 'max': the hips ride as high as the most upright planted leg allows, so no planted leg ever
+        # folds at the knee; a leg further out lifts its heel and rolls onto its toes instead (heel_roll)
+        return max(vals) if globals().get('WALK_HEIGHT') == 'max' else sum(vals) / len(vals)
     dh = need(('nearHind', 'farHind')); df = need(('nearFront', 'farFront'))
     dh = dh if dh is not None else df; df = df if df is not None else dh
     span = REST_LEG['nearFront']['H'].x - REST_LEG['nearHind']['H'].x
@@ -238,9 +241,18 @@ if SWING:
             hip = ROOT + Vector((v.x * cp - v.y * sp + bx, v.x * sp + v.y * cp + bz))
             arm_v = (r['A'] - r['H']) * share
             tgt = hip + rot2(arm_v, math.radians(swing) + pr)
-            if tgt.y < r['A'].y: tgt.y = r['A'].y          # never below the ground
+            if tgt.y < r['A'].y:
+                # the foot would go into the ground: land it with the leg still straight (swing it forward until the
+                # straight leg just reaches the ground) instead of squashing it, which folded the leg on landing
+                dy = hip.y - r['A'].y; Lc = arm_v.length
+                if Lc > dy:
+                    tgt = Vector((hip.x + math.sqrt(Lc * Lc - dy * dy), r['A'].y))
+                else:
+                    tgt = Vector((tgt.x, r['A'].y))
             lifted = tgt.y - r['A'].y > 0.03
-            r['side'] = 1 if lifted else -1
+            # one bend direction for the whole stomp: flipping it as the foot left or touched the ground made the
+            # leg flick (the jelly look, Ethan 2026-12-17)
+            r['side'] = globals().get('STOMP_SIDE', 1)
             toe = globals().get('STOMP_TOE', -0.2) * min(1, (tgt.y - r['A'].y) / 0.4) if lifted else 0.0
             feet[leg] = (tgt.x - r['A'].x, tgt.y - r['A'].y, toe)
         ex = {'neck': math.radians(nk) * 0.4, 'neck2': math.radians(nk) * 0.35, 'neck3': math.radians(nk) * 0.25, 'head': -math.radians(nk) * 0.3,
