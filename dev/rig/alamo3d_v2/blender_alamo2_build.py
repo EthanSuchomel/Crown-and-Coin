@@ -118,8 +118,8 @@ SPEC = {   # bones, side gate, thigh/upper-arm ellipse centre (x,z) and radii, t
     # v2 model: belly at z 0.95-1.05 over the legs, legs 0.37-0.6 m across, leg centres |y| 0.45-0.69
     'nearHind': (['nThigh', 'nShin', 'nFoot'], (1 - ss(-0.45, -0.3, Y)) * ss(HZ, HZ + 0.25, Z) + (1 - ss(-0.06, 0.0, Y)) * (1 - ss(HZ, HZ + 0.25, Z)), HC, HR, 0.3, (4.7, 5.6, -1.1, -0.2, HZ), 0.55),
     'farHind': (['fThigh', 'fShin', 'fFoot'], ss(0.3, 0.45, Y) * ss(HZ, HZ + 0.25, Z) + ss(0.0, 0.06, Y) * (1 - ss(HZ, HZ + 0.25, Z)), HC, HR, 0.3, (4.7, 5.6, 0.2, 1.1, HZ), 0.55),
-    'nearFront': (['nUp', 'nFore', 'nPaw'], (1 - ss(-0.4, -0.25, Y)) * ss(FZ, FZ + 0.25, Z) + (1 - ss(-0.06, 0.0, Y)) * (1 - ss(FZ, FZ + 0.25, Z)), FC, FR, 0.28, (6.4, 7.25, -0.9, -0.15, FZ), 0.55),
-    'farFront': (['fUp', 'fFore', 'fPaw'], ss(0.25, 0.4, Y) * ss(FZ, FZ + 0.25, Z) + ss(0.0, 0.06, Y) * (1 - ss(FZ, FZ + 0.25, Z)), FC, FR, 0.28, (6.4, 7.25, 0.15, 0.9, FZ), 0.55),
+    'nearFront': (['nUp', 'nFore', 'nPaw'], (1 - ss(-0.4, -0.25, Y)) * ss(FZ, FZ + 0.25, Z) + (1 - ss(-0.06, 0.0, Y)) * (1 - ss(FZ, FZ + 0.25, Z)), FC, FR, 0.28, (6.4, 7.25, -0.9, -0.15, FZ), globals().get('FRONT_RIM', 0.55)),
+    'farFront': (['fUp', 'fFore', 'fPaw'], ss(0.25, 0.4, Y) * ss(FZ, FZ + 0.25, Z) + ss(0.0, 0.06, Y) * (1 - ss(FZ, FZ + 0.25, Z)), FC, FR, 0.28, (6.4, 7.25, 0.15, 0.9, FZ), globals().get('FRONT_RIM', 0.55)),
 }
 SPEC.update(globals().get('SPEC_EDIT', {}))
 # behind the upper arm the belly skin also blends in over a longer stretch: with a short blend it tore into a
@@ -164,10 +164,16 @@ for i in range(n):
         if j > i and rep[j] == j: rep[j] = i
 ed = np.zeros(len(me.edges) * 2, np.int64); me.edges.foreach_get('vertices', ed); ed = ed.reshape(-1, 2)
 E = np.vstack([ed, np.array([[i, rep[i]] for i in range(n) if rep[i] != i]).reshape(-1, 2)])
+# v2: smoothing passes skip the legs below the body, so the knee and ankle keep a sharp bend (LEG_SMOOTH_ZMAX)
+_keep = None
+if globals().get('LEG_SMOOTH_ZMAX'):
+    _legcols = [ix[b] for b in ('nThigh', 'nShin', 'nFoot', 'fThigh', 'fShin', 'fFoot', 'nUp', 'nFore', 'nPaw', 'fUp', 'fFore', 'fPaw')]
+    _keep = (Z < LEG_SMOOTH_ZMAX) & (W[:, _legcols].sum(1) > 0.99); _W0 = W.copy()
 for _ in range(globals().get('SMOOTH', 2)):
     S_ = np.zeros_like(W); cn = np.zeros(n, np.float32)
     np.add.at(S_, E[:, 0], W[E[:, 1]]); np.add.at(S_, E[:, 1], W[E[:, 0]]); np.add.at(cn, E[:, 0], 1); np.add.at(cn, E[:, 1], 1)
     k = cn > 0; W[k] = 0.5 * W[k] + 0.5 * S_[k] / cn[k, None]
+if _keep is not None: W[_keep] = _W0[_keep]
 acc = np.zeros_like(W); cnt = np.zeros(n, np.float32); np.add.at(acc, rep, W); np.add.at(cnt, rep, 1); W = acc[rep] / cnt[rep, None]
 # hind legs never pull on the front legs, neck or tail, and the other way round
 for chain, sel in ((['nThigh', 'nShin', 'nFoot', 'fThigh', 'fShin', 'fFoot'], (X > globals().get('HIND_XMAX', 6.05)) | (X < globals().get('HIND_XMIN', 4.25))),

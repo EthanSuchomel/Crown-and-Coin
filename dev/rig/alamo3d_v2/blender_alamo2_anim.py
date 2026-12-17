@@ -223,6 +223,11 @@ if SWING:
                 bx, bz, pitch, sw, k, swf, kf, nk, tl = [lerp(u, v, t) for u, v in zip(a, b)]
                 break
         pr = math.radians(pitch); cp, sp = math.cos(pr), math.sin(pr)
+        if globals().get('STOMP_AUTO_BZ', True):
+            # the hips ride at the height that keeps the planted hind legs straight (STRAIGHT x their rest length),
+            # so the hind knees never fold as the body rocks back and lunges forward
+            rh = REST_LEG['nearHind']; L = rh['restd'] * STRAIGHT
+            bz = math.sqrt(max(0.0, L * L - (rh['H'].x + bx - rh['A'].x) ** 2)) - (rh['H'].y - rh['A'].y)
         feet = {}
         for leg, swing, share in (('nearFront', sw, k), ('farFront', swf, kf)):
             r = REST_LEG[leg]; v = r['H'] - ROOT
