@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Robot Brawler: 3D test</h1>
-  <p class="lead">Left: the Brawler the game uses now. Right: the frames rendered from your 3D model (both hands palm-and-fingers, legs over the heels), with the same frames as the game: fists up, a 10-frame run, a near-arm punch and a far-arm punch.</p>
+  <p class="lead">Left: the Brawler the game uses now. Right: the frames rendered from your 3D model (both hands palm-and-fingers, legs over the heels), with the game's moves: fists up, a 12-frame athletic run, a near-arm punch and a far-arm punch.</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="stand" aria-pressed="false">Stand</button>
@@ -63,10 +63,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   </div>
   <div class="notes">
     <div class="note"><b>Rig</b><p>Every part of the robot moves as one solid piece and turns about the middle of its ball joint, so nothing bends or stretches like jello.</p></div>
-    <div class="note"><b>Run</b><p>Each foot is placed on the ground and stays planted while the body runs over it: it moves back at exactly the speed the Brawler runs, so its feet don't slide.</p></div>
+    <div class="note"><b>Run</b><p>An athletic run: the body leans forward, both feet leave the ground between steps, the heel kicks up and the knee drives forward, and the arms pump from the shoulders (hand up to the chin, elbow back past the hip) opposite the legs. Each foot lands under the hips and stays planted, so it doesn't slide.</p></div>
     <div class="note"><b>Punches</b><p>Guard: the far fist leads, the near fist at the chin. The near arm throws a hard cross (the chest turns into it); the far arm a quick jab. The middle frame is the hit.</p></div>
   </div>
-  <div class="frames"><h2>All 17 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 17 new Brawler frames in a row: standing, ten running, three near-arm punch and three far-arm punch frames"></div></div>
+  <div class="frames"><h2>All 19 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 19 new Brawler frames in a row: standing, twelve running, three near-arm punch and three far-arm punch frames"></div></div>
 </div>
 <script>
 const OLD=__OLD__, NEW=__NEW__;
@@ -83,12 +83,12 @@ const RUN_PX=0.55;   // run speed in drawn heights per second
 function frameOf(D,t,W,H){
   if(st.mv==='stand') return 0;
   if(st.mv==='run'||st.mv==='across'){
-    if(D.strideFrac){ const odo=t*RUN_PX*H; return 1+Math.floor(odo/(D.strideFrac*W)*10)%10; }   // new: by distance, feet planted
+    if(D.strideFrac){ const odo=t*RUN_PX*H, n=D.runN; return 1+Math.floor(odo/(D.strideFrac*W)*n)%n; }   // new: by distance, feet planted
     return 1+Math.floor(t/0.42*10)%10; }
   // punches: one every second, 0.3 s each (the game's rate and lunge time); 'both' alternates near and far
   const k=Math.floor(t), q=(t-k)/0.3, far=st.mv==='far'||(st.mv==='both'&&k%2===1);
   if(q>=1) return 0;
-  return 11+(far?3:0)+(q<.33?0:q<.66?1:2);
+  return 1+(D.runN||10)+(far?3:0)+(q<.33?0:q<.66?1:2);
 }
 let x0=0;
 function draw(cv,k,D,t){
