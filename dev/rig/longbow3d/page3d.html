@@ -95,7 +95,12 @@ function draw(cv,k,D,t){
   const floor=r.height*0.86; let left=cx-W*D.cx, top=floor-H*D.foot;
   if(D.ground){   // new: its treads' flat bottoms sit on the ground line, the shadow spread under the whole footprint
     const [gx,gy,rx,ry]=D.ground; top=floor-H*gy; left=cx-W*D.cx;
-    g.fillStyle='rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(left+W*gx,floor,W*rx*1.12,Math.max(H*ry*1.25,H*0.03),0,0,Math.PI*2); g.fill(); }
+    // a soft shadow under the whole footprint: centred under both treads, reaching a little past them on every side
+    // (down past the near tread's front corner, the lowest point in the picture), dark in the middle and fading out
+    const sx=left+W*D.shadow[0], sy=floor+H*0.015, rX=W*D.shadow[1]*1.08, rY=Math.max(H*(D.foot-gy+0.035), H*ry*1.6);
+    g.save(); g.translate(sx,sy); g.scale(1,rY/rX); const sg=g.createRadialGradient(0,0,0,0,0,rX);
+    sg.addColorStop(0,'rgba(0,0,0,.42)'); sg.addColorStop(.65,'rgba(0,0,0,.3)'); sg.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=sg; g.beginPath(); g.arc(0,0,rX,0,Math.PI*2); g.fill(); g.restore(); }
   else { g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor,W*0.4,H*0.04,0,0,Math.PI*2); g.fill(); }
   const fr=frameOf(D,t,W,Hd), img=pics[k][st.team];
   if(img.complete) g.drawImage(img,fr*D.fw,0,D.fw,D.fh,left,top,W,H);
