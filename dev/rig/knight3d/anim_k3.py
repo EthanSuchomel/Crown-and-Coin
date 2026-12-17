@@ -77,9 +77,11 @@ def save_npz(path, P0, lab, fr, extra=None):
 CARD_PX = (52, 164); BODY_PX = 180; BODY_H = 0.721; CARD_LIFT = 0         # px above the feet in the drawing (v7b: its bottom-left corner reaches the ground line)
 def card_track(lab, fr):
     u = BODY_H / BODY_PX; w, h = CARD_PX[0] * u, CARD_PX[1] * u; S = lab == 'shield'; C = []
-    for Q, W, T in fr:
-        q = Q[S]; mid = (q.min(0) + q.max(0)) / 2
-        C.append([mid[0], GROUND + CARD_LIFT * u + h / 2, mid[2]])
+    mids = [(Q[S].min(0) + Q[S].max(0)) / 2 for Q, W, T in fr]
+    low = min(m[1] for m in mids[1:9])                                    # v7c: in the march the shield rides up and down
+    for i, mid in enumerate(mids):                                        # with him (his hip bob), from the ground up
+        bob = mid[1] - low if 1 <= i <= 8 else 0.0
+        C.append([mid[0], GROUND + CARD_LIFT * u + h / 2 + bob, mid[2]])
     return np.array(C, np.float32), np.array([w, h], np.float32)
 def hide_part(W, T, names, part):
     k = names.index(part); W = W.copy(); W[:, k] = 0; return W
