@@ -24,7 +24,8 @@ def foot(u):
     td, to = STRIDE * DUTY * 0.22, -STRIDE * DUTY * 0.78             # lands a little ahead of the hip, pushes off further back
     if u < DUTY: return to + (td - to) * (1 - u / DUTY), 0.0, (12 * ((u / DUTY - 0.75) / 0.25) if u / DUTY > 0.75 else 0.0)
     v = (u - DUTY) / (1 - DUTY)
-    keys = [(to, 0.0, 12), (to - 0.03, 0.10, 40), (-0.06, 0.19, 30), (0.06, 0.15, 5), (td + 0.035, 0.07, -8), (td, 0.0, 0)]
+    # v3 (Ethan: "have the feet not go up as high"): heights about 60% of v2's (0.10, 0.19, 0.15, 0.07)
+    keys = [(to, 0.0, 12), (to - 0.025, 0.06, 32), (-0.05, 0.11, 22), (0.05, 0.09, 4), (td + 0.03, 0.04, -6), (td, 0.0, 0)]
     return tuple(catmull(keys, v))
 def run_pose(P, lab, u):
     hip_h = HIP0 - BOB * np.cos(4 * np.pi * (u - DUTY / 2) )           # lowest mid-stance, highest in the air
