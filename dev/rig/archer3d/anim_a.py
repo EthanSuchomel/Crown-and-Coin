@@ -1,0 +1,77 @@
+# Robot Archer animations, the game's 12 frames: 0 standing | 1-8 run | 9 aimed | 10 firing | 11 recoiling.
+# Run: the feet are placed by inverse kinematics while down and move back at one steady speed (STRIDE per cycle), so they
+# don't slide; heel strike, roll, push-off on the toes; in the air the ankle follows a spline. Light forward lean, a bob,
+# hips and chest twisting against each other; the arms carry the cannons forward at the hip and swing a little against
+# the legs. The cannon on each hand is turned to run along its forearm (in the T-pose it sticks out square to it), so
+# the arms read as arm-cannons, as on the drawn Archer.
+import numpy as np
+from rig_a import *
+RUN_N, STRIDE, DUTY = 8, 0.62, 0.40
+HIP0, BOB, LEAN_P, LEAN_C = 0.378, 0.010, 7, 4
+def ik(dz, dy):
+    d = min(np.hypot(dz, dy), L1 + L2 - 1e-4); a = np.degrees(np.arctan2(dz, dy))
+    b1 = np.degrees(np.arccos(np.clip((L1 ** 2 + d ** 2 - L2 ** 2) / (2 * L1 * d), -1, 1)))
+    b2 = np.degrees(np.arccos(np.clip((L2 ** 2 + d ** 2 - L1 ** 2) / (2 * L2 * d), -1, 1)))
+    return a + b1, a - b2
+def legrot(a): return rx(-a)
+def ease(x): x = min(max(x, 0.0), 1.0); return x * x * (3 - 2 * x)
+def catmull(pts, t):
+    P = np.array(pts, float); n = len(P) - 1; x = min(t * n, n - 1e-9); i = int(x); f = x - i
+    p0 = P[max(i - 1, 0)]; p1 = P[i]; p2 = P[i + 1]; p3 = P[min(i + 2, n)]
+    return 0.5 * ((2 * p1) + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f ** 3)
+def pivot_offset(p):
+    r = np.radians(abs(p)); c, s_ = np.cos(r), np.sin(r)
+    if p >= 0: return -TOE * (c - 1) + SOLE * s_, TOE * s_ + SOLE * (c - 1)
+    return HEEL * (c - 1) - SOLE * s_, HEEL * s_ + SOLE * (c - 1)
+def foot(u):
+    td, to = STRIDE * DUTY * 0.30, -STRIDE * DUTY * 0.70
+    if u < DUTY:
+        s = u / DUTY; return to + (td - to) * (1 - s), 0.0, -12 * (1 - ease(s / 0.15)) + 28 * ease((s - 0.55) / 0.45) ** 1.3
+    v = (u - DUTY) / (1 - DUTY)
+    keys = [(to, 0.0, 28), (to - 0.02, 0.05, 34), (-0.06, 0.09, 18), (0.06, 0.075, 0), (td + 0.03, 0.03, -10), (td, 0.0, -12)]
+    return tuple(catmull(keys, v))
+def armdir(fwd, out, s):   # fwd: degrees forward of straight down; out: degrees out to this arm's side
+    f, o = np.radians(fwd), np.radians(out); return np.array([s * np.sin(o), -np.cos(f) * np.cos(o), np.sin(f) * np.cos(o)])
+def arm(Rc, k, ua, fa):
+    """upper arm and forearm by angles (chest frame); the hand turned so the cannon runs along the forearm, its side
+    toward the outside (in the T-pose the forearm points out along x and the cannon along +z)"""
+    s = -1 if k == 'L' else 1; du = Rc @ armdir(*ua, s); df = Rc @ armdir(*fa, s); out = Rc @ np.array([s, 0.0, 0])
+    lat = out - (out @ df) * df
+    if np.linalg.norm(lat) < 1e-3: lat = Rc @ np.array([0, 1.0, 0])
+    return {'ua' + k: align([s, 0, 0], du), 'fa' + k: frame_rot([s, 0, 0], [0, 1, 0], df, Rc @ [0, 1.0, 0] if abs(df @ (Rc @ [0, 1.0, 0])) < 0.95 else Rc @ [0, 0, 1.0]),
+            'ha' + k: frame_rot([0, 0, 1], [s, 0, 0], df, lat)}
+def build(P, lab, feet, hip_h, lean=2, twist=0, arms=None):
+    Rp = ry(twist * 0.4) @ rx(lean * 0.6); Rc = ry(twist) @ rx(lean)
+    R = {'pelvis': Rp, 'chest': Rc, 'head': ry(-twist * 0.3) @ rx(-lean * 0.4)}
+    root_y = GROUND + SOLE + hip_h - J['hipL'][1]
+    for k in 'LR':
+        z, up, pitch = feet[k]; dz, du = pivot_offset(pitch)
+        hipw = np.array([0, root_y, 0]) + PIVOT['pelvis'] + Rp @ (J['hip' + k] - PIVOT['pelvis'])
+        th, sh = ik(z + dz - hipw[2] + J['an' + k][2], hipw[1] - (GROUND + SOLE + up + du))
+        R['th' + k] = legrot(th); R['shin' + k] = legrot(sh); R['ft' + k] = rx(pitch)
+    for k in 'LR': R.update(arm(Rc, k, *arms[k]))
+    return pose(P, lab, R, root=(0, root_y, 0))
+STAND_FEET = {'L': (-0.045, 0, 0), 'R': (0.045, 0, 0)}
+STAND_ARMS = {'L': ((6, 16), (22, 12)), 'R': ((6, 16), (22, 12))}          # arms down, a little out; cannons down and forward
+AIM_FEET = {'L': (-0.10, 0, 0), 'R': (0.08, 0, 0)}
+AIM = {'L': ((84, 4), (90, 0)), 'R': ((34, 10), (96, -14))}                # near arm straight out at the target, far cannon at the chest
+def run(P, lab, u):
+    hip_h = HIP0 - BOB * np.cos(4 * np.pi * (u - DUTY / 2)); sw = np.sin(2 * np.pi * (u - DUTY / 2 + 0.25))
+    feet = {'L': foot(u % 1), 'R': foot((u + 0.5) % 1)}
+    arms = {}
+    for k in 'LR':
+        a = -sw if k == 'L' else sw                                         # +1 = this arm forward
+        ua_f = 10 + 28 * a; arms[k] = ((ua_f + LEAN_P + LEAN_C, 10), (ua_f + 80 + 8 * max(0, -a) + LEAN_P + LEAN_C, -4))
+    return build(P, lab, feet, hip_h, lean=LEAN_P + LEAN_C, twist=-8 * sw, arms=arms)
+def frames(P, lab):
+    F = [build(P, lab, STAND_FEET, 0.392, lean=1, arms=STAND_ARMS)]
+    for i in range(RUN_N): F.append(run(P, lab, i / RUN_N))
+    F.append(build(P, lab, AIM_FEET, 0.385, lean=0, twist=6, arms=AIM))
+    kick = {'L': ((80, 4), (101, 0)), 'R': ((32, 10), (102, -14))}           # the shot kicks the cannons up and back
+    F.append(build(P, lab, AIM_FEET, 0.385, lean=-2, twist=8, arms=kick))
+    back = {'L': ((83, 4), (94, 0)), 'R': ((33, 10), (98, -14))}
+    F.append(build(P, lab, AIM_FEET, 0.385, lean=-1, twist=7, arms=back))
+    return F
+MUZ = {'L': np.array([-0.4665, 0.2434, 0.1036]), 'R': np.array([0.4681, 0.2438, 0.1029])}
+def muzzles(F):
+    return np.array([[(MUZ[k] - PIVOT['ha' + k]) @ W['ha' + k].T + T['ha' + k] for k in 'LR'] for _, W, T in F])

@@ -1,0 +1,116 @@
+<meta charset="utf-8">
+<title>Robot Archer 3D Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+@media (prefers-color-scheme: light){:root{--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:26px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 16px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.bar .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-right:4px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button[aria-pressed="true"]{background:var(--btnOn);color:var(--btnOnInk);border-color:transparent}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.panels{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:980px){.panels{grid-template-columns:1fr 1fr}}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pan h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0;padding:10px 14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.pan h2 b{color:var(--ink)}
+.stage{position:relative;height:340px;overflow:hidden;background:#35632a}
+.stage canvas{display:block;width:100%;height:100%}
+.notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.note b{display:block;margin-bottom:4px}
+.note p{margin:0;color:var(--mute);font-size:14px}
+.frames{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.frames h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0 0 8px;color:var(--mute)}
+.frames .strip{overflow-x:auto;background:#35632a;border-radius:8px;padding:6px}
+.frames img{display:block;height:120px;max-width:none}
+@media (max-width:520px){.stage{height:250px}button{padding:8px 11px}}
+</style>
+<div class="wrap">
+  <h1>Robot Archer: 3D test</h1>
+  <p class="lead">Left: the Archer the game uses now. Right: the frames rendered from your 3D model, with the same 12 frames as the game: standing, an 8-frame run, aimed, and two firing frames. Turned three-quarters toward you and facing right, like the drawn Archer's run.</p>
+  <div class="bar" role="group" aria-label="What it does">
+    <span class="lbl">Move</span>
+    <button data-mv="stand" aria-pressed="false">Stand</button>
+    <button data-mv="run" aria-pressed="false">Run</button>
+    <button data-mv="across" aria-pressed="true">Run across</button>
+    <button data-mv="fire" aria-pressed="false">Fire</button>
+  </div>
+  <div class="bar">
+    <span class="lbl">Team</span>
+    <button data-team="blue" aria-pressed="true">Blue</button>
+    <button data-team="red" aria-pressed="false">Red</button>
+    <span class="sep"></span>
+    <span class="lbl">Size</span>
+    <button data-z="1" aria-pressed="false">Game size</button>
+    <button data-z="2" aria-pressed="true">Big</button>
+    <span class="sep"></span>
+    <span class="lbl">Speed</span>
+    <button data-sp="1" aria-pressed="true">Normal</button>
+    <button data-sp="0.25" aria-pressed="false">Slow</button>
+  </div>
+  <div class="panels">
+    <section class="pan"><h2><b>Now</b>: the game's drawn Archer</h2><div class="stage"><canvas id="cOld"></canvas></div></section>
+    <section class="pan"><h2><b>New</b>: from your 3D model</h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+  </div>
+  <div class="notes">
+    <div class="note"><b>Rig</b><p>Every part moves as one solid piece and turns about its joint, found from the blue joint lights, so nothing bends or stretches. Each hand's cannon is turned to run along the forearm, so the arms read as arm-cannons like the drawn Archer.</p></div>
+    <div class="note"><b>Run</b><p>A light, quick run with a small lean: each foot lands heel first, stays planted while it moves back at running speed (so it doesn't slide), rolls onto the toes and pushes off. The hips and chest twist against each other and the arms carry the cannons forward, swinging against the legs. The frames are picked by distance run.</p></div>
+    <div class="note"><b>Firing</b><p>It aims with the near arm straight out at the target and the far cannon at its chest; the shot kicks both cannons up with a white-hot flash in the team's colour at each muzzle, then they settle back. The laser bolts here leave from the muzzles.</p></div>
+  </div>
+  <div class="frames"><h2>All 12 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 12 new Archer frames in a row: standing, eight running, aimed and two firing frames"></div></div>
+</div>
+<script>
+const OLD=__OLD__, NEW=__NEW__;
+const st={mv:'across',team:'blue',z:2,sp:1};
+const load=u=>{const i=new Image();i.src=u;return i;};
+const pics={old:{},new:{}}; for(const t of ['blue','red']){pics.old[t]=load(OLD[t]);pics.new[t]=load(NEW[t]);}
+document.getElementById('strip').src=NEW.blue;
+function setP(sel,attr,val){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));}
+document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;setP('[data-mv]','mv',st.mv);});
+document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{st.team=b.dataset.team;setP('[data-team]','team',st.team);});
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{st.z=+b.dataset.z;setP('[data-z]','z',b.dataset.z);});
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sp=+b.dataset.sp;setP('[data-sp]','sp',b.dataset.sp);});
+const RUN=0.45, RATE=1.0, LUNGE=0.32, STRIKE=0.14;   // run speed in body heights per second; the game's fire rate and timing
+function frameOf(D,t,W,H){
+  if(st.mv==='stand') return 0;
+  if(st.mv==='run'||st.mv==='across'){
+    if(D.strideFrac){ const odo=t*RUN*H, n=D.runN; return 1+Math.floor(odo/(D.strideFrac*W)*n)%n; }   // new: by distance, feet planted
+    return 1+Math.floor(t/0.62*8)%8; }                                                            // drawn: the game's 0.62 s cycle
+  const q=(t%RATE)-STRIKE; if(t%RATE>=LUNGE) return 1+D.runN;                                   // aimed, as the game
+  return q<0?1+D.runN:q<.07?2+D.runN:q<.15?3+D.runN:1+D.runN;
+}
+function draw(cv,k,D,t){
+  const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  const Hd=(st.z===2?0.62:0.26)*r.height, H=Hd/D.bodyH, W=H/D.ratio;   // same standing height for both
+  let cx=r.width*(st.mv==='fire'?0.3:0.45);
+  if(st.mv==='across'){ const span=r.width+W; cx=((t*RUN*Hd)%span)-W/2; }
+  const floor=r.height*0.86; let left=cx-W*D.cx, top=floor-H*D.foot;
+  if(D.ground){   // new: its treads' flat bottoms sit on the ground line, the shadow spread under the whole footprint
+    const [gx,gy,rx,ry]=D.ground; top=floor-H*gy; left=cx-W*D.cx;
+    // a soft shadow under the whole footprint: centred under both treads, reaching a little past them on every side
+    // (down past the near tread's front corner, the lowest point in the picture), dark in the middle and fading out
+    const sx=left+W*D.shadow[0], sy=floor+H*0.015, rX=W*D.shadow[1]*1.08, rY=Math.max(H*(D.foot-gy+0.035), H*ry*1.6);
+    g.save(); g.translate(sx,sy); g.scale(1,rY/rX); const sg=g.createRadialGradient(0,0,0,0,0,rX);
+    sg.addColorStop(0,'rgba(0,0,0,.42)'); sg.addColorStop(.65,'rgba(0,0,0,.3)'); sg.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=sg; g.beginPath(); g.arc(0,0,rX,0,Math.PI*2); g.fill(); g.restore(); }
+  else { g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor,W*0.4,H*0.04,0,0,Math.PI*2); g.fill(); }
+  const fr=frameOf(D,t,W,Hd), img=pics[k][st.team];
+  if(img.complete) g.drawImage(img,fr*D.fw,0,D.fw,D.fh,left,top,W,H);
+  if(st.mv==='fire'){   // the game's lasers: a short glowing bolt from each muzzle, in the team's colour
+    const q=(t%RATE)-STRIKE; if(q>=0&&q<0.45){ const col=st.team==='blue'?'90,200,255':'255,110,80';
+      for(const m of D.muzzles){ const x=left+m[0]*W+q*r.width*2.2, y=top+m[1]*H, L=Hd*0.35;
+        g.save(); g.shadowColor=`rgba(${col},.9)`; g.shadowBlur=8; g.strokeStyle=`rgba(${col},.95)`; g.lineWidth=Math.max(2,Hd*0.025); g.lineCap='round';
+        g.beginPath(); g.moveTo(x,y); g.lineTo(x+L,y); g.stroke(); g.strokeStyle='rgba(240,250,255,.95)'; g.lineWidth=Math.max(1,Hd*0.01); g.stroke(); g.restore(); } } }
+}
+const cOld=document.getElementById('cOld'), cNew=document.getElementById('cNew'); let T=0, last=performance.now();
+function loop(now){ T+=(now-last)/1000*st.sp; last=now; draw(cOld,'old',OLD,T); draw(cNew,'new',NEW,T); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
