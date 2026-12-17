@@ -16,6 +16,6 @@ OLD = {t: {'body': url(f'old/laser_tank_body_{t}.png', False), 'cannon': url(f'o
 OLD.update({'fw': 330, 'fh': 204, 'ratio': 204 / 330, 'pivot': [0.2042, 0.2623], 'muzzle': [0.8865, 0.3088], 'cycle': 0.9, 'k': 1.0, 'foot': ofoot / 204})
 NEW = {t: {'body': url(f'{PX}/ltank_body_{t}.png'), 'cannon': url(f'{PX}/ltank_cannon_{t}.png')} for t in ('blue', 'red')}
 k = (ow / 330) / (nw / fw)   # same tank length on screen as the old one
-NEW.update({'idleN': M['cannonFrames']['idle'], 'fireN': M['cannonFrames']['fire'], 'fw': fw, 'fh': fh, 'ratio': fh / fw, 'pivot': M['pivot'], 'muzzle': M['muzzle'], 'cycle': 0.9, 'k': round(k, 4), 'foot': nfoot / fh})
+NEW.update({'link': round(1.08 * np.cos(np.radians(20)) * 75 / 2 / fw, 5), 'idleN': M['cannonFrames']['idle'], 'fireN': M['cannonFrames']['fire'], 'fw': fw, 'fh': fh, 'ratio': fh / fw, 'pivot': M['pivot'], 'muzzle': M['muzzle'], 'cycle': 0.9, 'k': round(k, 4), 'foot': nfoot / fh})
 page = open('page3d.html').read().replace('__OLD__', json.dumps(OLD)).replace('__NEW__', json.dumps(NEW))
 open(OUT, 'w').write(page); print(OUT, len(page) // 1024, 'KB', 'k', round(k, 3), 'foot', NEW['foot'], OLD['foot'])

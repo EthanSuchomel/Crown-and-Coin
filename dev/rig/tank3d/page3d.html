@@ -57,7 +57,7 @@ input[type=range]{width:160px;accent-color:var(--gold)}
     <section class="pan"><h2><b>New</b>: from your 3D model</h2><div class="stage"><canvas id="cNew"></canvas></div></section>
   </div>
   <div class="notes">
-    <div class="note"><b>Treads</b><p>The top and bottom runs of the track slide one link per cycle (6 frames), the top forward and the bottom back, like a real track. The pads round the wheels stay as you modelled them.</p></div>
+    <div class="note"><b>Treads</b><p>The top and bottom runs of the track slide one link per cycle (6 frames), the top forward and the bottom back, like a real track. The new tank's tracks move at exactly the speed it drives, one link per link-length travelled, so the bottom of the track stays still on the ground. The pads round the wheels stay as you modelled them.</p></div>
     <div class="note"><b>Glass cannon</b><p>The cone and the orb are see-through glass with bright edges and highlights; a glowing energy core runs down the middle into a ball of energy inside the orb. It's still its own layer, so the game keeps turning it up to 22&deg; either way to aim.</p></div><div class="note"><b>Electricity</b><p>Real 3D lightning, new every frame: a few thin arcs crackle between the rings and over the glass all the time (8 frames). While the beam fires there are many thick arcs, sparks off the orb and a blazing orb (6 frames).</p></div>
     <div class="note"><b>Colours match the original</b><p>The 3D tank's light and dark are remapped to match the drawn tank's: near-black panels with crisp grey-blue edges.</p></div><div class="note"><b>Team colours</b><p>Your model's glow is red, so that's Red's tank as modelled. Blue's has the glow switched to blue.</p></div>
   </div>
@@ -69,6 +69,7 @@ const load=u=>{const i=new Image();i.src=u;return i;};
 const pics={};
 for(const [k,D] of [['old',OLD],['new',NEW]]){ pics[k]={}; for(const t of ['blue','red']) pics[k][t]={body:load(D[t].body),cannon:load(D[t].cannon),treads:D[t].treads?load(D[t].treads):null}; }
 const TEAMC={blue:'#4fb4ff',red:'#ff5a3c'};
+const SPEED=0.12;   // stage widths per second, for Drive across (and the tread speed for Drive)
 function setP(sel,attr,val){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));}
 document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;setP('[data-mv]','mv',st.mv);});
 document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{st.team=b.dataset.team;setP('[data-team]','team',st.team);});
@@ -85,7 +86,10 @@ function draw(cv,k,D,t,x){
   // shadow
   g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(left+W*0.5,top+H*D.foot,W*0.47,H*0.07,0,0,Math.PI*2); g.fill();
   const driving=st.mv!=='stand';
-  const fr=driving?1+Math.floor(t/D.cycle*6)%6:0;
+  // new tank: the tread frame comes from the distance driven, one link (6 frames) per link-length travelled, so the bottom of
+  // the track stays put on the ground (Ethan: "have the tracks move at the same speed the tank goes across the screen")
+  const odo=t*SPEED*r.width;   // px driven (Drive in place: as if at the same speed)
+  const fr=!driving?0:D.link?1+Math.floor(odo/(D.link*W)*6)%6:1+Math.floor(t/D.cycle*6)%6;
   if(P.body.complete) g.drawImage(P.body,fr*D.fw,0,D.fw,D.fh,left,top,W,H);
   const aim=st.sweep?Math.sin(t*1.4)*22:st.aim;   // degrees, + aims down (screen y grows downward), like the game
   const cf=D.idleN?(st.fire?D.idleN+Math.floor(t*14)%D.fireN:Math.floor(t*12)%D.idleN):(st.fire?1+Math.floor(t*14)%3:0);   // new: electricity crackles all the time
@@ -105,7 +109,7 @@ function draw(cv,k,D,t,x){
 }
 const cOld=document.getElementById('cOld'), cNew=document.getElementById('cNew'); let t0=performance.now();
 function loop(now){ const t=(now-t0)/1000; let x=0.5;
-  if(st.mv==='across'){ x=-0.35+((t*0.18)%1.7); }
+  if(st.mv==='across'){ x=-0.35+((t*SPEED)%1.7); }
   draw(cOld,'old',OLD,t,x); draw(cNew,'new',NEW,t,x); requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 </script>
