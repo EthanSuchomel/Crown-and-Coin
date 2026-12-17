@@ -6,8 +6,13 @@ import bpy, os, numpy as np
 from mathutils import Matrix
 SRC = globals().get('SRC', r'C:\Users\ethan\Documents\CrownAndCoin-Godot\art3d\alamosaurus3d_v2\src')
 GLB = globals().get('GLB', 'alamo2_hi3d.glb'); OUTBLEND = globals().get('OUTBLEND', 'alamo2_rigged.blend')
-bpy.ops.wm.read_homefile(use_empty=True)
-sc = bpy.context.scene; sc.name = 'Alamo3D'
+# start clean without reloading the file (reloading drops the Blender MCP connection)
+sc = bpy.data.scenes.get('Alamo3D') or bpy.data.scenes.new('Alamo3D'); bpy.context.window.scene = sc
+for s_ in list(bpy.data.scenes):
+    if s_ is not sc: bpy.data.scenes.remove(s_)
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.armatures, bpy.data.actions, bpy.data.cameras):
+    for d in list(coll): coll.remove(d)
 bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, GLB))
 meshes = [o for o in sc.objects if o.type == 'MESH']
 for o in sc.objects: o.select_set(False)
@@ -30,7 +35,7 @@ head_pos = co[top, L].mean() > (co[:, L].min() + co[:, L].max()) / 2
 # rotate about Z so the head points +X
 ang = {(0, True): 0, (0, False): 180, (1, True): -90, (1, False): 90}[(L, bool(head_pos))]
 me.transform(Matrix.Rotation(np.radians(ang), 4, 'Z'))
-me.vertices.foreach_get('co', co)
+co = np.zeros(n * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
 mn, mx = co.min(0), co.max(0); s = 9.0 / (mx[0] - mn[0])
 co = (co - [mn[0], (mn[1] + mx[1]) / 2, mn[2]]) * s
 me.vertices.foreach_set('co', co.ravel()); me.update()
