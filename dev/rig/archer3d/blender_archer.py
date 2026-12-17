@@ -64,6 +64,8 @@ sc.render.engine = 'BLENDER_EEVEE'; sc.render.film_transparent = True; sc.view_s
 sc.render.resolution_x, sc.render.resolution_y = RES; sc.render.resolution_percentage = 100; sc.render.filter_size = 1.5
 sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
 bpy.context.view_layer.update(); probes = []
+if globals().get('REST'):   # the model exactly as imported (no rig, no pose): Blender's own picture of it, for comparing
+    sc.render.filepath = os.path.join(OUT, f'{PFX}model_rest.png'); bpy.ops.render.render(write_still=True)
 for f in range(W.shape[0]):
     out = np.empty_like(G)
     for k in range(W.shape[1]):
