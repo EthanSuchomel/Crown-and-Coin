@@ -18,13 +18,26 @@ for y in range(H):
         while x > 0 and a[x - 1]: x -= 1
         best = max(best, x)
     left[y] = best
-left[(np.arange(H) < 92)] = 159                     # the top: the shield's raised back edge starts at x 159
+left[(np.arange(H) < 92)] = 159                     # the top rows (cut back below to the top edge's line)
+last = max(y for y in range(H) if left[y] >= 0)
+left[last + 1:] = left[last]                        # v7b: the bottom rows too (the bottom-left corner runs to the frame's edge)
 out = np.zeros((H, W, 4), np.uint8)
 for y in range(60, H):
     if left[y] < 0: continue
     for x in range(left[y], 216):
         v, c = np.unique(F[:, y, x], axis=0, return_counts=True); p = v[c.argmax()]
         if p[3] > 0: out[y, x] = p
+# v7b (Ethan: "remove the weird little tab thing from the top of the shield"): the raised piece above the top-left corner
+# (x 159-177) goes; the top edge there follows the line of the top edge to its right, with the dark outline along it
+top = lambda x: int(np.nonzero(out[:, x, 3] > 0)[0].min())
+xs_ = np.arange(178, 196); k, b = np.polyfit(xs_, [top(x) for x in xs_], 1); ink = out[top(185), 185].copy()
+for x in range(150, 178):
+    e = int(round(k * x + b)); out[:e, x] = 0
+    if out[e, x, 3] > 0: out[e, x] = ink
+# and anything of the knight (fist, sword guard) left of the shield's dark left outline goes
+for y in range(H):
+    row = out[y, 159:166].astype(int); dark = np.nonzero((row[:, 3] > 0) & (row[:, :3].sum(1) < 70))[0]
+    if len(dark): out[y, 159:159 + dark[0]] = 0
 ys, xs = np.nonzero(out[..., 3]); box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
 Image.fromarray(out[box[1]:box[3], box[0]:box[2]]).save(OUT)
 print({'box_in_frame': [int(b) for b in box], 'size': [int(box[2] - box[0]), int(box[3] - box[1])], 'frame': [FW, H]})

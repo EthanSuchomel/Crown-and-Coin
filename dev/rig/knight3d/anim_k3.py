@@ -74,7 +74,7 @@ def save_npz(path, P0, lab, fr, extra=None):
 # v7 (Ethan: "take the shield from the original and use it in the 3d model"): the drawn shield, cut from the game's sprite
 # (drawn_shield.png, 52x163 px of a 258x243 frame where the Knight stands 180 px), goes on a flat card facing the camera
 # where the 3D shield was; the model's own shield panel is collapsed away. Sizes from the drawing at 0.721 / 180 units/px.
-CARD_PX = (52, 163); BODY_PX = 180; BODY_H = 0.721; CARD_LIFT = 6         # px above the feet in the drawing
+CARD_PX = (52, 164); BODY_PX = 180; BODY_H = 0.721; CARD_LIFT = 0         # px above the feet in the drawing (v7b: its bottom-left corner reaches the ground line)
 def card_track(lab, fr):
     u = BODY_H / BODY_PX; w, h = CARD_PX[0] * u, CARD_PX[1] * u; S = lab == 'shield'; C = []
     for Q, W, T in fr:

@@ -42,6 +42,10 @@ sc.render.engine = 'BLENDER_EEVEE'; sc.render.film_transparent = True; sc.view_s
 sc.render.resolution_x, sc.render.resolution_y = RES; sc.render.resolution_percentage = 100; sc.render.filter_size = 1.5
 sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
 HIDE = set(int(k) for k in D['hide']) if 'hide' in D else set()   # parts collapsed to a point (v7: the model's own shield)
+NAMES = [str(n) for n in D['names']] if 'names' in D else []
+MASK_HIDE = set(NAMES.index(n) for n in globals().get('MASK_HIDE', []))   # v7b: parts left out of a pass (collapsed at their own
+                                                                  # joint): the mask pass leaves out the legs, so the drawn shield
+                                                                  # is pasted over both legs (they march behind it)
 HIDE_TO = int(D['hide_to']) if 'hide_to' in D else None           # ...at this part's joint (the far elbow, behind the card), so
                                                                   # triangles shared with the hand don't streak across the card
 card = None
@@ -72,7 +76,7 @@ for f in range(W.shape[0]):
     out = np.empty_like(G)
     for k in range(W.shape[1]):
         m = lab == k
-        if m.any(): out[m] = T[f, k if HIDE_TO is None else HIDE_TO] if k in HIDE else (G[m] - piv[k]) @ W[f, k].T + T[f, k]
+        if m.any(): out[m] = T[f, k] if k in MASK_HIDE else T[f, k if HIDE_TO is None else HIDE_TO] if k in HIDE else (G[m] - piv[k]) @ W[f, k].T + T[f, k]
     B = np.stack([out[:, 0], -out[:, 2], out[:, 1]], 1).astype(np.float32)
     me.vertices.foreach_set('co', B.ravel()); me.update()
     if card is not None:
