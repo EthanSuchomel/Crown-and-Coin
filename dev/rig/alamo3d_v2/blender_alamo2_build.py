@@ -144,7 +144,14 @@ for leg, (chain, side, c, r, tube, box_, rim) in SPEC.items():
     x0, x1, y0, y1, ztop = box_
     box = (1 - ss(ztop, ztop + 0.25, Z)) * ss(x0 - 0.15, x0, X) * (1 - ss(x1, x1 + 0.15, X)) * ss(y0 - 0.1, y0, Y) * (1 - ss(y1, y1 + 0.1, Y))
     share = np.maximum(share, box)
-    lw = 1 / (dd ** 4 + 1e-4); lw /= lw.sum(1, keepdims=True)
+    # v2: each point of a leg follows its NEAREST bone, with only a short blend (LEG_TAU m) at the knee and ankle, so the
+    # pillar legs move as solid pieces. The old inverse-distance blend spread each joint's bend along the whole leg
+    # and the legs wobbled like jelly (Ethan 2026-12-17)
+    TAU = globals().get('LEG_TAU', None)
+    if TAU:
+        lw = np.exp(-(dd - dd.min(1, keepdims=True)) / TAU); lw /= lw.sum(1, keepdims=True)
+    else:
+        lw = 1 / (dd ** 4 + 1e-4); lw /= lw.sum(1, keepdims=True)
     cols = [ix[b] for b in chain]
     W *= (1 - share[:, None]); W[:, cols] += lw * share[:, None]; shares[leg] = share
 kd = kdtree.KDTree(n)

@@ -209,23 +209,53 @@ KEYS = globals().get('STOMP_KEYS', [
     (16, 0.25, -0.1, -2.5, 0.85, 0.0, -7, 4),    # hold
     (20, 0.12, -0.04, -1, 0.4, 0.35, -2, 1),    # step the foot back
     (24, 0, 0, 0, 0, 0, 0, 0)])
-NF = KEYS[-1][0]
-for i in range(NF + 1):
-    for (f0, *a), (f1, *b) in zip(KEYS, KEYS[1:]):
-        if f0 <= i <= f1:
-            t = (i - f0) / max(1, f1 - f0); t = t * t * (3 - 2 * t)
-            bx, bz, pitch, fx, fz, nk, tl = [lerp(u, v, t) for u, v in zip(a, b)]
-            break
-    toe = -0.5 * min(1, fz / 0.6) if fz > 0 else 0.0          # the foot hangs as it lifts and lands flat
-    # lifted, the elbow bends forward (upper arm swung forward and up, the foot hanging below it); folded back it hid
-    # the foot under the shoulder. With the foot down the leg is straight, so the switch doesn't show.
-    REST_LEG['nearFront']['side'] = 1 if fz > 0.02 else -1
-    REST_LEG['farFront']['side'] = 1 if fz * 0.45 > 0.02 else -1
-    ex = {'neck': math.radians(nk) * 0.4, 'neck2': math.radians(nk) * 0.35, 'neck3': math.radians(nk) * 0.25, 'head': -math.radians(nk) * 0.3,
-          'tail1': math.radians(tl) * 0.4, 'tail2': math.radians(tl) * 0.6, 'tail3': math.radians(tl) * 0.8, 'tail4': math.radians(tl)}
-    # it rears: the far front foot comes up too (less), and both slam down together
-    pose((bx, bz, math.radians(pitch)), {'nearFront': (fx, fz, toe), 'farFront': (fx * 0.55, fz * 0.45, toe * 0.6)}, ex)
-    key(i + 1)
+SWING = globals().get('STOMP_SWING')
+if SWING:
+    # v2 stomp (Ethan 2026-12-17: the old one "looks goofy and turns the legs into jello"): the body rears up on its
+    # hind legs (pitch about the hips) and each front leg swings forward from the shoulder as one near-straight column
+    # (only a small bend at the elbow), then both slam down ahead. Each key: frame, body dx, dz, pitch (deg), near arm
+    # swing (deg forward), its length share (1 = straight), far arm swing, its share, neck (deg), tail (deg)
+    NF = SWING[-1][0]
+    for i in range(NF + 1):
+        for (f0, *a), (f1, *b) in zip(SWING, SWING[1:]):
+            if f0 <= i <= f1:
+                t = (i - f0) / max(1, f1 - f0); t = t * t * (3 - 2 * t)
+                bx, bz, pitch, sw, k, swf, kf, nk, tl = [lerp(u, v, t) for u, v in zip(a, b)]
+                break
+        pr = math.radians(pitch); cp, sp = math.cos(pr), math.sin(pr)
+        feet = {}
+        for leg, swing, share in (('nearFront', sw, k), ('farFront', swf, kf)):
+            r = REST_LEG[leg]; v = r['H'] - ROOT
+            hip = ROOT + Vector((v.x * cp - v.y * sp + bx, v.x * sp + v.y * cp + bz))
+            arm_v = (r['A'] - r['H']) * share
+            tgt = hip + rot2(arm_v, math.radians(swing) + pr)
+            if tgt.y < r['A'].y: tgt.y = r['A'].y          # never below the ground
+            lifted = tgt.y - r['A'].y > 0.03
+            r['side'] = 1 if lifted else -1
+            toe = globals().get('STOMP_TOE', -0.2) * min(1, (tgt.y - r['A'].y) / 0.4) if lifted else 0.0
+            feet[leg] = (tgt.x - r['A'].x, tgt.y - r['A'].y, toe)
+        ex = {'neck': math.radians(nk) * 0.4, 'neck2': math.radians(nk) * 0.35, 'neck3': math.radians(nk) * 0.25, 'head': -math.radians(nk) * 0.3,
+              'tail1': math.radians(tl) * 0.4, 'tail2': math.radians(tl) * 0.6, 'tail3': math.radians(tl) * 0.8, 'tail4': math.radians(tl)}
+        pose((bx, bz, pr), feet, ex)
+        key(i + 1)
+else:
+ NF = KEYS[-1][0]
+ for i in range(NF + 1):
+     for (f0, *a), (f1, *b) in zip(KEYS, KEYS[1:]):
+         if f0 <= i <= f1:
+             t = (i - f0) / max(1, f1 - f0); t = t * t * (3 - 2 * t)
+             bx, bz, pitch, fx, fz, nk, tl = [lerp(u, v, t) for u, v in zip(a, b)]
+             break
+     toe = -0.5 * min(1, fz / 0.6) if fz > 0 else 0.0          # the foot hangs as it lifts and lands flat
+     # lifted, the elbow bends forward (upper arm swung forward and up, the foot hanging below it); folded back it hid
+     # the foot under the shoulder. With the foot down the leg is straight, so the switch doesn't show.
+     REST_LEG['nearFront']['side'] = 1 if fz > 0.02 else -1
+     REST_LEG['farFront']['side'] = 1 if fz * 0.45 > 0.02 else -1
+     ex = {'neck': math.radians(nk) * 0.4, 'neck2': math.radians(nk) * 0.35, 'neck3': math.radians(nk) * 0.25, 'head': -math.radians(nk) * 0.3,
+           'tail1': math.radians(tl) * 0.4, 'tail2': math.radians(tl) * 0.6, 'tail3': math.radians(tl) * 0.8, 'tail4': math.radians(tl)}
+     # it rears: the far front foot comes up too (less), and both slam down together
+     pose((bx, bz, math.radians(pitch)), {'nearFront': (fx, fz, toe), 'farFront': (fx * 0.55, fz * 0.45, toe * 0.6)}, ex)
+     key(i + 1)
 
 REST_LEG['nearFront']['side'] = -1; REST_LEG['farFront']['side'] = -1
 # hit: knocked back a little, the neck whips back and recovers
