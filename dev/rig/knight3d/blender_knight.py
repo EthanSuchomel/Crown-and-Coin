@@ -41,13 +41,44 @@ cam.rotation_euler = (TARGET - cam.location).to_track_quat('-Z', 'Y').to_euler()
 sc.render.engine = 'BLENDER_EEVEE'; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'
 sc.render.resolution_x, sc.render.resolution_y = RES; sc.render.resolution_percentage = 100; sc.render.filter_size = 1.5
 sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
+HIDE = set(int(k) for k in D['hide']) if 'hide' in D else set()   # parts collapsed to a point (v7: the model's own shield)
+HIDE_TO = int(D['hide_to']) if 'hide_to' in D else None           # ...at this part's joint (the far elbow, behind the card), so
+                                                                  # triangles shared with the hand don't streak across the card
+card = None
+if 'card_c' in D:   # v7: the drawn shield on a flat card facing the camera (drawn_shield.png beside this script)
+    cw, ch = [float(v) for v in D['card_size']]; bpy.context.view_layer.update()
+    rgt = cam.matrix_world.to_3x3() @ Vector((1, 0, 0)); upv = cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
+    cm = bpy.data.meshes.new('ShieldCard'); cm.from_pydata([(0, 0, 0)] * 4, [], [(0, 1, 2, 3)]); cm.update()
+    uvl = cm.uv_layers.new(); 
+    for li, uv in enumerate([(0, 0), (1, 0), (1, 1), (0, 1)]): uvl.data[li].uv = uv
+    card = bpy.data.objects.new('ShieldCard', cm); sc.collection.objects.link(card)
+    sm = bpy.data.materials.new('drawn_shield'); sm.use_nodes = True; snt = sm.node_tree; snt.nodes.clear()
+    so = snt.nodes.new('ShaderNodeOutputMaterial'); se = snt.nodes.new('ShaderNodeEmission'); st = snt.nodes.new('ShaderNodeTexImage')
+    sx = snt.nodes.new('ShaderNodeBsdfTransparent'); mx = snt.nodes.new('ShaderNodeMixShader')
+    st.image = bpy.data.images.load(os.path.join(SRC, 'drawn_shield.png')); st.interpolation = 'Linear'; st.extension = 'CLIP'
+    snt.links.new(st.outputs['Color'], se.inputs['Color']); snt.links.new(st.outputs['Alpha'], mx.inputs[0])
+    snt.links.new(sx.outputs[0], mx.inputs[1]); snt.links.new(se.outputs[0], mx.inputs[2]); snt.links.new(mx.outputs[0], so.inputs['Surface'])
+    CARD_MODE = globals().get('CARD_MODE', 'tex')   # 'tex': the drawing | 'mask': flat pure green where the drawing is (for
+    if CARD_MODE == 'mask':                          # pasting the drawn pixels in post, 1:1) | 'off': not rendered
+        for l_ in list(se.inputs['Color'].links): snt.links.remove(l_)
+        for l_ in list(mx.inputs[0].links): snt.links.remove(l_)
+        se.inputs['Color'].default_value = (0, 1, 0, 1); gt = snt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'
+        gt.inputs[1].default_value = 0.5; snt.links.new(st.outputs['Alpha'], gt.inputs[0]); snt.links.new(gt.outputs[0], mx.inputs[0])
+    card.hide_render = CARD_MODE == 'off'
+    try: sm.surface_render_method = 'BLENDED'
+    except Exception: pass
+    cm.materials.append(sm)
 for f in range(W.shape[0]):
     out = np.empty_like(G)
     for k in range(W.shape[1]):
         m = lab == k
-        if m.any(): out[m] = (G[m] - piv[k]) @ W[f, k].T + T[f, k]
+        if m.any(): out[m] = T[f, k if HIDE_TO is None else HIDE_TO] if k in HIDE else (G[m] - piv[k]) @ W[f, k].T + T[f, k]
     B = np.stack([out[:, 0], -out[:, 2], out[:, 1]], 1).astype(np.float32)
     me.vertices.foreach_set('co', B.ravel()); me.update()
+    if card is not None:
+        g = D['card_c'][f]; c = Vector((float(g[0]), -float(g[2]), float(g[1])))
+        for vi, (a, b) in enumerate([(-1, -1), (1, -1), (1, 1), (-1, 1)]): card.data.vertices[vi].co = c + rgt * (a * cw / 2) + upv * (b * ch / 2)
+        card.data.update()
     sc.render.filepath = os.path.join(OUT, f'{PFX}f_{f:02d}.png'); bpy.ops.render.render(write_still=True)
 me.vertices.foreach_set('co', co.ravel()); me.update()
 result = {'frames': int(W.shape[0]), 'out': OUT}

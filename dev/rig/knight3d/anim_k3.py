@@ -63,11 +63,23 @@ def frames(P, lab):
     out.append(build(P, lab, STANCE, 0.286, root_z=0.016, lean=6, twist=-6, sword_pose=((78, 2), (94, 0), bladedir(114))))
     out.append(build(P, lab, STANCE, 0.282, root_z=0.022, lean=8, twist=-8, sword_pose=((48, 2), (70, 0), bladedir(132))))
     return out
-def save_npz(path, P0, lab, fr):
+def save_npz(path, P0, lab, fr, extra=None):
     from shield_fix import shield_offsets, shield_dx
     names = list(ORDER); li = np.array([names.index(p) for p in lab], np.uint8)
     W = np.array([[f[1][p] for p in names] for f in fr], np.float32); T = np.array([[f[2][p] for p in names] for f in fr], np.float32)
     piv = np.array([PIVOT[p] for p in names], np.float32); dy = shield_offsets(P0, lab); dx = shield_dx(P0, lab)
     idx = np.nonzero((dy != 0) | (dx != 0))[0]
     np.savez_compressed(path, lab=li, W=W, T=T, piv=piv, names=np.array(names), fix_idx=idx.astype(np.int32),
-                        fix_dy=dy[idx].astype(np.float32), fix_dx=dx[idx].astype(np.float32))
+                        fix_dy=dy[idx].astype(np.float32), fix_dx=dx[idx].astype(np.float32), **(extra or {}))
+# v7 (Ethan: "take the shield from the original and use it in the 3d model"): the drawn shield, cut from the game's sprite
+# (drawn_shield.png, 52x163 px of a 258x243 frame where the Knight stands 180 px), goes on a flat card facing the camera
+# where the 3D shield was; the model's own shield panel is collapsed away. Sizes from the drawing at 0.721 / 180 units/px.
+CARD_PX = (52, 163); BODY_PX = 180; BODY_H = 0.721; CARD_LIFT = 6         # px above the feet in the drawing
+def card_track(lab, fr):
+    u = BODY_H / BODY_PX; w, h = CARD_PX[0] * u, CARD_PX[1] * u; S = lab == 'shield'; C = []
+    for Q, W, T in fr:
+        q = Q[S]; mid = (q.min(0) + q.max(0)) / 2
+        C.append([mid[0], GROUND + CARD_LIFT * u + h / 2, mid[2]])
+    return np.array(C, np.float32), np.array([w, h], np.float32)
+def hide_part(W, T, names, part):
+    k = names.index(part); W = W.copy(); W[:, k] = 0; return W
