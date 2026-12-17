@@ -32,7 +32,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Alamosaurus: 3D test</h1>
-  <p class="lead">Left: the Alamosaurus picture the game uses right now (not changed yet; in the game its legs are separate pieces that swing). Right: frames rendered in Blender from your 3D model with the tail straightened and scales added, with a skeleton and animations, drawn with crisp pixels and the sprites' dark outline. Pick a move to compare.</p>
+  <p class="lead">Left: the Alamosaurus picture the game uses right now (not changed yet; in the game its legs are separate pieces that swing). Right: frames rendered in Blender from your 3D model (its own texture) with the tail straightened, with a skeleton and animations, drawn with crisp pixels and the sprites' dark outline. Pick a move to compare.</p>
   <div class="bar" role="group" aria-label="Move">
     <span class="lbl">Move</span>
     <button data-a="idle" aria-pressed="true">Idle</button>
@@ -55,7 +55,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <div class="note"><b>Nothing to cut out</b><p>The legs are part of a solid model, so when one swings there is real body behind it. No gaps, no patched skin.</p></div>
     <div class="note"><b>Pillar legs</b><p>Each planted leg stays straight and the body rises over it, like an elephant. All four feet step the same distance, a quarter step apart, and stay planted as it walks across.</p></div>
     <div class="note"><b>Stomp</b><p>It rocks back onto its hind legs and rears, lifting the near front foot high (the far one partway) with the neck raised, then slams both down as the body lunges forward and the neck swings down.</p></div>
-    <div class="note"><b>Straight tail, scaly skin</b><p>The hooked tail tip is unrolled straight and centred. A 3D scale pattern is baked into the skin so the scales run across the texture's seams. Rendered at game size with crisp pixels and the sprites' dark outline.</p></div>
+    <div class="note"><b>Straight tail</b><p>The hooked tail tip is unrolled straight and centred. The skin is the model's own texture. Rendered at game size with crisp pixels and the sprites' dark outline.</p></div>
   </div>
 </div>
 <script>
