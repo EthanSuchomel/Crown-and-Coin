@@ -7,7 +7,7 @@ sc = bpy.data.scenes['Alamo3D']; bpy.context.window.scene = sc; arm = sc.objects
 # rendered straight at game size with the texture's pixels kept crisp (no blur from scaling down), using the
 # re-themed texture (tex/retheme.py): Ethan found the first version soft and off theme next to the game art
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 953, 600, globals().get('PCT', 45)
-sc.render.filter_size = 0.7; sc.render.use_freestyle = False
+sc.render.filter_size = globals().get('FILTER', 0.7); sc.render.use_freestyle = False
 # camera: side-on, turned 8 deg toward the head, looking down PITCH deg (Ethan 2026-12-15: less from above; was 12)
 import math
 from mathutils import Vector, Euler
@@ -23,7 +23,7 @@ _tex = globals().get('TEX', r'C:\Users\ethan\Documents\CrownAndCoin-Godot\art3d\
 if _tex:
     _im = next((i for i in bpy.data.images if i.filepath and bpy.path.abspath(i.filepath).lower() == _tex.lower()), None) or bpy.data.images.load(_tex)
     _tn.image = _im
-_tn.interpolation = 'Closest'
+_tn.interpolation = globals().get('TEXINTERP', 'Closest')   # v2 (Ethan 2026-12-17 'not as pixelated'): Cubic + a 2x render scaled down
 VER = globals().get('VER', 'v1_'); PFX = globals().get('PFX', 'al_')
 ACTS = globals().get('ACTS', [('walk', list(range(1, 25))), ('idle', list(range(1, 37, 2))), ('attack', list(range(1, 26))), ('hit', list(range(1, 14)))])
 def use(name):
