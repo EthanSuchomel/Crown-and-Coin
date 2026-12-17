@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Robot Knight: 3D test</h1>
-  <p class="lead">Left: the Knight the game uses now. Right: the frames rendered from your 3D model, with the same frames as the game: standing guard, an 8-frame march, and the sword cut (wind-up, the hit, follow-through). Posed to match the drawn Knight: the shield is the drawn Knight's own shield, pixel for pixel, held in his far hand out in front close to his body; sword in his near hand, fist in front of his chest just behind the shield's edge, blade straight up; wide stance with the shield-side foot forward.</p>
+  <p class="lead">Left: the Knight the game uses now. Right: the frames rendered from your 3D model, with the same frames as the game: standing guard, an 8-frame march, and the sword cut (a smooth 9-frame swing from his guard, up over his head, the hit, follow-through and back to guard). Posed to match the drawn Knight: the shield is the drawn Knight's own shield, pixel for pixel, held in his far hand out in front close to his body; sword in his near hand, fist in front of his chest just behind the shield's edge, blade straight up; wide stance with the shield-side foot forward.</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="stand" aria-pressed="false">Stand</button>
@@ -62,9 +62,9 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div class="notes">
     <div class="note"><b>Rig</b><p>Every armour part moves as one solid piece and turns about its joint (found from the blue joint lights), so nothing bends or stretches like jello. The shield is the drawing itself, cut from the game's Knight and set into the 3D scene where his shield goes, so his sword passes in front of it while his far arm and both legs stay behind it. Red uses the drawn red shield.</p></div>
     <div class="note"><b>March</b><p>He marches behind the shield, which stays upright out in front and rides up and down with his steps, at the same distance from his body as the drawn Knight's. The sword stays up in front of his chest, just behind the shield's back edge. Each foot lands heel first, stays planted while he walks over it, and rolls onto the toes, so the feet don't slide.</p></div>
-    <div class="note"><b>Sword cut</b><p>As in the drawn Knight: he raises the sword up and back over his head, then thrusts it forward and down across the front of the shield, as his weight shifts forward. The middle frame is the hit. The shield stays up.</p></div>
+    <div class="note"><b>Sword cut</b><p>Nine frames, guard to guard, on one smooth curve: he raises the sword up and back over his head, brings it over and forward to the hit (level, out past the shield), follows through low and comes back up to guard. His wrist stays at a natural angle the whole way. The middle frame is the hit. The shield stays up.</p></div>
   </div>
-  <div class="frames"><h2>All 12 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 12 new Knight frames in a row: standing, eight marching, then wind-up, cut and follow-through"></div></div>
+  <div class="frames"><h2>All 18 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 18 new Knight frames in a row: standing, eight marching, then the nine-frame sword cut"></div></div>
 </div>
 <script>
 const OLD=__OLD__, NEW=__NEW__;
@@ -83,8 +83,10 @@ function frameOf(D,t,W,H){
   if(st.mv==='run'||st.mv==='across'){
     if(D.strideFrac){ const odo=t*RUN_PX*H, n=D.runN; return 1+Math.floor(odo/(D.strideFrac*W)*n)%n; }   // new: by distance, feet planted
     return 1+Math.floor(t/0.78*8)%8; }
-  // sword cut: one a second, 0.32 s each (the game's rate and lunge time); frames as the game picks them
+  // sword cut: one a second. The drawn Knight: 3 frames in the game's 0.32 s lunge. The new one: its whole cut,
+  // guard to guard (frames 9-17), evenly over 0.6 s
   const k=Math.floor(t), q=(t-k);
+  if(D.atkN>3){ const T_=0.6, s=Math.floor(q/T_*(D.atkN+1)); return s<D.atkN ? 1+(D.runN||8)+s : 0; }
   if(q>=0.32) return 0;
   return 1+(D.runN||8)+(q<0.14*0.7?0:q<0.14+0.07?1:2);
 }

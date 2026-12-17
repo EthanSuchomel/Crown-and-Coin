@@ -13,6 +13,6 @@ def box(path, fw):   # standing frame: height share, feet line, middle
 M = json.load(open(f'{PX}/knight3d_meta.json')); fw, fh = M['frame']
 oh, of, oc = box('old/knight_blue.png', 258); nh, nf, nc = box(f'{PX}/knight3d_blue.png', fw)
 OLD = {t: url(f'old/knight_{t}.png', False) for t in ('blue', 'red')}; OLD.update({'fw': 258, 'fh': 243, 'ratio': 243 / 258, 'bodyH': oh, 'foot': of, 'cx': oc})
-NEW = {t: url(f'{PX}/knight3d_{t}.png') for t in ('blue', 'red')}; NEW.update({'fw': fw, 'fh': fh, 'ratio': fh / fw, 'bodyH': nh, 'foot': nf, 'cx': nc, 'strideFrac': M['strideFrac'], 'runN': M['runFrames']})
+NEW = {t: url(f'{PX}/knight3d_{t}.png') for t in ('blue', 'red')}; NEW.update({'fw': fw, 'fh': fh, 'ratio': fh / fw, 'bodyH': nh, 'foot': nf, 'cx': nc, 'strideFrac': M['strideFrac'], 'runN': M['runFrames'], 'atkN': M.get('atkFrames', 3)})
 page = open('page3d.html').read().replace('__OLD__', json.dumps(OLD)).replace('__NEW__', json.dumps(NEW))
 open(OUT, 'w').write(page); print(OUT, len(page) // 1024, 'KB', 'old h', round(oh, 3), 'new h', round(nh, 3))

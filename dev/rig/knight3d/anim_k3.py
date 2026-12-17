@@ -58,10 +58,40 @@ def frames(P, lab):
         hip = 0.307 + 0.006 * np.cos(4 * np.pi * (u - DUTY / 4))
         out.append(build(P, lab, feet, hip, lean=4, twist=2 * sw, sword_hand=GUARD_HAND + np.array([0, 0.006 * sw, 0]),
                          blade=(0.0, 1.0, -0.05 - 0.03 * sw)))
-    # the cut, as drawn: sword raised up and back over the head, then thrust forward and down across the shield's face
-    out.append(build(P, lab, STANCE, 0.290, root_z=-0.008, lean=0, twist=4, sword_pose=((140, 10), (195, 6), bladedir(-32))))
-    out.append(build(P, lab, STANCE, 0.286, root_z=0.016, lean=6, twist=-6, sword_pose=((78, 2), (94, 0), bladedir(114))))
-    out.append(build(P, lab, STANCE, 0.282, root_z=0.022, lean=8, twist=-8, sword_pose=((48, 2), (70, 0), bladedir(132))))
+    out += attack(P, lab)
+    return out
+# v8 (Ethan: "make the sword attack more fluid instead of choppy? it also ends with the wrist in a weird position"):
+# the cut is 9 frames instead of 3 (frames 9-17) and runs from his guard back to his guard: raise up and back over the
+# head (key at 0.3), cut forward (the hit, 0.5), follow through low (0.7), recover to guard (1.0). Arm, wrist and body are
+# joined by a smooth spline (no stops at the keys; at rest at both ends).
+# Wrist: the hand holds the blade square to the forearm (as modelled) and is rigid, so the blade is set by its angle back
+# from the forearm line (d, degrees, in the side view: blade = forearm - d) and d is kept between about 40 and 95 at every
+# frame (40 = wrist bent fully down, 95 = cocked back). The old hit and follow-through had the blade past the forearm line
+# on the other side (d of -20 to -30), which bent the hand backwards at the wrist.
+ATK_N = 9
+def to_angles(Rc, R, blade_w):
+    """a pose -> upper arm (fwd, out), forearm (fwd, out), d, across: in the chest frame, as sword_pose uses"""
+    def arm(v): v = Rc.T @ v; return [np.degrees(np.arctan2(v[2], -v[1])), np.degrees(np.arcsin(np.clip(-v[0], -1, 1)))]
+    b = Rc.T @ blade_w; ua = arm(R['uaL'] @ [-1.0, 0, 0]); fa = arm(R['faL'] @ [-1.0, 0, 0])
+    return ua + fa + [(180 - fa[0]) - np.degrees(np.arctan2(b[2], b[1])), b[0] / np.hypot(b[1], b[2])]
+def attack(P, lab):
+    from scipy.interpolate import CubicSpline
+    lean0, twist0 = 3, 0; Rc0 = ry(twist0) @ rx(lean0)
+    g = build(P, lab, STANCE, 0.290)                                   # the guard (frame 0)
+    gA = to_angles(Rc0, g[1], g[1]['haL'] @ [0, 1.0, 0])
+    #            ua fwd, out | fa fwd, out | d, across | twist, lean, root_z, hip
+    K = {0.0: gA + [twist0, lean0, 0.0, 0.290],
+         0.3: [150, 10, 165, 6, 95, 0.0, 4, 0, -0.008, 0.290],         # wind-up: fist over the head, blade back
+         0.5: [72, 2, 52, 0, 53, 0.04, -6, 6, 0.016, 0.286],           # the hit: arms out and down, blade level forward
+         0.7: [36, 2, 30, 0, 52, 0.05, -8, 7, 0.020, 0.284],           # follow-through: fists low in front, blade forward-down
+         1.0: gA + [twist0, lean0, 0.0, 0.290]}
+    ts = sorted(K); V = np.array([K[t] for t in ts], float)
+    sp = CubicSpline(ts, V, axis=0, bc_type='clamped')
+    out = []
+    for i in range(1, ATK_N + 1):
+        u = i / (ATK_N + 1); v = sp(u)
+        out.append(build(P, lab, STANCE, v[9], root_z=v[8], lean=v[7], twist=v[6],
+                         sword_pose=((v[0], v[1]), (v[2], v[3]), bladedir((180 - v[2]) - v[4], v[5]))))
     return out
 def save_npz(path, P0, lab, fr, extra=None):
     from shield_fix import shield_offsets, shield_dx

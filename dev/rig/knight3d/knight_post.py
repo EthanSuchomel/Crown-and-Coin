@@ -6,7 +6,7 @@
 
 import sys, os, json, numpy as np
 from PIL import Image
-V = os.environ.get('V', 'v7k_'); N = int(os.environ.get('N', '12')); RUN_N = int(os.environ.get('RUN_N', '8'))
+V = os.environ.get('V', 'v8k_'); N = int(os.environ.get('N', '18')); RUN_N = int(os.environ.get('RUN_N', '8'))
 R = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/knight3d/renders/' + V + 'f_%02d.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'; os.makedirs(OUT, exist_ok=True)
 K = 2; OUTLINE = (10, 10, 6)
@@ -16,7 +16,7 @@ RAW = [np.array(Image.open(R % i).convert('RGBA'))[:, ::-1] if MIRROR else np.ar
 # v7: the drawn shield. The knight pass (V) has no shield; the mask pass (CARD_V) shows the shield card in pure green
 # where it is not hidden behind him, so the drawing (drawn_shield_<team>.png) is pasted pixel for pixel there, after the
 # knight's own outline/sharpen. ORTHO 1.28178 makes the card exactly 52x163 px on the sheet, the drawing's own size.
-CARD_V = os.environ.get('CARD_V', 'v7m_' if V == 'v7k_' else '')
+CARD_V = os.environ.get('CARD_V', V[:-2] + 'm_' if V.endswith('k_') else '')
 MASK = [np.array(Image.open(R.replace(V, CARD_V) % i).convert('RGBA')) for i in range(N)] if CARD_V else None
 H, W = RAW[0].shape[:2]; al = np.zeros((H, W), bool)
 for a in RAW + (MASK or []): al |= a[..., 3] > 0
@@ -48,6 +48,6 @@ for team, fr in TEAMS:
 STRIDE = float(os.environ.get('STRIDE', '0.40')); RES, ORTHO = float(os.environ.get('RES', '640')), float(os.environ.get('ORTHO', '1.28178'))
 px_per_unit = RES / ORTHO * np.cos(np.radians(12)) / K
 a0 = F[0][..., 3] > 0; yy, xx = np.nonzero(a0)
-meta = {'frames': N, 'runFrames': RUN_N, 'frame': [int(size[0]), int(size[1])], 'stridePx': round(STRIDE * px_per_unit, 2), 'strideFrac': round(STRIDE * px_per_unit / size[0], 4),
+meta = {'frames': N, 'runFrames': RUN_N, 'atkFrames': N - 1 - RUN_N, 'frame': [int(size[0]), int(size[1])], 'stridePx': round(STRIDE * px_per_unit, 2), 'strideFrac': round(STRIDE * px_per_unit / size[0], 4),
         'standBox': [int(xx.min()), int(yy.min()), int(xx.max()), int(yy.max())], 'crop': [int(x0), int(y0), int(x1), int(y1)], **({'cardAt': [list(map(int, c)) for c in CARD_AT]} if MASK else {})}
 json.dump(meta, open(f'{OUT}/knight3d_meta.json', 'w')); print(meta)
