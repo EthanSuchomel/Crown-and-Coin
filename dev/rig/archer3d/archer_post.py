@@ -6,7 +6,7 @@
 import sys, os, json, numpy as np, cv2
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
-V = os.environ.get('V', 'v3_'); N = 18; RUN_N = 8
+V = os.environ.get('V', 'v4_'); N = 18; RUN_N = 8
 R = '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/archer3d/renders/' + V + 'f_%02d.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'; os.makedirs(OUT, exist_ok=True)
 K = 2; OUTLINE = (10, 10, 6)
@@ -51,7 +51,7 @@ F = [vivid(f) for f in F]
 def gloss(a):   # deeper, slightly cool blacks like the drawn Archer's, keeping the lit edges
     o = a.copy(); m = (a[..., 3] > 0) & ~lights(a); f = a[..., :3].astype(np.float32) / 255
     g = f ** 1.3 * np.array([0.96, 0.99, 1.08]); o[m, :3] = np.clip(g[m] * 255 + 0.5, 0, 255).astype(np.uint8); return o
-F = [gloss(f) for f in F]
+if V < 'v4_': F = [gloss(f) for f in F]   # v4 has the Longbow's finish from the render itself
 def to_red(a):
     o = a.copy(); f = a[..., :3].astype(np.int32); m = lights(a)
     o[m, 0] = f[m, 2]; o[m, 2] = f[m, 0]; o[m, 1] = np.clip(f[m, 1] * 0.15, 0, 255).astype(np.uint8); return o

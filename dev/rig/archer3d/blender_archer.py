@@ -28,6 +28,29 @@ for m in me.materials:
 mat = bpy.data.materials.new('archer_unlit'); mat.use_nodes = True; nt = mat.node_tree; nt.nodes.clear()
 o_ = nt.nodes.new('ShaderNodeOutputMaterial'); e_ = nt.nodes.new('ShaderNodeEmission'); t_ = nt.nodes.new('ShaderNodeTexImage'); t_.image = img; t_.interpolation = 'Cubic'
 nt.links.new(t_.outputs['Color'], e_.inputs['Color']); nt.links.new(e_.outputs[0], o_.inputs['Surface']); me.materials.clear(); me.materials.append(mat)
+if globals().get('LOOK') == 'longbow':
+    # v4 (Ethan: "use the longbow texture and look for the archer's look"): the 3D Longbow's finish — near-black armour whose
+    # edges turn a cool blue-grey where the surface turns away from the camera (its painted bevels) — with the model's own
+    # blue joint lights kept from the texture. Colours from the Longbow's sheet (sRGB): dark 20,23,26; mid 35,40,48;
+    # edge 81,92,121 (the Longbow's 97th percentile).
+    lin = lambda c: tuple(((v / 255 + 0.055) / 1.055) ** 2.4 if v / 255 > 0.04045 else v / 255 / 12.92 for v in c) + (1.0,)
+    sep = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t_.outputs['Color'], sep.inputs[0])
+    sub = nt.nodes.new('ShaderNodeMath'); sub.operation = 'SUBTRACT'; nt.links.new(sep.outputs[2], sub.inputs[0]); nt.links.new(sep.outputs[0], sub.inputs[1])
+    lightm = nt.nodes.new('ShaderNodeMapRange'); lightm.inputs['From Min'].default_value = 0.12; lightm.inputs['From Max'].default_value = 0.30
+    nt.links.new(sub.outputs[0], lightm.inputs['Value'])
+    lw = nt.nodes.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.5
+    rim = nt.nodes.new('ShaderNodeMapRange'); rim.inputs['From Min'].default_value = 0.36; rim.inputs['From Max'].default_value = 0.90
+    nt.links.new(lw.outputs['Facing'], rim.inputs['Value'])
+    pw = nt.nodes.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 1.3; nt.links.new(rim.outputs['Result'], pw.inputs[0])
+    m1 = nt.nodes.new('ShaderNodeMix'); m1.data_type = 'RGBA'; m1.inputs['A'].default_value = lin((20, 23, 26)); m1.inputs['B'].default_value = lin((42, 48, 60))
+    tl = nt.nodes.new('ShaderNodeMapRange'); tl.inputs['From Min'].default_value = 0.0; tl.inputs['From Max'].default_value = 0.06   # the texture's own light and dark, lightly
+    bw = nt.nodes.new('ShaderNodeRGBToBW'); nt.links.new(t_.outputs['Color'], bw.inputs[0]); nt.links.new(bw.outputs[0], tl.inputs['Value'])
+    nt.links.new(tl.outputs['Result'], m1.inputs['Factor'])
+    m2 = nt.nodes.new('ShaderNodeMix'); m2.data_type = 'RGBA'; nt.links.new(pw.outputs[0], m2.inputs['Factor']); nt.links.new(m1.outputs['Result'], m2.inputs['A'])
+    m2.inputs['B'].default_value = lin((81, 92, 121))
+    m3 = nt.nodes.new('ShaderNodeMix'); m3.data_type = 'RGBA'; nt.links.new(lightm.outputs['Result'], m3.inputs['Factor'])
+    nt.links.new(m2.outputs['Result'], m3.inputs['A']); nt.links.new(t_.outputs['Color'], m3.inputs['B'])
+    nt.links.new(m3.outputs['Result'], e_.inputs['Color'])
 D = np.load(os.path.join(SRC, 'archer_rig.npz')); lab = D['lab'].astype(np.int64); W, T, piv = D['W'], D['T'], D['piv']
 n = len(me.vertices); assert len(lab) == n, (len(lab), n)
 co = np.zeros(n * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
