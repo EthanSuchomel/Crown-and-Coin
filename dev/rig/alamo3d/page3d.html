@@ -86,7 +86,7 @@ function drawOld(now){
   const gy=cv.height-44*d*(zoom?0.6:1);
   let f=0, dx=0, t=clock;
   
-  else if(move==='attack'){ const u=(t%LEN.attack)/0.6; if(u<1){ f=0; dx=Math.sin(u*Math.PI)*24*d*S(); } }
+  if(move==='attack'){ const u=(t%LEN.attack)/0.6; if(u<1){ f=0; dx=Math.sin(u*Math.PI)*24*d*S(); } }
   else if(move==='hit'){ const u=(t%LEN.hit)/0.3; if(u<1) dx=-Math.sin(u*Math.PI)*6*d*S(); }
   const bob=move==='idle'?Math.sin(t*2.4)*1.5*d:0;
   const cx=cv.width/2+dx;
