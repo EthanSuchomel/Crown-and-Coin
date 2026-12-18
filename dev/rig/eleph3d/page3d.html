@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Palaeoloxodon: 3D test</h1>
-  <p class="lead">Left: the Palaeoloxodon the game uses now. Right: the frames rendered from your 3D model, in the game's 25-frame layout: standing, a 12-step walk, a front-foot stomp and a tusk toss. Its green armour cloth is turned into the team colour (the drawn one's blue, or red).</p>
+  <p class="lead">Left: the Palaeoloxodon the game uses now. Right: the frames rendered from your 3D model, in 29 frames: standing, a 16-step walk, a front-foot stomp and a tusk toss. Its green armour cloth is turned into the team colour (the drawn one's blue, or red).</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="stand" aria-pressed="false">Stand</button>
@@ -63,10 +63,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   </div>
   <div class="notes">
     <div class="note"><b>Rig</b><p>Bones placed from slices of the model: four pillar legs (hip or shoulder, knee, ankle), the head with its tusks, horn and ears, a three-piece trunk and the tail. Each leg is solid from the foot to the belly and fades into the body under the armour skirt, so the legs stay firm.</p></div>
-    <div class="note"><b>Walk</b><p>An elephant's walk: near hind, near front, far hind, far front, with three feet down most of the time. Planted feet stay put while the body moves over them (the frames are picked by distance walked), the trunk and tail sway and the head nods a little.</p></div>
+    <div class="note"><b>Walk</b><p>Slower, longer steps, as real elephants walk (from Muybridge's 1887 elephant photographs and side-on videos): each stride covers twice the ground, so at the same speed every leg steps half as often. Near hind, near front, far hind, far front; the heel lands first, the foot rolls onto its toes as it lifts, then curls right back, sole up, before swinging forward. Planted feet stay put while the body moves over them, the trunk swings and the head nods with the steps.</p></div>
     <div class="note"><b>Attacks</b><p>The game alternates two attacks. Stomp: it rears, lifts the near front foot high with its trunk up, and slams it down (the hit). Tusk toss: it sinks onto its front legs with the trunk curled back, then sweeps its head up, tusks first (the hit).</p></div>
   </div>
-  <div class="frames"><h2>All 25 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 25 new Palaeoloxodon frames in a row: standing, twelve walking, the stomp and the tusk toss"></div></div>
+  <div class="frames"><h2>All 29 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 29 new Palaeoloxodon frames in a row: standing, sixteen walking, the stomp and the tusk toss"></div></div>
 </div>
 <script>
 const OLD=__OLD__, NEW=__NEW__;
@@ -84,10 +84,10 @@ document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sp=+b.datase
 const WALK=0.306, RATE=1.0, LUNGE=0.7, STEPS=[0.15,0.3,0.45,0.6,0.8];
 function frameOf(D,t,W){
   if(st.mv==='stand') return 0;
-  if(st.mv==='walk'||st.mv==='across'){ const odo=t*WALK*D.bodyW; return 1+Math.floor(odo/(D.strideFrac*W)*12)%12; }
+  if(st.mv==='walk'||st.mv==='across'){ const odo=t*WALK*D.bodyW; return 1+Math.floor(odo/(D.strideFrac*W)*D.runN)%D.runN; }
   const n=Math.floor(t/RATE), q=(t%RATE)/LUNGE; if(q>=1) return 0;
   let k=STEPS.findIndex(v=>q<v); if(k<0) k=STEPS.length;
-  const second=st.mv==='toss'||(st.mv==='fight'&&n%2===1); return (second?19:13)+k;
+  const second=st.mv==='toss'||(st.mv==='fight'&&n%2===1); return (second?D.atk2:D.atk)+k;
 }
 function draw(cv,k,D,t){
   const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
