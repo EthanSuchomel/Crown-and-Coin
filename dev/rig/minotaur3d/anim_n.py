@@ -1,0 +1,57 @@
+# Minotaur animations: 0 stand | 1-16 walk (two steps: each hoof planted and carried back, then lifted and swung
+# forward; the hips bob and sway, the upper body turns against them, the hammer rides along) | 17-22 hammer slam
+# (raises the hammer up over its shoulder, then brings it down in front with its whole weight: the hit on 20).
+import numpy as np
+from rig_n import *
+LEN = {}
+for s in 'nf':
+    H, K, A, F = (np.array(LEGJ[s][k], float) for k in ('hip', 'knee', 'hock', 'hoof'))
+    LEN[s] = (np.hypot(*(K - H)[1:]), np.hypot(*(A - K)[1:]), A - F)
+def ang(v): return np.arctan2(v[2], -v[1])   # direction in the leg's side plane: 0 straight down, + forward
+def leg_ik(s, Rb, Tb, hoof, pitch=0.0):
+    """thigh, shin and hoof rotations so leg s's hoof lands at `hoof` (world), the hoof pitched `pitch` (+ toe up)"""
+    H0, K0, A0 = J[s + 'up'], J[s + 'lo'], J[s + 'ft']; l1, l2, AF = LEN[s]
+    hockT = np.asarray(hoof, float) + rx(-pitch) @ AF
+    Hw = Tb + Rb @ (H0 - J['body']); t = Rb.T @ (hockT - Hw)
+    D = np.clip(np.hypot(t[1], t[2]), abs(l1 - l2) + 1e-6, l1 + l2 - 1e-6); a_t = np.arctan2(t[2], -t[1])
+    a1 = np.arccos(np.clip((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1))
+    th1 = a_t + a1                                   # the knee bends forward
+    kn = np.array([-np.cos(th1) * l1, np.sin(th1) * l1]); an = np.array([-np.cos(a_t) * D, np.sin(a_t) * D])
+    th2 = np.arctan2(an[1] - kn[1], -(an[0] - kn[0]))
+    r1, r2 = ang(K0 - H0), ang(A0 - K0)
+    d1 = np.degrees(th1 - r1); d2 = np.degrees(th2 - r2)
+    Rup = rx(-d1); Rlo = rx(-(d2 - d1)); Wft = Rb @ Rup @ Rlo
+    return {s + 'up': Rup, s + 'lo': Rlo, s + 'ft': Wft.T @ rx(-pitch)}
+REST_HOOF = {s: np.array(LEGJ[s]['hoof'], float) for s in 'nf'}
+STAND_Z = {s: REST_HOOF[s][2] for s in 'nf'}
+STAND_Z['n'] += 0.06; STAND_Z['f'] -= 0.06     # stand with the hooves a little closer under the hips
+def frame(feet=None, pitches=None, dy=0.0, dz=0.0, roll=0.0, yaw=0.0, pitch=0.0, chest=0.0, chest_yaw=0.0, arms=0.0, arms_roll=0.0, head=0.0):
+    Rb = rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch)
+    piv = J['body']; Tb = piv + np.array([0, dy, dz])
+    feet = feet or {s: np.array([REST_HOOF[s][0], GROUND + 0.01, STAND_Z[s]]) for s in 'nf'}
+    R = {'body': Rb, 'chest': rot((0, 1, 0), chest_yaw) @ rx(chest), 'head': rx(head - chest - pitch), 'arms': rx(arms) @ rot((0, 0, 1), arms_roll)}
+    for s in 'nf': R.update(leg_ik(s, Rb, Tb, feet[s], (pitches or {}).get(s, 0.0)))
+    W, T = pose(R); d = Tb - T['body']
+    for k in T: T[k] = T[k] + d
+    return W, T
+def stand(): return frame(dy=-0.005)
+WALK = dict(stride=0.30, duty=0.62, lift=0.06, bob=0.012, roll=3.0, yaw=4.0, cyaw=-5.0, arms=5.0, toe=18.0)
+def walk(t):
+    a = WALK; feet = {}; pit = {}; E = a['stride'] * a['duty'] / 2
+    for s, off in (('n', 0.0), ('f', 0.5)):
+        p = (t - off) % 1.0
+        if p < a['duty']: u = p / a['duty']; zf = E - 2 * E * u; lift = 0.0; pc = a['toe'] * max(0, (u - 0.8) / 0.2)   # planted, carried back
+        else:
+            u = (p - a['duty']) / (1 - a['duty']); e = u * u * (3 - 2 * u); zf = -E + 2 * E * e; lift = a['lift'] * np.sin(np.pi * u); pc = a['toe'] * (1 - u) * 0.6
+        feet[s] = np.array([REST_HOOF[s][0], GROUND + 0.01 + lift, STAND_Z[s] + zf]); pit[s] = pc
+    ph = 2 * np.pi * t
+    return frame(feet, pit, dy=-0.005 - a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph),
+                 chest_yaw=a['cyaw'] * np.cos(ph), arms=a['arms'] * np.sin(ph), pitch=2.0, head=-2.0)
+SLAM = [  # arms (- = hammer up and back), chest lean (+ forward), hips down, hip pitch, head (+ down): the whole upper body
+    # rears back and throws itself forward, so the arms turn less against it (the hands and handle are fused to the belly fur)
+    (-22, -12, -0.01, -4, -8), (-40, -26, 0.0, -8, -16), (-15, 12, -0.03, 4, 0), (34, 27, -0.10, 11, -24), (32, 25, -0.095, 10, -22), (-5, 8, -0.02, 2, 0)]
+def slam(i):
+    ar, ch, dy, pt, hd = SLAM[i]
+    return frame(dy=dy, pitch=pt, chest=ch, arms=ar, head=hd)
+def frames():
+    return [stand()] + [walk(i / 16) for i in range(16)] + [slam(i) for i in range(6)]

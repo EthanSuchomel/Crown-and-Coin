@@ -31,9 +31,12 @@ o_ = nt.nodes.new('ShaderNodeOutputMaterial'); e_ = nt.nodes.new('ShaderNodeEmis
 sep = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t_.outputs['Color'], sep.inputs[0])
 mx = nt.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'; nt.links.new(sep.outputs[0], mx.inputs[0]); nt.links.new(sep.outputs[2], mx.inputs[1])
 sub = nt.nodes.new('ShaderNodeMath'); sub.operation = 'SUBTRACT'
-if globals().get('MASKMODE', 'green') == 'purple':   # purple trim: how much more red AND blue than green the texel is
+if globals().get('MASKMODE', 'green') in ('purple', 'purple_ratio'):   # purple trim: how much more red AND blue than green the texel is
     mn = nt.nodes.new('ShaderNodeMath'); mn.operation = 'MINIMUM'; nt.links.new(sep.outputs[0], mn.inputs[0]); nt.links.new(sep.outputs[2], mn.inputs[1])
     nt.links.new(mn.outputs[0], sub.inputs[0]); nt.links.new(sep.outputs[1], sub.inputs[1])
+    if MASKMODE == 'purple_ratio':   # ... as a share of the texel's brightness, so dark purple folds count and dim greys don't
+        mx2 = nt.nodes.new('ShaderNodeMath'); mx2.operation = 'MAXIMUM'; nt.links.new(mx.outputs[0], mx2.inputs[0]); mx2.inputs[1].default_value = 0.004
+        dv = nt.nodes.new('ShaderNodeMath'); dv.operation = 'DIVIDE'; nt.links.new(sub.outputs[0], dv.inputs[0]); nt.links.new(mx2.outputs[0], dv.inputs[1]); sub = dv
 else:
     nt.links.new(sep.outputs[1], sub.inputs[0]); nt.links.new(mx.outputs[0], sub.inputs[1])
 msk = nt.nodes.new('ShaderNodeMapRange'); MK = globals().get('MASK', (0.03, 0.06)); msk.inputs['From Min'].default_value = MK[0]; msk.inputs['From Max'].default_value = MK[1]; nt.links.new(sub.outputs[0], msk.inputs['Value'])
