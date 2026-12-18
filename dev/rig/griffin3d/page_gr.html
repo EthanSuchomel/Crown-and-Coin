@@ -1,0 +1,111 @@
+<meta charset="utf-8">
+<title>Griffin 3D Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+@media (prefers-color-scheme: light){:root{--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:26px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 16px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.bar .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-right:4px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button[aria-pressed="true"]{background:var(--btnOn);color:var(--btnOnInk);border-color:transparent}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.panels{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:980px){.panels{grid-template-columns:1fr 1fr}}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pan h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0;padding:10px 14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.pan h2 b{color:var(--ink)}
+.stage{position:relative;height:340px;overflow:hidden;background:#35632a}
+.stage canvas{display:block;width:100%;height:100%}
+.notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.note b{display:block;margin-bottom:4px}
+.note p{margin:0;color:var(--mute);font-size:14px}
+.frames{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.frames h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0 0 8px;color:var(--mute)}
+.frames .strip{overflow-x:auto;background:#35632a;border-radius:8px;padding:6px}
+.frames img{display:block;height:120px;max-width:none}
+@media (max-width:520px){.stage{height:250px}button{padding:8px 11px}}
+</style>
+<div class="wrap">
+  <h1>Griffin: 3D test</h1>
+  <p class="lead">Left: the Griffin the game uses now (three drawn sheets). Right: the frames rendered from your 3D Griffin, the same three: a 24-frame wing beat for hovering and fighting in the air, a 24-frame glide for flying across the field, and, once it has landed, standing with its wings folded and a 16-step walk. The purple feathers are turned into the team colour, blue or red, like the drawn one.</p>
+  <div class="bar" role="group" aria-label="What it does">
+    <span class="lbl">Move</span>
+    <button data-mv="hover" aria-pressed="true">Hover</button>
+    <button data-mv="soar" aria-pressed="false">Fly across</button>
+    <button data-mv="stand" aria-pressed="false">Landed</button>
+    <button data-mv="walk" aria-pressed="false">Walk</button>
+    <button data-mv="across" aria-pressed="false">Walk across</button>
+  </div>
+  <div class="bar">
+    <span class="lbl">Team</span>
+    <button data-team="blue" aria-pressed="true">Blue</button>
+    <button data-team="red" aria-pressed="false">Red</button>
+    <span class="sep"></span>
+    <span class="lbl">Size</span>
+    <button data-z="1" aria-pressed="false">Game size</button>
+    <button data-z="2" aria-pressed="true">Big</button>
+    <span class="sep"></span>
+    <span class="lbl">Speed</span>
+    <button data-sp="1" aria-pressed="true">Normal</button>
+    <button data-sp="0.25" aria-pressed="false">Slow</button>
+  </div>
+  <div class="panels">
+    <section class="pan"><h2><b>Now</b>: the game's drawn Griffin</h2><div class="stage"><canvas id="cOld"></canvas></div></section>
+    <section class="pan"><h2><b>New</b>: from your 3D model</h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+  </div>
+  <div class="notes">
+    <div class="note"><b>Rig</b><p>Bones placed on the model: the hips, the chest, the head and neck ruff, the tail in two pieces, each wing in two (the arm with its coverts and secondaries, and the hand with the long primaries, which trail a little behind each stroke), the eagle forelegs and lion hind legs in three pieces each.</p></div>
+    <div class="note"><b>Hover</b><p>As the drawn beat, at the game's speed (one beat every 0.75 s): the wings start high, sweep down until they hang beside the body with the long feathers trailing, then lift back up. The body rises a little on each downstroke and the legs swing loosely.</p></div>
+    <div class="note"><b>Fly across</b><p>The drawn glide, every 1.6 s: the wings held up in a wide V with a slow rise and fall, the talons tucked under the chest and the hind legs drawn back.</p></div>
+    <div class="note"><b>Landed</b><p>After its swoop the Griffin stays on the ground. The wings fold back along its sides with the dark tips over the tail, as in the drawn one, and it walks on all four legs: the lion hind legs and the eagle forelegs stepping in turn, the feet planted while they carry it.</p></div>
+  </div>
+  <div class="frames"><h2>All the new frames (blue): beat, glide, landed</h2><div class="strip"><img id="s1" alt="The 24 wing-beat frames"><img id="s2" alt="The 24 glide frames" style="margin-top:6px"><img id="s3" alt="Standing and the 16 walking frames" style="margin-top:6px"></div></div>
+</div>
+<script>
+const OLD=__OLD__, NEW=__NEW__;
+const st={mv:'hover',team:'blue',z:2,sp:1};
+const load=u=>{const i=new Image();i.src=u;return i;};
+const pics={old:{},new:{}}; for(const k of ['old','new']) for(const s of ['hover','soar','walk']) for(const t of ['blue','red']) pics[k][s+t]=load((k==='old'?OLD:NEW)[s][t]);
+document.getElementById('s1').src=NEW.hover.blue; document.getElementById('s2').src=NEW.soar.blue; document.getElementById('s3').src=NEW.walk.blue;
+function setP(sel,attr,val){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));}
+document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;setP('[data-mv]','mv',st.mv);});
+document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{st.team=b.dataset.team;setP('[data-team]','team',st.team);});
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{st.z=+b.dataset.z;setP('[data-z]','z',b.dataset.z);});
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sp=+b.dataset.sp;setP('[data-sp]','sp',b.dataset.sp);});
+// the game's Griffin: flies at 7.02 and walks at 5.4 field units/s over w 10 (0.70 and 0.54 body widths/s); a wing beat every
+// 0.75 s, the glide every 1.6 s; landed, the drawn one walks 8 frames every 0.6 s (the new one steps with the ground it covers)
+const FLY=7.02/10, WALK=5.4/10, FLAP=0.75, SOAR=1.6, RUNCYC=0.6;
+function sheetOf(){ return st.mv==='hover'?'hover':st.mv==='soar'?'soar':'walk'; }
+function frameOf(D,t,W,k){
+  const s=sheetOf();
+  if(s==='hover') return Math.floor(t/FLAP*24)%24;
+  if(s==='soar') return Math.floor(t/SOAR*24)%24;
+  if(st.mv==='stand') return 0;
+  if(k==='old') return 1+Math.floor(t/RUNCYC*8)%8;
+  const odo=t*WALK*D.bodyW; return 1+Math.floor(odo/(D.strideFrac*W)*D.runN)%D.runN;
+}
+function draw(cv,k,D,t){
+  const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  const Hd=(st.z===2?0.42:0.2)*r.height, H=Hd/D.bodyH, W=H/D.ratio;   // same standing height for both
+  const BW=W*D.bodyWfrac, s=sheetOf(), flying=s!=='walk'; let cx=r.width*0.5;
+  const spd=s==='soar'?FLY:WALK;
+  if(st.mv==='across'||st.mv==='soar'){ const span=r.width+W; cx=((t*spd*BW)%span)-W/2+W*0.25; }
+  const floor=r.height*0.88, alt=flying?r.height*0.22+Math.sin(t*2.1)*r.height*0.01:0, left=cx-W*D.cx, top=floor-alt-H*D.ground;
+  const sy=Math.max(H*0.04,BW*0.06);
+  g.fillStyle='rgba(0,0,0,'+(flying?.14:.25)+')'; g.beginPath(); g.ellipse(cx,floor+sy*0.2,BW*(flying?0.36:0.48),sy,0,0,Math.PI*2); g.fill();
+  const img=pics[k][s+st.team]; if(!img.complete) return;
+  const f=frameOf({...D,bodyW:BW},t,W,k);
+  g.drawImage(img,f*D.fw,0,D.fw,D.fh,left,top,W,H);
+}
+let t0=performance.now(), T=0;
+function loop(now){ T+=(now-t0)/1000*st.sp; t0=now; draw(document.getElementById('cOld'),'old',OLD,T); draw(document.getElementById('cNew'),'new',NEW,T); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
