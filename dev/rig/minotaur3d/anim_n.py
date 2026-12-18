@@ -32,25 +32,42 @@ def vrot(a, b):
     if s < 1e-9: return np.eye(3)
     K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]) / s; t = np.arctan2(s, c)
     return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
-def far_arm(slide):
-    """the far hand slid `slide` down the handle (toward the near hand), in the arms' own rest frame: the hand rides
-    the shaft; the far arm follows by 2-bone IK (elbow kept in its rest bend plane), the shoulder reaching forward a
-    little when the arm alone is too short"""
-    S, E, H = J['fua'], J['ffa'], J['fhd']; Hn = H - slide * _HU; l1 = np.linalg.norm(E - S); l2 = np.linalg.norm(H - E)
-    d = Hn - S; D = np.linalg.norm(d); reach = 0.96 * (l1 + l2); Sn = S + d / D * max(0.0, D - reach); d = Hn - Sn; D = min(np.linalg.norm(d), reach)
-    dn = d / np.linalg.norm(d); pole = (E - S) - ((E - S) @ dn) * dn
-    if np.linalg.norm(pole) < 1e-6: pole = np.array([1.0, 0, 0]) - dn[0] * dn
+def ik2(S, E, H, Ht):
+    """2-bone arm IK in the chest's rest frame: shoulder S, elbow E, wrist H (rest) reaching for Ht. The elbow keeps
+    its rest bend plane; when the arm is too short the shoulder reaches forward. -> upper arm rotation (in the chest),
+    forearm rotation (in the upper arm), shoulder offset"""
+    l1 = np.linalg.norm(E - S); l2 = np.linalg.norm(H - E)
+    d = Ht - S; D = np.linalg.norm(d); reach = 0.96 * (l1 + l2); Sn = S + d / D * max(0.0, D - reach); d = Ht - Sn
+    D = np.clip(np.linalg.norm(d), abs(l1 - l2) + 1e-4, reach); dn = d / np.linalg.norm(d)
+    pole = (E - S) - ((E - S) @ dn) * dn
+    if np.linalg.norm(pole) < 1e-6: pole = np.array([-1.0, 0, 0]) - (-dn[0]) * dn
     pole /= np.linalg.norm(pole); a = (l1 * l1 + D * D - l2 * l2) / (2 * D); h = np.sqrt(max(l1 * l1 - a * a, 0.0))
     En = Sn + a * dn + h * pole
-    R1 = vrot(E - S, En - Sn); R2 = vrot(R1 @ (H - E), Hn - En) @ R1
-    return {'fua': R1, 'ffa': R1.T @ R2}, {'fua': Sn - S, 'fhd': Hn - H}
-def frame(feet=None, pitches=None, dy=0.0, dz=0.0, roll=0.0, yaw=0.0, pitch=0.0, chest=0.0, chest_yaw=0.0, arms=0.0, arms_roll=0.0, head=0.0, slide=0.0):
+    R1 = vrot(E - S, En - Sn); R2 = vrot(R1 @ (H - E), Ht - En) @ R1
+    return R1, R1.T @ R2, Sn - S
+def arms_ik(R, O, W, T, ik=1, slide=0.0):
+    """both arms hang from the chest. ik=1: each reaches for its fist on the handle by 2-bone IK from its own shoulder,
+    the elbow bent out the way it is at rest (the down swing and the slam). ik=0: the arms move with the hammer as
+    one piece about the shoulder line, the far one still reaching for its sliding fist (the lift: lifting the arms
+    away from the body by IK tears the fur they are fused into)"""
+    Wc, Tc = W['chest'], T['chest']; loc = lambda X: J['chest'] + Wc.T @ (X - Tc); Wa, Ta = W['arms'], T['arms']
+    def put(u, f, Wu, Tu, Rf):   # upper arm u at world Wu, Tu; forearm f turned Rf in it
+        R[u] = Wc.T @ Wu; O[u] = Wc.T @ (Tu - Tc) - (J[u] - J['chest']); R[f] = Rf
+    if ik:
+        Hn = Ta + Wa @ (np.array(ARMJ['n']['hand'], float) - J['arms'])
+        for s, (u, f, h) in (('n', ('nua', 'nfa', Hn)), ('f', ('fua', 'ffa', T['fhd']))):
+            R1, R2, off = ik2(J[u], J[f], np.array(ARMJ[s]['hand'], float), loc(h)); R[u] = R1; R[f] = R2; O[u] = off
+    else:
+        put('nua', 'nfa', Wa, Ta + Wa @ (J['nua'] - J['arms']), np.eye(3))
+        R1, R2, off = ik2(J['fua'], J['ffa'], J['fhd'], J['fhd'] - slide * _HU)   # in the hammer's own frame
+        put('fua', 'ffa', Wa @ R1, Ta + Wa @ (J['fua'] - J['arms'] + off), R2)
+def frame(feet=None, pitches=None, dy=0.0, dz=0.0, roll=0.0, yaw=0.0, pitch=0.0, chest=0.0, chest_yaw=0.0, arms=0.0, arms_roll=0.0, head=0.0, slide=0.0, ik=1):
     Rb = rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch)
     piv = J['body']; Tb = piv + np.array([0, dy, dz])
     feet = feet or {s: np.array([REST_HOOF[s][0], GROUND + 0.01, STAND_Z[s]]) for s in 'nf'}
     R = {'body': Rb, 'chest': rot((0, 1, 0), chest_yaw) @ rx(chest), 'head': rx(head - chest - pitch), 'arms': rx(arms) @ rot((0, 0, 1), arms_roll)}
     for s in 'nf': R.update(leg_ik(s, Rb, Tb, feet[s], (pitches or {}).get(s, 0.0)))
-    Ra, O = far_arm(slide); R.update(Ra)
+    O = {'fhd': -slide * _HU}; W, T = pose(R, O=O); arms_ik(R, O, W, T, ik, slide)
     W, T = pose(R, O=O); d = Tb - T['body']
     for k in T: T[k] = T[k] + d
     return W, T
@@ -71,10 +88,11 @@ SLAM = [  # arms pitch (- = up and back), arms roll (+ = hammer head up over the
     # across the body, so the roll is what swings it in the picture), chest bend, hips down, hip hinge, head (+ down), and how
     # far the far hand has slid down the handle (it slides down to just above the near hand on the wind-up, stays there
     # through the slam, and goes back up on the reset)
-    (-35, 40, -4, 0.01, -4, -10, 0.09), (-62, 72, -8, 0.025, -8, -14, 0.175), (-22, 28, 2, -0.02, 8, -10, 0.175), (5, -30, 0, -0.07, 18, -14, 0.175),
-    (5, -28, 0, -0.065, 17, -13, 0.175), (0, -5, 2, -0.02, 4, -4, 0.07)]
+    # and whether the arms reach for the fists by IK (1) or move with the hammer as one piece (0)
+    (-35, 40, -4, 0.01, -4, -10, 0.09, 0), (-62, 72, -8, 0.025, -8, -14, 0.175, 0), (-22, 28, 2, -0.02, 8, -10, 0.175, 0), (5, -30, 0, -0.07, 18, -14, 0.175, 1),
+    (5, -28, 0, -0.065, 17, -13, 0.175, 1), (0, -5, 2, -0.02, 4, -4, 0.07, 1)]
 def slam(i):
-    ar, rl, ch, dy, pt, hd, sl = SLAM[i]
-    return frame(dy=dy, pitch=pt, chest=ch, arms=ar, arms_roll=rl, head=hd, slide=sl)
+    ar, rl, ch, dy, pt, hd, sl, ik = SLAM[i]
+    return frame(dy=dy, pitch=pt, chest=ch, arms=ar, arms_roll=rl, head=hd, slide=sl, ik=ik)
 def frames():
     return [stand()] + [walk(i / 16) for i in range(16)] + [slam(i) for i in range(6)]
