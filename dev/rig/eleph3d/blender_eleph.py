@@ -1,0 +1,70 @@
+# Runs inside Blender. Palaeoloxodon (Ethan's Hi3D armored mammoth). Poses from eleph_rig.npz (built in the workspace):
+# each point blends two bones (idx, w0); per frame each bone's W/T (GLB coords). Unlit texture, Cubic. The model's
+# green armour cloth is turned into the team colour in the material (the drawn Palaeoloxodon's: blue hue 216, red 0;
+# saturation and brightness matched). Ortho camera on -X (front to the right), turned YAW toward the front, PITCH down.
+import bpy, os, numpy as np
+from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
+SRC = globals().get('SRC', r'C:\Users\ethan\Documents\CrownAndCoin-Godot\art3d\eleph3d\src')
+OUT = globals().get('OUT', os.path.join(SRC, '..', 'renders')); os.makedirs(OUT, exist_ok=True)
+YAW, PITCH, ORTHO = globals().get('YAW', 20), globals().get('PITCH', 8), globals().get('ORTHO', 1.25)
+TARGET = Vector(globals().get('TARGET', (0.0, -0.03, 0.01))); RES = globals().get('RES', (960, 720)); PFX = globals().get('PFX', 'v1_')
+TEAMS = globals().get('TEAMS', ('blue', 'red')); FRAMES = globals().get('FRAMES', None)
+sc = bpy.data.scenes.get('Eleph3D') or bpy.data.scenes.new('Eleph3D'); bpy.context.window.scene = sc
+for s_ in list(bpy.data.scenes):
+    if s_ is not sc: bpy.data.scenes.remove(s_)
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.cameras):
+    for d in list(coll): coll.remove(d)
+bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, 'eleph_hi3d.glb'))
+ob = [o for o in sc.objects if o.type == 'MESH'][0]; me = ob.data; ob.name = 'ElephMesh'
+mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
+for o in list(sc.objects):
+    if o is not ob: bpy.data.objects.remove(o)
+img = None
+for m in me.materials:
+    for l in (m.node_tree.links if m and m.node_tree else []):
+        if l.to_socket.name == 'Base Color' and l.from_node.bl_idname == 'ShaderNodeTexImage': img = l.from_node.image
+mat = bpy.data.materials.new('eleph_unlit'); mat.use_nodes = True; nt = mat.node_tree; nt.nodes.clear()
+o_ = nt.nodes.new('ShaderNodeOutputMaterial'); e_ = nt.nodes.new('ShaderNodeEmission'); t_ = nt.nodes.new('ShaderNodeTexImage'); t_.image = img; t_.interpolation = 'Cubic'
+# green cloth -> team colour: mask = how much greener than red/blue the texel is
+sep = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t_.outputs['Color'], sep.inputs[0])
+mx = nt.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'; nt.links.new(sep.outputs[0], mx.inputs[0]); nt.links.new(sep.outputs[2], mx.inputs[1])
+sub = nt.nodes.new('ShaderNodeMath'); sub.operation = 'SUBTRACT'; nt.links.new(sep.outputs[1], sub.inputs[0]); nt.links.new(mx.outputs[0], sub.inputs[1])
+msk = nt.nodes.new('ShaderNodeMapRange'); msk.inputs['From Min'].default_value = 0.015; msk.inputs['From Max'].default_value = 0.05; nt.links.new(sub.outputs[0], msk.inputs['Value'])
+hs = nt.nodes.new('ShaderNodeHueSaturation'); nt.links.new(t_.outputs['Color'], hs.inputs['Color'])
+mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; nt.links.new(msk.outputs['Result'], mix.inputs['Factor'])
+nt.links.new(t_.outputs['Color'], mix.inputs['A']); nt.links.new(hs.outputs['Color'], mix.inputs['B'])
+nt.links.new(mix.outputs['Result'], e_.inputs['Color']); nt.links.new(e_.outputs[0], o_.inputs['Surface'])
+me.materials.clear(); me.materials.append(mat)
+TEAM_HSV = {'blue': (0.5 + 96 / 360, 0.86, 1.15), 'red': (0.5 - 120 / 360, 0.91, 1.12)}
+D = np.load(os.path.join(SRC, 'eleph_rig.npz')); idx = D['idx'].astype(np.int64); w0 = D['w0'].astype(np.float32)[:, None]; W, T, J = D['W'], D['T'], D['J']
+n = len(me.vertices); assert len(idx) == n, (len(idx), n)
+co = np.zeros(n * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+G = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)                       # Blender -> GLB
+cd = bpy.data.cameras.new('ElephCam'); cam = bpy.data.objects.new('ElephCam', cd); sc.collection.objects.link(cam); sc.camera = cam
+cd.type = 'ORTHO'; cd.ortho_scale = ORTHO
+y, p = np.radians(YAW), np.radians(PITCH)
+cam.location = TARGET + Vector((-np.cos(y) * np.cos(p), -np.sin(y) * np.cos(p), np.sin(p))) * 10
+cam.rotation_euler = (TARGET - cam.location).to_track_quat('-Z', 'Y').to_euler()
+sc.render.engine = 'BLENDER_EEVEE'; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'
+sc.render.resolution_x, sc.render.resolution_y = RES; sc.render.resolution_percentage = 100; sc.render.filter_size = 1.5
+sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
+bpy.context.view_layer.update(); probes = []
+fl = FRAMES if FRAMES is not None else range(W.shape[0])
+for f in fl:
+    out = np.zeros_like(G)
+    for slot, w in ((0, w0), (1, 1 - w0)):
+        b = idx[:, slot]
+        out += w * (np.einsum('nij,nj->ni', W[f][b], G - J[b]) + T[f][b])
+    B = np.stack([out[:, 0], -out[:, 2], out[:, 1]], 1).astype(np.float32)
+    me.vertices.foreach_set('co', B.ravel()); me.update()
+    for team in TEAMS:
+        h, s_, v = TEAM_HSV[team]; hs.inputs['Hue'].default_value = h; hs.inputs['Saturation'].default_value = s_; hs.inputs['Value'].default_value = v
+        sc.render.filepath = os.path.join(OUT, f'{PFX}{team}_{f:02d}.png'); bpy.ops.render.render(write_still=True)
+    pr = []
+    for g in D['probe'][f]:
+        vv = world_to_camera_view(sc, cam, Vector((float(g[0]), -float(g[2]), float(g[1])))); pr.append([round(vv.x, 5), round(1 - vv.y, 5)])
+    probes.append(pr)
+me.vertices.foreach_set('co', co.ravel()); me.update()
+result = {'frames': len(list(fl)), 'out': OUT, 'probes': probes[:1]}
