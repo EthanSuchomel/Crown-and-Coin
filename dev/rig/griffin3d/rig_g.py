@@ -12,17 +12,28 @@ LEGJ = {  # hind (lion): hip, knee, ankle, paw; front (eagle): shoulder, knee, a
     'ff': {'a': (0.10, -0.12, 0.24), 'b': (0.11, -0.28, 0.30), 'c': (0.11, -0.325, 0.41), 'd': (0.11, -0.37, 0.47)}}
 WINGJ = {'n': {'sh': (-0.10, 0.0, 0.17), 'tip': (-0.279, 0.323, -0.179)},
          'f': {'sh': (0.10, 0.0, 0.20), 'tip': (0.267, 0.436, -0.016)}}
+SKIN_X0 = 0.05
 HANDF = 0.0    # where the wing bends in flight, along shoulder -> tip: 0 = right where the wing meets the body (Ethan, v4)
 J = {'body': (0.0, -0.12, 0.02), 'chest': (0.0, -0.06, 0.16), 'head': (0.0, 0.02, 0.29), 'tail': (0.0, -0.2, -0.17), 'tail2': (0.0, -0.22, -0.3)}
 for s in 'nf':
     S = np.array(WINGJ[s]['sh']); T_ = np.array(WINGJ[s]['tip']); J[s + 'wa'] = tuple(S); J[s + 'wh'] = tuple(S + HANDF * (T_ - S))
+# where the wing bends in flight: the pivot Ethan marked in Blender (2026-12-18), at the front base of the wing where it
+# meets the body. The wing's own frame (span, plane, fold) still measures from the modelled shoulder SH.
+SH = {s: np.array(WINGJ[s]['sh'], float) for s in 'nf'}
+PIVOT = {'n': (-0.086, -0.07, 0.27), 'f': (0.086, -0.07, 0.30)}
+for s in 'nf': J[s + 'wa'] = PIVOT[s]; J[s + 'wh'] = PIVOT[s]
+# the hinge runs along the line where the wing joins the body: from the marked point back to the wing's trailing root on
+# the flank, so the whole join stays put while the wing swings (mostly about the body's fore-aft line)
+HINGE = {}
+for s, sg in (('n', -1), ('f', 1)):
+    a = np.array(PIVOT[s]); b = np.array((0.155 * sg, -0.05, 0.04)); h = a - b; HINGE[s] = h / np.linalg.norm(h)
 for l in LEGJ:
     J[l + '1'] = LEGJ[l]['a']; J[l + '2'] = LEGJ[l]['b']; J[l + '3'] = LEGJ[l]['c']
 J = {k: np.array(v, float) for k, v in J.items()}
 # each wing's plane: u along the span (shoulder -> tip), n out of the wing's upper face (outward), v = n x u across it
 WU, WN, WV = {}, {}, {}
 for s, n_ in (('n', (-0.941, -0.114, 0.319)), ('f', (0.956, -0.294, 0.004))):   # (PCA of the wing points)
-    u = np.array(WINGJ[s]['tip']) - J[s + 'wa']; u /= np.linalg.norm(u); n_ = np.array(n_); n_ = n_ - (n_ @ u) * u; n_ /= np.linalg.norm(n_)
+    u = np.array(WINGJ[s]['tip']) - SH[s]; u /= np.linalg.norm(u); n_ = np.array(n_); n_ = n_ - (n_ @ u) * u; n_ /= np.linalg.norm(n_)
     WU[s], WN[s], WV[s] = u, n_, np.cross(n_, u)
 ORDER = ['body', 'chest', 'head', 'tail', 'tail2', 'nwa', 'nwh', 'fwa', 'fwh'] + [l + k for l in ('nh', 'fh', 'nf', 'ff') for k in '123']
 PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'tail': 'body', 'tail2': 'tail', 'nwa': 'chest', 'nwh': 'nwa', 'fwa': 'chest', 'fwh': 'fwa'}
@@ -40,9 +51,9 @@ def weights(P):
     put('head', ss(0.24, 0.31, z) * ss(-0.12, -0.04, y) * (1 - ss(0.085, 0.11, np.abs(x))))
     put('tail', ss(-0.11, -0.19, z)); put('tail2', ss(-0.24, -0.33, z))
     for s, sg in (('n', -1), ('f', 1)):
-        S = J[s + 'wa']; T_ = np.array(WINGJ[s]['tip']); d = T_ - S; L = np.linalg.norm(d); u = d / L
+        S = SH[s]; T_ = np.array(WINGJ[s]['tip']); d = T_ - S; L = np.linalg.norm(d); u = d / L
         t = ((P - S) @ u) / L
-        wing = ss(0.085, 0.11, sg * x) * ss(-0.07, -0.03, y)
+        wing = ss(SKIN_X0, 0.11, sg * x) * ss(-0.07, -0.03, y)   # (a wider blend at the root, so the base of the wing turns with it smoothly)
         put(s + 'wa', wing); put(s + 'wh', wing * (ss(HANDF - 0.04, HANDF + 0.04, t) if HANDF > 0 else 1.0))   # a narrow band, so it bends at one line
     for l in LEGJ:
         A = [np.array(LEGJ[l][k]) for k in 'abcd']; front = l[1] == 'f'
@@ -93,7 +104,7 @@ def fold_morph(P):
     FG = np.load('fold_grid.npz'); G, OUT = FG['G'], FG['out']; NU, NT = G.shape[:2]
     idx, dis = [], []
     for s in 'nf':
-        sg = -1 if s == 'n' else 1; w = wing_w(P, s); m = np.nonzero(w > 0.001)[0]; S = J[s + 'wa']; d = P[m] - S
+        sg = -1 if s == 'n' else 1; w = wing_w(P, s); m = np.nonzero(w > 0.001)[0]; S = SH[s]; d = P[m] - S
         a, b, c = d @ WU[s], d @ WV[s], d @ WN[s]; r = np.hypot(a, b); ph = np.arctan2(b, a)
         core = w[m] > 0.5
         # the fan angle is measured from the emptiest direction, so no feather straddles the wrap-around

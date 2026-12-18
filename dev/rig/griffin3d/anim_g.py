@@ -6,7 +6,7 @@ def vrot(a, b):
     if s < 1e-9: return np.eye(3)
     K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]) / s; t = np.arctan2(s, c)
     return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
-SPAN = {s: (np.array(WINGJ[s]['tip']) - J[s + 'wa']) / np.linalg.norm(np.array(WINGJ[s]['tip']) - J[s + 'wa']) for s in 'nf'}
+SPAN = {s: (np.array(WINGJ[s]['tip']) - SH[s]) / np.linalg.norm(np.array(WINGJ[s]['tip']) - SH[s]) for s in 'nf'}
 from scipy.spatial.transform import Rotation as _Rot, Slerp as _Slerp
 DOWN_D = np.array((-0.3, -0.85, -0.3))
 def _down(s):
@@ -88,7 +88,7 @@ def walk(t):
     ph = 2 * np.pi * t
     return frame(dy=-a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph), head=a['head'] * np.sin(2 * ph),
                  tail_yaw=a['tail'] * np.sin(ph), wings=FOLD, feet=feet, footang=fa, fold=1.0)
-HOVER = dict(down=140, pitch=-6, bob=0.03, hand=22, legs=12)
+HOVER = dict(down=110, pitch=-6, bob=0.03, hand=22, legs=12)
 def hover(t):
     """one wing beat: the downstroke in the first 45%, the upstroke after (the primaries trail behind each stroke)"""
     h = HOVER; q = t % 1.0
