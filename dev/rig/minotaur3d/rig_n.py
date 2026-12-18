@@ -15,11 +15,11 @@ for s in 'nf':
     J[s + 'up'] = LEGJ[s]['hip']; J[s + 'lo'] = LEGJ[s]['knee']; J[s + 'ft'] = LEGJ[s]['hock']
 J = {k: np.array(v, float) for k, v in J.items()}
 J['fua'] = ARMJ['f']['sh']; J['ffa'] = ARMJ['f']['el']; J['fhd'] = ARMJ['f']['hand']   # the far arm, so its hand can slide down the handle
-J['nua'] = ARMJ['n']['sh']; J['nfa'] = ARMJ['n']['el']   # the near arm: both arms hang from the chest and reach for the fists on the handle
+J['grip'] = ARMJ['n']['hand']   # the hammer and the near fist turn at the near wrist
 J = {k: np.array(v, float) for k, v in J.items()}
-ORDER = ['body', 'chest', 'head', 'arms', 'nup', 'nlo', 'nft', 'fup', 'flo', 'fft', 'fua', 'ffa', 'fhd', 'nua', 'nfa']
-ARMGROUP = ['arms', 'fua', 'ffa', 'fhd', 'nua', 'nfa']
-PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'arms': 'chest', 'nup': 'body', 'nlo': 'nup', 'nft': 'nlo', 'fup': 'body', 'flo': 'fup', 'fft': 'flo', 'fua': 'chest', 'ffa': 'fua', 'fhd': 'arms', 'nua': 'chest', 'nfa': 'nua'}
+ORDER = ['body', 'chest', 'head', 'arms', 'nup', 'nlo', 'nft', 'fup', 'flo', 'fft', 'grip', 'fua', 'ffa', 'fhd']
+ARMGROUP = ['arms', 'fua', 'ffa', 'fhd', 'grip']
+PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'arms': 'chest', 'nup': 'body', 'nlo': 'nup', 'nft': 'nlo', 'fup': 'body', 'flo': 'fup', 'fft': 'flo', 'fua': 'arms', 'ffa': 'fua', 'fhd': 'grip', 'grip': 'arms'}
 BI = {k: i for i, k in enumerate(ORDER)}
 def ss(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def seg(P, a, b):
@@ -45,18 +45,18 @@ def weights(P, col=None):
         hand = (1 - ss(0.09, 0.095, dh)) * ss(A['hand'][2] - 0.065, A['hand'][2] - 0.06, z)   # the whole fist, but not the belly behind it
         fore = 1 - ss(0.075, 0.08, d2)   # hard edges: the hands are fused to the belly, so a soft blend only smears it
         upper = (1 - ss(0.09, 0.12, d1)) * ss(-0.35, 0.25, t1)   # the upper arm swings whole; the blend sits at the shoulder
-        if s == 'n':   # the near fist rides the hammer; the near arm is its own
-            arm = np.maximum(arm, hand); fore = fore * (1 - hand) * (1 - shaft)
-            far.update({'nfa': fore, 'nua': upper * (1 - np.maximum(fore, hand))})
+        if s == 'n': arm = np.maximum(arm, np.maximum(fore, upper)); nhand = hand
         else:
             hand = hand * (1 - shaft); fore = fore * (1 - hand) * (1 - shaft)
-            far.update({'fhd': hand, 'ffa': fore, 'fua': upper * (1 - np.maximum(fore, hand))})
-    arm = np.maximum(arm, hammer) * (1 - head)
+            far = {'fhd': hand, 'ffa': fore, 'fua': upper * (1 - np.maximum(fore, hand))}
+    grip = np.maximum(nhand, hammer) * (1 - head); arm = arm * (1 - grip) * (1 - head)
     for k in far: far[k] = far[k] * (1 - head) * (1 - hammer)
     Wt *= (1 - arm[:, None]); Wt[:, BI['arms']] += arm
-    for k in ('nua', 'nfa', 'fua', 'ffa', 'fhd'):
+    Wt *= (1 - grip[:, None]); Wt[:, BI['grip']] += grip
+    arm = np.maximum(arm, grip)
+    for k in ('fua', 'ffa', 'fhd'):
         w = far[k]; Wt *= (1 - w[:, None]); Wt[:, BI[k]] += w
-    for k in far: arm = np.maximum(arm, far[k])   # the legs keep clear of all of it
+    arm = np.maximum(arm, np.maximum(np.maximum(far['fua'], far['ffa']), far['fhd']))   # the legs keep clear of all of it
     # legs: nearest leg's three segments
     D = {}
     for s in 'nf':
@@ -109,5 +109,17 @@ def torn(L, L0, I, wa, dom):
     (fused in the model), even a little stretched"""
     wt = wa[I]; dm = dom[I]; arm = np.isin(dm, [BI[k] for k in ARMGROUP])
     mixed = ((dm[:, 0] != dm[:, 1]) | (dm[:, 1] != dm[:, 2])) & arm.any(1)
+    bridge = ((wt.max(1) - wt.min(1)) > 0.5) | mixed; army = (wt.max(1) > 0.05) & ((wt.max(1) - wt.min(1)) > 0.1)
+    return ((L > 1.8 * L0) & (L - L0 > 0.02)).any(1) | (bridge & ((L > 1.3 * L0) & (L - L0 > 0.008)).any(1)) | (army & ((L > 1.35 * L0) & (L - L0 > 0.006)).any(1))
+
+def armw(idx, w0):
+    """per point: weight on the arm bones (arms, grip and the far arm) and its dominant bone"""
+    g = np.isin(idx[:, 0], [BI[k] for k in ARMGROUP]) * w0 + np.isin(idx[:, 1], [BI[k] for k in ARMGROUP]) * (1 - w0)
+    return g, np.where(w0 >= 0.5, idx[:, 0], idx[:, 1])
+def torn(L, L0, I, wa, dom):
+    """triangles to hide: badly stretched anywhere; and, where the fists or hammer meet anything else (fused in the
+    model), even a little stretched"""
+    wt = wa[I]; dm = dom[I]; fist = np.isin(dm, [BI['grip'], BI['fhd']])
+    mixed = ((dm[:, 0] != dm[:, 1]) | (dm[:, 1] != dm[:, 2])) & fist.any(1)
     bridge = ((wt.max(1) - wt.min(1)) > 0.5) | mixed; army = (wt.max(1) > 0.05) & ((wt.max(1) - wt.min(1)) > 0.1)
     return ((L > 1.8 * L0) & (L - L0 > 0.02)).any(1) | (bridge & ((L > 1.3 * L0) & (L - L0 > 0.008)).any(1)) | (army & ((L > 1.35 * L0) & (L - L0 > 0.006)).any(1))
