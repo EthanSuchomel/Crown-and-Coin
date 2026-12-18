@@ -1,5 +1,7 @@
 # Palaeoloxodon animations, 29 frames: 0 standing | 1-16 walk | 17-22 stomp (impact 20) | 23-28 tusk toss (impact 26).
-# v3 walk (Ethan: slower steps, move like a real elephant; from Muybridge's 1887 elephant walk plates, two side-on
+# v4 (Ethan: legs straight when the feet are down, and "I like the straight leg walk that the 2d version has": swinging
+# legs stay near-straight pillars too; all four legs the same stride, landing and lifting at the same
+# places around their hip/shoulder). v3 walk (Ethan: slower steps, move like a real elephant; from Muybridge's 1887 elephant walk plates, two side-on
 # videos and Hutchinson et al. 2006/2008): stride per cycle doubled, so at the game's speed each leg steps half as often;
 # planted feet now move back exactly at the body's speed (stance excursion = stride x duty: v1/v2 slid); heel lands first,
 # the foot rolls onto its toes at lift-off, and in the swing the foot curls right back (sole facing backward: the front
@@ -9,20 +11,28 @@
 import numpy as np
 from rig_e import *
 STRIDE, RUN_N = 0.34, 16                                # body travel per walk cycle; frames per cycle
-DUTY = {'nH': 0.68, 'fH': 0.68, 'nF': 0.72, 'fF': 0.72}  # forelimbs on the ground longer than hindlimbs (Hutchinson 2006)
+DUTY = {L: 0.72 for L in ('nH', 'fH', 'nF', 'fF')}       # v4: the same for all four legs (Ethan: same strides)
 OFF = {'nH': 0.0, 'nF': 0.25, 'fH': 0.5, 'fF': 0.75}     # lateral sequence: near hind, near front, far hind, far front
 LIFT = {'nH': 0.040, 'fH': 0.040, 'nF': 0.050, 'fF': 0.050}
-CURL = {'nH': 62.0, 'fH': 62.0, 'nF': 85.0, 'fF': 85.0}  # foot curled back in the swing (deg)
-ROLL, HEEL = 28.0, -10.0                                 # toe-off roll; heel-first landing (toes up)
-BODY_DY = -0.026                                         # body a little lower: legs reach the longer strides
+CURL = {'nH': 18.0, 'fH': 18.0, 'nF': 22.0, 'fF': 22.0}  # v4: only a small foot tip in the swing (the drawn one's pillar legs)
+ROLL, HEEL = 14.0, -6.0                                  # toe-off roll; heel-first landing (toes up)
+KICK, BEND, HIPUP = 8.0, 0.0045, 0.010                   # swing: extra kick back (deg), leg shortening, hip lift (mid-swing)
+# v4: planted legs are kept straight (as modelled); the body rises and dips over them (solved per frame, then smoothed)
+# and what is left is taken up by the hip/shoulder sliding a little (an elephant's shoulder blade does this)
 SOLE = {'nH': 0.057, 'fH': 0.056, 'nF': 0.048, 'fF': 0.048}   # ankle to sole, heel/toe from the ankle (measured)
 TOE, HEELZ = 0.075, -0.060
 def up(a): return rx(-a)                       # pitch nose-up by a degrees
 REST_ANK = {L: J[L + 'ft'] for L in LEGS}
 STAND_Z = {'nH': -0.285, 'fH': -0.285, 'nF': 0.071, 'fF': 0.067}   # stand: hind feet straight under the hips
-def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0):
-    """rotations (up, lo, ft) about x for leg L so its ankle reaches `target` (world), body at (Rb, Tb)"""
-    H = Tb + Rb @ (J[L + 'up'] - J['body'])
+def leg_len(L):
+    v1 = J[L + 'lo'] - J[L + 'up']; v2 = J[L + 'ft'] - J[L + 'lo']; return np.hypot(v1[1], v1[2]) + np.hypot(v2[1], v2[2])
+def straight_slide(L, Rb, Tb, target):
+    """hip slide (body up axis) that makes leg L exactly straight with its ankle at `target`"""
+    H = Tb + Rb @ (J[L + 'up'] - J['body']); t = Rb.T @ (np.asarray(target, float) - H); r = leg_len(L) - 2e-5
+    return t[1] + np.sqrt(max(r * r - t[2] * t[2], 0.0))
+def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0, slide=0.0):
+    """rotations (up, lo, ft) about x for leg L so its ankle reaches `target` (world), body at (Rb, Tb), hip slid by `slide`"""
+    H = Tb + Rb @ (J[L + 'up'] - J['body'] + np.array([0, slide, 0]))
     t = Rb.T @ (np.asarray(target, float) - H)                     # in the body frame
     v1 = J[L + 'lo'] - J[L + 'up']; v2 = J[L + 'ft'] - J[L + 'lo']
     l1, l2 = np.hypot(v1[1], v1[2]), np.hypot(v2[1], v2[2])
@@ -40,19 +50,19 @@ def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0):
     MISS.append(max(0.0, np.hypot(ty, tz) - (l1 + l2)))
     return {L + 'up': rx(-A1), L + 'lo': rx(-A2), L + 'ft': rx(A1 + A2 + pitch) @ rx(fold)}, (A1, A2)
 MISS = []
-def legset(Rb, Tb, feet, folds=None, pitch=0.0):
+def legset(Rb, Tb, feet, folds=None, pitch=0.0, slides=None):
     R = {}
     for L in LEGS:
-        r, _ = leg_ik(L, Rb, Tb, feet[L], (folds or {}).get(L, 0.0), pitch); R.update(r)
+        r, _ = leg_ik(L, Rb, Tb, feet[L], (folds or {}).get(L, 0.0), pitch, (slides or {}).get(L, 0.0)); R.update(r)
     return R
 HIPS = np.array([0.0, 0.0, -0.275])
 def body_frame(pitch=0.0, roll=0.0, yaw=0.0, dz=0.0, dy=0.0, about=None):
     Rb = ry(yaw) @ rz(roll) @ up(pitch); c = HIPS if about is None else np.asarray(about, float)
     Tb = c + Rb @ (J['body'] - c) + np.array([0, dy, dz]); return Rb, Tb   # turns about the hips, so the hind legs stay put
-def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None, head=0, head_yaw=0, trunk=(0, 0, 0), trunk_side=(0, 0, 0), tail=(0, 0)):
+def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None, slides=None, head=0, head_yaw=0, trunk=(0, 0, 0), trunk_side=(0, 0, 0), tail=(0, 0)):
     Rb, Tb = body_frame(pitch, roll, yaw, dz, dy)
     feet = feet or {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}
-    R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch))
+    R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch, slides))
     R['head'] = ry(head_yaw) @ up(head)
     R['trunk1'] = rz(trunk_side[0]) @ up(trunk[0]); R['trunk2'] = rz(trunk_side[1]) @ up(trunk[1]); R['trunk3'] = rz(trunk_side[2]) @ up(trunk[2])
     R['tail'] = ry(tail[1]) @ up(tail[0])
@@ -60,6 +70,8 @@ def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None,
     # pose() starts the body at J['body']; move it to Tb
     d = Tb - T['body']
     for k in T: T[k] = T[k] + d
+    for L, sl in (slides or {}).items():                 # the leg's three bones move with its sliding hip
+        for b in ('up', 'lo', 'ft'): T[L + b] = T[L + b] + Rb @ np.array([0, sl, 0])
     return W, T
 # ---------------- the frames ----------------
 def ease(t): t = min(max(t, 0.0), 1.0); return t * t * (3 - 2 * t)
@@ -68,7 +80,7 @@ def corner(L, which): return np.array([0.0, -SOLE[L], TOE if which == 'toe' else
 def walk_foot(L, u):
     """ankle target (world) and foot fold for leg L at walk phase u (0..1); the body is moving along +z"""
     D = DUTY[L]; E = STRIDE * D / 2; p = (u - OFF[L]) % 1.0
-    base = np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]])
+    base = np.array([REST_ANK[L][0], REST_ANK[L][1], J[L + 'up'][2]])   # mid-stance: foot straight under its hip/shoulder
     toe, heel = corner(L, 'toe'), corner(L, 'heel')
     def planted(s):                                  # flat-foot ankle at stance share s (moves back at body speed)
         return base + np.array([0, 0, E - 2 * E * s])
@@ -79,7 +91,7 @@ def walk_foot(L, u):
         if s > 0.78:                                 # heel lifts, the foot rolls onto its toes
             f = ROLL * ((s - 0.78) / 0.22) ** 1.6; return A + toe - fx(f, toe), f
         return A, 0.0
-    if p < D: return stance(p / D)
+    if p < D: return stance(p / D)[0], stance(p / D)[1]
     v = (p - D) / (1 - D)
     a0, f0 = stance(1.0 - 1e-9); a1, f1 = stance(0.0)
     e = ease(min(1.0, v * 1.08))                     # forward: slow out of the toe-off, reaching early
@@ -93,12 +105,72 @@ def walk_foot(L, u):
     need = GROUND + low + 0.004
     if 0.05 < v < 0.95: pos[1] = max(pos[1], need)
     return pos, f
+GRID = 192
+def planted(L, u):
+    p = (u - OFF[L]) % 1.0; return p < DUTY[L], (p / DUTY[L] if p < DUTY[L] else (p - DUTY[L]) / (1 - DUTY[L]))
+def _solve():
+    us = np.arange(GRID) / GRID; dy = np.zeros(GRID); pt = np.zeros(GRID)
+    FEET = [{L: walk_foot(L, u)[0] for L in LEGS} for u in us]
+    for i, u in enumerate(us):                      # body height and pitch that suit the planted legs (faded in/out)
+        for _ in range(6):
+            Rb, Tb = body_frame(pt[i], dy=dy[i]); acc = {'F': [0, 0], 'H': [0, 0]}
+            for L in LEGS:
+                on, s_ = planted(L, u)
+                if not on: continue
+                w = min(1.0, s_ / 0.12, (1 - s_) / 0.12) + 0.05
+                sl = straight_slide(L, Rb, Tb, FEET[i][L]); acc[L[1]][0] += w * sl; acc[L[1]][1] += w
+            sF = acc['F'][0] / acc['F'][1] if acc['F'][1] else 0.0; sH = acc['H'][0] / acc['H'][1] if acc['H'][1] else 0.0
+            dy[i] += sH; pt[i] += np.degrees(np.arctan2(sF - sH, 0.32))
+    def smooth(x, k=4):                             # keep the cycle's first k harmonics: an even rise and fall
+        X = np.fft.rfft(x); X[k + 1:] = 0; return np.fft.irfft(X, len(x))
+    dy, pt = smooth(dy), smooth(pt)
+    SL = np.zeros((GRID, len(LEGS)))
+    for i, u in enumerate(us):
+        Rb, Tb = body_frame(pt[i], dy=dy[i])
+        for j, L in enumerate(LEGS):
+            if planted(L, u)[0]: SL[i, j] = straight_slide(L, Rb, Tb, FEET[i][L])
+    for j, L in enumerate(LEGS):                     # in the swing the slide eases from lift-off to touch-down
+        on = np.array([planted(L, u)[0] for u in us])
+        for i in np.nonzero(~on)[0]:
+            k0 = i;  k1 = i
+            while not on[k0 % GRID]: k0 -= 1
+            while not on[k1 % GRID]: k1 += 1
+            v = (i - k0) / (k1 - k0); SL[i, j] = SL[k0 % GRID, j] + (SL[k1 % GRID, j] - SL[k0 % GRID, j]) * ease(v)
+    return dy, pt, SL
+def _ang(L, Rb, Tb, target, slide):
+    H = Tb + Rb @ (J[L + 'up'] - J['body'] + np.array([0, slide, 0])); t = Rb.T @ (np.asarray(target, float) - H)
+    return np.degrees(np.arctan2(t[2], -t[1])), np.hypot(t[1], t[2])
+def swing_target(L, u, Rb, Tb, slide):
+    """swing: the leg stays a near-straight pillar swinging from the hip: kicks back a little past lift-off (the foot
+    rises with the angle), swings through with a slight give at the knee, reaches forward to land heel first"""
+    dyg, ptg, SL = _BODY; on, v = planted(L, u); j = LEGS.index(L); D = DUTY[L]
+    def at(uu):
+        i = int(round((uu % 1.0) * GRID)) % GRID; Rb_, Tb_ = body_frame(ptg[i], dy=dyg[i])
+        tg, f = walk_foot(L, uu % 1.0); return _ang(L, Rb_, Tb_, tg, SL[i, j]) + (f,)
+    th0, d0, f0 = at(OFF[L] + D - 1e-6); th1, d1, f1 = at(OFF[L] + 1.0)
+    if v < 0.18: th = th0 - KICK * ease(v / 0.18)
+    else: th = th0 - KICK + (th1 - th0 + KICK) * ease((v - 0.18) / 0.82)
+    r = leg_len(L) - 2e-5; dlen = min(r, d0 + (d1 - d0) * v - BEND * np.sin(np.pi * v) ** 1.5)
+    H = Tb + Rb @ (J[L + 'up'] - J['body'] + np.array([0, slide, 0])); a_ = np.radians(th)
+    tgt = H + Rb @ np.array([0, -np.cos(a_) * dlen, np.sin(a_) * dlen])
+    fk = [(0.0, f0), (0.25, CURL[L]), (0.7, 0.0), (1.0, f1)]
+    f = np.interp(v, [q[0] for q in fk], [q[1] for q in fk])
+    low = max(-fx(f, c)[1] for c in (corner(L, 'toe'), corner(L, 'heel')))
+    if tgt[1] < GROUND + low + 0.003 and 0.02 < v < 0.98: tgt[1] = GROUND + low + 0.003   # never through the ground
+    return tgt, f
+_BODY = None
 def walk(P, idx, w0, u):
-    feet, folds = {}, {}
-    for L in LEGS: feet[L], folds[L] = walk_foot(L, u)
+    global _BODY
+    if _BODY is None: _BODY = _solve()
+    dyg, ptg, SL = _BODY; i = int(round(u * GRID)) % GRID
+    Rb, Tb = body_frame(ptg[i], dy=dyg[i])
+    feet, folds, slides = {}, {}, {}
+    for j, L in enumerate(LEGS):
+        on, v = planted(L, u)
+        slides[L] = SL[i, j] + (0.0 if on else HIPUP * np.sin(np.pi * v) ** 2)
+        feet[L], folds[L] = walk_foot(L, u) if on else swing_target(L, u, Rb, Tb, slides[L])
     w = 2 * np.pi * u
-    bob = 0.003 * np.cos(2 * w)                       # highest over the planted legs, lowest as weight changes
-    return frame(P, idx, w0, pitch=0.7 * np.sin(2 * w + 0.4), dy=BODY_DY + bob, feet=feet, folds=folds,
+    return frame(P, idx, w0, pitch=ptg[i], dy=dyg[i], feet=feet, folds=folds, slides=slides,
                  head=-1.0 + 1.6 * np.sin(2 * w + 1.0), head_yaw=1.5 * np.sin(w),
                  trunk=(4 * np.sin(w - 0.8), 7 * np.sin(w - 1.5), 10 * np.sin(w - 2.2)),
                  trunk_side=(2.5 * np.sin(w - 0.6), 4 * np.sin(w - 1.2), 6 * np.sin(w - 1.8)),
