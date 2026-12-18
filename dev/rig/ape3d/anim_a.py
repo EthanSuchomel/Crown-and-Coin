@@ -7,7 +7,7 @@ import numpy as np
 from rig_a import *
 RUN_N = 16
 SOLE = {'nH': 0.087, 'fH': 0.097, 'nF': 0.137, 'fF': 0.130}   # ankle/wrist to sole/knuckles; toe/heel from it (measured)
-REACH = {'nH': 0.0, 'fH': 0.0, 'nF': 0.06, 'fF': 0.15}   # a gorilla plants its fists a little ahead of the shoulders (the
+REACH = {'nH': 0.0, 'fH': 0.04, 'nF': 0.06, 'fF': 0.15}   # a gorilla plants its fists a little ahead of the shoulders (the
 # far arm is posed reaching well forward: planting it under the shoulder twisted it far from its pose and tore the fur)
 TOE = {'nH': 0.175, 'fH': 0.22, 'nF': 0.08, 'fF': 0.12}; HEELZ = {'nH': -0.09, 'fH': -0.06, 'nF': -0.05, 'fF': -0.01}
 # gaits: body travel per cycle, share of the cycle each foot is down, when each foot lands, swing lift and shape
@@ -39,8 +39,12 @@ def set_stance(chest=None, dy=None):
         LEG_S[L] = (lo + hi) / 2
 set_stance(0.0, 0.0)
 XCHEST = [0.0]   # extra mid-back bend for the frame being built (the gallop's flexing spine)
+SHR = {'nF': 0.0, 'fF': 0.0}   # the shoulders' share of a big arm lift, for the frame being built (degrees, + = forward/up)
 def leg_parent(L, Rb, Tb):
-    if L[1] == 'F': c = CHEST + XCHEST[0]; return Rb @ up(c), Tb + Rb @ (J['chest'] - J['body']), J['chest'], c
+    if L[1] == 'F':
+        c = CHEST + XCHEST[0]; Rc = Rb @ up(c); Tc = Tb + Rb @ (J['chest'] - J['body'])
+        Rs = Rc @ up(SHR[L]); Ts = Tc + Rc @ (J[L + 'sh'] - J['chest'])
+        return Rs, Ts, J[L + 'sh'], c + SHR[L]
     return Rb, Tb, J['body'], 0.0
 def SC(L): return np.diag([1.0, LEG_S[L], 1.0])
 STAND_Z = {L: J[L + 'up'][2] + REACH[L] for L in LEGS}      # stand: each foot under its hip / fist ahead of its shoulder
@@ -80,17 +84,20 @@ HIPS = np.array([0.0, -0.03, -0.17]); SPAN = 0.26        # hip to shoulder
 SPAN_CH = 0.11                                             # mid-back joint to shoulder
 ARMS = ('nF', 'fF')
 BEND = {'nH': 1, 'fH': 1, 'nF': -1, 'fF': -1}
+FOOTK = {'nH': 0.3, 'fH': 0.3, 'nF': 1.0, 'fF': 1.0}   # the long hind feet lift nearly flat (a big toe-roll flipped the
+# heel up and back between the legs); the fists roll over their knuckles
 def body_frame(pitch=0.0, roll=0.0, yaw=0.0, dz=0.0, dy=0.0, about=None):
     pitch = pitch + ST_PITCH; dy = dy + ST_DY
     Rb = ry(yaw) @ rz(roll) @ up(pitch); c = HIPS if about is None else np.asarray(about, float)
     Tb = c + Rb @ (J['body'] - c) + np.array([0, dy, dz]); return Rb, Tb
 def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None, slides=None, straight=ARMS,
-          head=0, head_yaw=0, head_roll=0, chest=0.0):
-    XCHEST[0] = chest
+          head=0, head_yaw=0, head_roll=0, chest=0.0, shoulders=(0.0, 0.0)):
+    XCHEST[0] = chest; SHR['nF'], SHR['fF'] = shoulders
     Rb, Tb = body_frame(pitch, roll, yaw, dz, dy)
     feet = feet or {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}
     R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch + ST_PITCH, slides, straight))
     R['chest'] = up(CHEST + chest); R['head'] = ry(head_yaw) @ rz(head_roll) @ up(head - CHEST - chest); XCHEST[0] = 0.0
+    R['nFsh'] = up(SHR['nF']); R['fFsh'] = up(SHR['fF']); SHR['nF'] = SHR['fF'] = 0.0
     W, T = pose(R, root=(0, 0, 0)); d = Tb - T['body']
     for k in T: T[k] = T[k] + d
     return W, T
@@ -107,7 +114,7 @@ def foot(L, u, G):
     A = np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) + np.array([0, 0, E - 2 * E * s])
     toe, heel = corner(L, 'toe'), corner(L, 'heel')
     if s < 0.12: f = G['heel'] * (1 - s / 0.12) ** 1.5; return A + heel - fx(f, heel), f
-    if s > 0.78: f = G['roll'] * ((s - 0.78) / 0.22) ** 1.6; return A + toe - fx(f, toe), f
+    if s > 0.78: f = G['roll'] * FOOTK[L] * ((s - 0.78) / 0.22) ** 1.6; return A + toe - fx(f, toe), f
     return A, 0.0
 GRID = 192
 def smooth(x, k=4):
@@ -143,10 +150,10 @@ def swing(L, u, Rb, Tb, G):
     th0, d0, f0 = at(G['off'][L] + D - 1e-6); th1, d1, f1 = at(G['off'][L] + 1.0)
     th = th0 + (th1 - th0) * v
     Lsw = d0 + (d1 - d0) * v - G['hipup'] * np.sin(np.pi * v) ** 2
-    dlen = Lsw - G['bend'] * np.sin(np.pi * v) ** 1.5
+    dlen = Lsw - G['bend'] * (0.55 if L in G.get('bent', ()) else 1.0) * np.sin(np.pi * v) ** 1.5   # bent legs: a lower, tucked step
     Rp, Tp, Jp, _ = leg_parent(L, Rb, Tb); a_ = np.radians(th)
     tgt = Tp + Rp @ (J[L + 'up'] - Jp) + Rp @ np.array([0, -np.cos(a_) * dlen, np.sin(a_) * dlen])
-    fk = [(0.0, f0), (0.25, G['curl']), (0.7, 0.0), (1.0, f1)]
+    fk = [(0.0, f0), (0.25, G['curl'] * FOOTK[L]), (0.7, 0.0), (1.0, f1)]
     f = np.interp(v, [q[0] for q in fk], [q[1] for q in fk])
     low = max(-fx(f, c)[1] for c in (corner(L, 'toe'), corner(L, 'heel')))
     clear = 0.003 + (0.012 if G.get('sway') else 0.0)   # the body's roll lowers a hip a little: more room under the foot
@@ -179,22 +186,23 @@ def smash(P, idx, w0):
     # the gorilla's ground pound: it rocks back on its legs and lifts both fists in front of its chest, then drops forward
     # and slams both fists into the ground in front of it (the hit), the weight coming down on them; then settles back.
     # (An overhead swing tore the shoulders: the arms stay in front, below the shoulders.)
-    K = [dict(pitch=6, dz=-0.010, head=-2, nF=(28, 0.86), fF=(22, 0.88), fold=(25, 20)),      # 17 rocking back, fists lifting
-         dict(pitch=12, dz=-0.020, head=4, nF=(52, 0.70), fF=(45, 0.72), fold=(45, 40)),      # 18 fists up before the chest
-         dict(pitch=7, dz=-0.004, head=0, nF=(38, 0.84), fF=(32, 0.86), fold=(25, 20)),       # 19 coming down
-         dict(pitch=-5, dz=0.032, head=-8, nF=0.14, fF=0.08, fold=(0, 0)),                     # 20 SLAM: both fists hit the ground
-         dict(pitch=-3, dz=0.028, head=-5, nF=0.14, fF=0.08, fold=(0, 0)),                     # 21 the weight on the fists
-         dict(pitch=-1, dz=0.010, head=-1, nF=0.04, fF=0.02, fold=(0, 0))]                     # 22 settling back
+    # (both arms up over the head; the shoulders take part of the lift so the armour and deltoids roll with the arms)
+    K = [dict(pitch=8, dz=-0.010, head=-2, nF=(85, 0.84), fF=(75, 0.86), fold=(30, 25), sh=(18, 15)),       # 17 rising, arms swinging up
+         dict(pitch=16, dz=-0.020, head=6, nF=(148, 0.82), fF=(142, 0.82), fold=(75, 65), sh=(50, 45)),     # 18 reared up, fists over the head
+         dict(pitch=10, dz=-0.004, head=1, nF=(110, 0.85), fF=(100, 0.86), fold=(40, 35), sh=(28, 24)),     # 19 swinging down
+         dict(pitch=-5, dz=0.032, head=-8, nF=0.14, fF=0.08, fold=(0, 0), sh=(0, 0)),                        # 20 SLAM: both fists hit the ground
+         dict(pitch=-3, dz=0.028, head=-5, nF=0.14, fF=0.08, fold=(0, 0), sh=(0, 0)),                        # 21 the weight on the fists
+         dict(pitch=-1, dz=0.010, head=-1, nF=0.04, fF=0.02, fold=(0, 0), sh=(0, 0))]                        # 22 settling back
     out = []
     for k in K:
-        Rb, Tb = body_frame(k['pitch'], dz=k['dz'])
+        Rb, Tb = body_frame(k['pitch'], dz=k['dz']); SHR['nF'], SHR['fF'] = k['sh']   # arm targets from the raised shoulders
         feet = {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in ('nH', 'fH')}
         slides = {'nH': 0.0, 'fH': 0.0}; straight = []; folds = {}
         for L, fo in zip(ARMS, k['fold']):
             v = k[L]
             if isinstance(v, tuple): feet[L] = arm_at(L, Rb, Tb, *v); slides[L] = 0.0; folds[L] = fo
             else: feet[L] = np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L] + v]); straight.append(L); folds[L] = 0.0
-        out.append(frame(P, idx, w0, pitch=k['pitch'], dz=k['dz'], feet=feet, folds=folds, slides=slides, straight=straight, head=k['head']))
+        out.append(frame(P, idx, w0, pitch=k['pitch'], dz=k['dz'], feet=feet, folds=folds, slides=slides, straight=straight, head=k['head'], shoulders=k['sh']))
     return out
 def stand(P, idx, w0):
     feet = {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}

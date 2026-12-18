@@ -37,9 +37,22 @@ mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; nt.links.new(msk.ou
 nt.links.new(t_.outputs['Color'], mix.inputs['A']); nt.links.new(hs.outputs['Color'], mix.inputs['B'])
 nt.links.new(mix.outputs['Result'], e_.inputs['Color']); nt.links.new(e_.outputs[0], o_.inputs['Surface'])
 me.materials.clear(); me.materials.append(mat)
+# a second, invisible material for the torn triangles of each frame (see build_npz.py)
+mat_hide = bpy.data.materials.new('ape_hidden'); mat_hide.use_nodes = True; nh = mat_hide.node_tree; nh.nodes.clear()
+oh = nh.nodes.new('ShaderNodeOutputMaterial'); th = nh.nodes.new('ShaderNodeBsdfTransparent'); nh.links.new(th.outputs[0], oh.inputs['Surface'])
+for m_ in (mat, mat_hide):
+    for attr, val in (('surface_render_method', 'DITHERED'), ('blend_method', 'HASHED')):
+        try: setattr(m_, attr, val)
+        except Exception: pass
+me.materials.append(mat_hide)
 TEAM_HSV = {'blue': (0.5 + 98 / 360, 1.02, 1.19), 'red': (0.5 - 118 / 360, 1.08, 1.16)}
 D = np.load(os.path.join(SRC, globals().get('NPZ', 'ape_rig.npz'))); idx = D['idx'].astype(np.int64); w0 = D['w0'].astype(np.float32)[:, None]; W, T, J = D['W'], D['T'], D['J']
 n = len(me.vertices); assert len(idx) == n, (len(idx), n)
+HIDE = D['hide'] if 'hide' in D.files else None
+if HIDE is not None:   # the triangles must be in the glTF's order
+    NF = int(D['nface']); assert len(me.polygons) == NF, (len(me.polygons), NF)
+    pv = np.zeros(len(me.polygons) * 3, np.int64); me.polygons.foreach_get('vertices', pv); pv = pv.reshape(-1, 3)
+    assert (np.sort(pv[:2000], 1) == np.sort(D['tri_check'], 1)).all(), 'triangle order differs'
 co = np.zeros(n * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
 G = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)                       # Blender -> GLB
 cd = bpy.data.cameras.new('ApeCam'); cam = bpy.data.objects.new('ApeCam', cd); sc.collection.objects.link(cam); sc.camera = cam
@@ -58,7 +71,9 @@ for f in fl:
         b = idx[:, slot]
         out += w * (np.einsum('nij,nj->ni', W[f][b], G - J[b]) + T[f][b])
     B = np.stack([out[:, 0], -out[:, 2], out[:, 1]], 1).astype(np.float32)
-    me.vertices.foreach_set('co', B.ravel()); me.update()
+    me.vertices.foreach_set('co', B.ravel())
+    if HIDE is not None: me.polygons.foreach_set('material_index', np.unpackbits(HIDE[f])[:NF].astype(np.int32))
+    me.update()
     for team in TEAMS:
         h, s_, v = TEAM_HSV[team]; hs.inputs['Hue'].default_value = h; hs.inputs['Saturation'].default_value = s_; hs.inputs['Value'].default_value = v
         sc.render.filepath = os.path.join(OUT, f'{PFX}{team}_{f:02d}.png'); bpy.ops.render.render(write_still=True)
@@ -66,6 +81,8 @@ for f in fl:
     for g in D['probe'][f]:
         vv = world_to_camera_view(sc, cam, Vector((float(g[0]), -float(g[2]), float(g[1])))); pr.append([round(vv.x, 5), round(1 - vv.y, 5)])
     probes.append(pr)
-me.vertices.foreach_set('co', co.ravel()); me.update()
+me.vertices.foreach_set('co', co.ravel())
+if HIDE is not None: me.polygons.foreach_set('material_index', np.zeros(NF, np.int32))
+me.update()
 result = {'frames': len(list(fl)), 'out': OUT, 'probes': probes[:1]}
 import json; open(os.path.join(OUT, PFX + 'probes.json'), 'w').write(json.dumps(probes))

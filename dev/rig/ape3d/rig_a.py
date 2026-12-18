@@ -10,13 +10,14 @@ J = {
     'body': (0.0, -0.03, -0.17), 'chest': (0.0, 0.08, -0.02), 'head': (0.0, 0.17, 0.20),
     'nHup': (-0.160, -0.030, -0.220), 'nHlo': (-0.230, -0.200, -0.310), 'nHft': (-0.250, -0.330, -0.400),
     'fHup': (0.170, -0.020, -0.190), 'fHlo': (0.220, -0.170, -0.150), 'fHft': (0.230, -0.320, -0.090),
+    'nFsh': (-0.200, 0.150, 0.060), 'fFsh': (0.200, 0.140, 0.070),   # shoulder (takes part of a big arm lift)
     'nFup': (-0.260, 0.160, 0.080), 'nFlo': (-0.310, -0.080, 0.030), 'nFft': (-0.270, -0.280, 0.130),
     'fFup': (0.260, 0.140, 0.100), 'fFlo': (0.330, -0.100, 0.220), 'fFft': (0.290, -0.220, 0.380),
 }
 J = {k: np.array(v, float) for k, v in J.items()}
-PARENT = {'body': None, 'chest': 'body', 'head': 'chest'}
-for L in ('nH', 'fH', 'nF', 'fF'): PARENT.update({L + 'up': 'chest' if L[1] == 'F' else 'body', L + 'lo': L + 'up', L + 'ft': L + 'lo'})
-ORDER = ['body', 'chest', 'head'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
+PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'nFsh': 'chest', 'fFsh': 'chest'}
+for L in ('nH', 'fH', 'nF', 'fF'): PARENT.update({L + 'up': L + 'sh' if L[1] == 'F' else 'body', L + 'lo': L + 'up', L + 'ft': L + 'lo'})
+ORDER = ['body', 'chest', 'head', 'nFsh', 'fFsh'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
 BI = {k: i for i, k in enumerate(ORDER)}
 LEGS = ('nH', 'fH', 'nF', 'fF')
 # each limb's radius along its upper part, lower part and foot/fist; where the hand/foot reaches (from the ankle/wrist)
@@ -32,12 +33,18 @@ def weights(P, col=None):
     head = ss(0.19, 0.25, z) * ss(-0.03, 0.03, y) * (1 - ss(0.16, 0.20, np.abs(x)))
     Wt[:, BI['body']] = 1 - head; Wt[:, BI['head']] = head
     ch = ss(-0.15, 0.08, z) * (1 - head); Wt[:, BI['chest']] = ch; Wt[:, BI['body']] -= ch
+    for L in ('nF', 'fF'):   # the shoulder: deltoid and the armour over it, rolling with a raised arm
+        sgn = np.sign(J[L + 'up'][0]); dsh = np.linalg.norm(P - J[L + 'up'], axis=1)
+        sz = (1 - ss(0.16, 0.30, dsh)) * ss(0.04, 0.12, x * sgn) * (1 - head)
+        Wt *= (1 - sz[:, None]); Wt[:, BI[L + 'sh']] += sz
     DL = {}
     for L in LEGS:
         a, b_, c_ = J[L + 'up'], J[L + 'lo'], J[L + 'ft']
         f0, f1 = c_ + np.array(FOOT[L][0]), c_ + np.array(FOOT[L][1])
         P2 = P.copy(); P2[:, 0] = f0[0] + 0.5 * (P[:, 0] - f0[0])   # feet and fists are broad: across counts half
         d1, t1 = seg_d(P, a, b_); d2, t2 = seg_d(P, b_, c_); d3, t3 = seg_d(P2, f0, f1)
+        if L[1] == 'H': d3 = d3 + 0.3 * ss(-0.31, -0.27, y)   # a foot is down at the ground (its toes reached up into the
+        # hair hanging under the far elbow)
         l1, l2 = np.linalg.norm(b_ - a), np.linalg.norm(c_ - b_)
         k = np.argmin(np.stack([d1, d2, d3]), 0); d = np.min(np.stack([d1, d2, d3]), 0)
         s = np.where(k == 0, t1 * l1, np.where(k == 1, l1 + t2 * l2, l1 + l2 + 0.05))   # where along the limb
@@ -52,7 +59,8 @@ def weights(P, col=None):
         mine = ss(0.012, -0.012, d - other)
         side = ss(0.02, 0.07, x * np.sign(a[0]))
         root = ss(0.05, 0.35, s / l1) if L[1] == 'H' else ss(0.0, 0.25, s / l1)   # the top of the thigh / upper arm fades into the body
-        e0, e1 = (0.035, 0.06) if L == 'fF' else (0.012, 0.012)   # the far arm moves furthest from its pose: a soft edge
+        e0, e1 = {'fF': (0.035, 0.06), 'nF': (0.012, 0.012), 'nH': (0.03, 0.07), 'fH': (0.03, 0.07)}[L]
+        # soft edges where the limb moves far from its pose (the far arm) and where body hair hangs between the legs
         share = side * mine * (1 - ss(r - e0, r + e1, d)) * root * (1 - head)
         if L[1] == 'F':   # outside the torso's width, beside the arm and below the shoulder, it is all arm (the thick elbow fur)
             out = ss(0.29, 0.33, x * np.sign(a[0])) * (1 - ss(0.16, 0.22, d)) * (1 - ss(0.0, 0.08, y)) * mine
