@@ -36,6 +36,7 @@ REST_ANK = {L: J[L + 'ft'] for L in LEGS}
 # modelled); the front legs are stretched just enough to stay straight and planted.
 ST_PITCH, HEAD_UP, ST_DY, CHEST = 0.0, 0.0, 0.0, 12.0
 LEG_S = {'nH': 1.0, 'fH': 1.0, 'nF': 1.0, 'fF': 1.0}
+TUSK_S = np.diag([1.06, 1.16, 1.12])        # tusk scale from the cuff (across, down, forward)
 def set_chest(c):
     global CHEST
     CHEST = c
@@ -110,6 +111,7 @@ def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None,
     feet = feet or {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}
     R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch + ST_PITCH, slides, straight))
     R['chest'] = up(CHEST); R['head'] = ry(head_yaw) @ up(head - CHEST)          # the head keeps its modelled angle
+    R['tuskN'] = R['tuskF'] = TUSK_S                                              # longer tusks, grown from the cuffs
     R.update(trunk_rot(trunk, trunk_side))
     R['tail'] = ry(tail[1]) @ up(tail[0])
     W, T = pose(R, root=(0, 0, 0))
@@ -228,13 +230,14 @@ def walk(P, idx, w0, u):
 STAND = dict()
 def stand(P, idx, w0): return frame(P, idx, w0, trunk=(0, 0, 0))
 def stomp_keys():
+    # heads in 17, 20, 21 raised (v10) so the longer tusks stay ~1.3 cm off the ground
     nF0 = np.array([REST_ANK['nF'][0], REST_ANK['nF'][1], STAND_Z['nF']])
     K = [  # pitch, dy, near-front ankle offset (dy, dz), head, trunk(3), tail
-        dict(pitch=-2, dy=-0.006, nf=(0, 0), head=-2, trunk=(-4, -6, -8), tail=(0, 0)),             # 13 weight forward, head down
+        dict(pitch=-2, dy=-0.006, nf=(0, 0), head=3.5, trunk=(-4, -6, -8), tail=(0, 0)),             # 13 weight forward, head down
         dict(pitch=6, dy=0.0, nf=(0.05, 0.025), head=6, trunk=(8, 14, 18), tail=(8, 0)),             # 14 rearing, near foot up
         dict(pitch=10, dy=0.004, nf=(0.10, 0.045), head=12, trunk=(14, 26, 34), tail=(14, 0)),        # 15 top: foot high, trunk up
-        dict(pitch=-3, dy=-0.008, nf=(0.0, 0.05), head=-3, trunk=(-6, -10, -12), tail=(-4, 0)),       # 16 STOMP: foot slammed down ahead
-        dict(pitch=-1, dy=-0.004, nf=(0.0, 0.05), head=-3, trunk=(2, 4, 6), tail=(2, 0)),             # 17 recoil
+        dict(pitch=-3, dy=-0.008, nf=(0.0, 0.05), head=6.5, trunk=(-6, -10, -12), tail=(-4, 0)),       # 16 STOMP: foot slammed down ahead
+        dict(pitch=-1, dy=-0.004, nf=(0.0, 0.05), head=0, trunk=(2, 4, 6), tail=(2, 0)),             # 17 recoil
         dict(pitch=0, dy=-0.001, nf=(0.0, 0.02), head=-1, trunk=(0, 1, 2), tail=(0, 0)),              # 18 settle
     ]
     return K, nF0
@@ -247,10 +250,11 @@ def stomp(P, idx, w0):
         out.append(frame(P, idx, w0, pitch=k['pitch'], dy=k['dy'], feet=feet, folds=folds, head=k['head'], trunk=k['trunk'], tail=k['tail']))
     return out
 def toss(P, idx, w0):
+    # v10: wind-up heads raised (23 +7, 24 +14.5 deg) so the longer tusks skim ~1.4 cm over the ground
     # the tusks almost touch the ground as modelled, so the wind-up dips the head only a little: the body sinks onto
     # its front legs and draws back, then the head sweeps the tusks up hard (the drawn Palaeoloxodon's toss)
-    K = [dict(pitch=-2, dy=-0.010, dz=-0.010, head=-3, trunk=(-8, -12, -16)),     # 19 sinking, trunk curled back
-         dict(pitch=-4, dy=-0.016, dz=-0.018, head=-4, trunk=(-12, -18, -24)),    # 20 coiled low on the front legs
+    K = [dict(pitch=-2, dy=-0.010, dz=-0.010, head=4, trunk=(-8, -12, -16)),     # 19 sinking, trunk curled back
+         dict(pitch=-4, dy=-0.016, dz=-0.018, head=10.5, trunk=(-12, -18, -24)),    # 20 coiled low on the front legs
          dict(pitch=-1, dy=-0.008, dz=0.0, head=6, trunk=(-2, 0, 4)),             # 21 lunging, head starting up
          dict(pitch=4, dy=0.0, dz=0.014, head=26, trunk=(14, 24, 32)),            # 22 TOSS: tusks swept up
          dict(pitch=3, dy=0.0, dz=0.010, head=18, trunk=(10, 16, 22)),            # 23 holding up

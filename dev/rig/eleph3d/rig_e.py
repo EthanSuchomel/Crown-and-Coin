@@ -8,6 +8,7 @@ import numpy as np
 GROUND = -0.357
 J = {   # pivots
     'body': (0.0, 0.0, -0.10), 'chest': (0.0, 0.05, -0.10), 'head': (0.0, 0.10, 0.17), 'tail': (0.0, 0.03, -0.44),
+    'tuskN': (-0.095, -0.06, 0.295), 'tuskF': (0.093, -0.06, 0.295),   # where each tusk leaves its cuff
     'nHup': (-0.070, 0.0, -0.27), 'nHlo': (-0.108, -0.175, -0.307), 'nHft': (-0.125, -0.300, -0.330),
     'fHup': (0.070, 0.0, -0.28), 'fHlo': (0.107, -0.175, -0.297), 'fHft': (0.119, -0.300, -0.285),
     'nFup': (-0.088, 0.03, 0.05), 'nFlo': (-0.104, -0.175, 0.062), 'nFft': (-0.118, -0.300, 0.071),
@@ -21,10 +22,10 @@ TRUNK = ['trunk%d' % (i + 1) for i in range(TN)]
 for i, k in enumerate(TRUNK):
     _y = T_Y0 - i * T_SP; J[k] = (0.0, _y, float(np.interp(_y, _cy, _cz)))
 J = {k: np.array(v, float) for k, v in J.items()}
-PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'tail': 'body'}   # chest: the front half of the body (bends the back)
+PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'tail': 'body', 'tuskN': 'head', 'tuskF': 'head'}   # chest: the front half of the body (bends the back)
 for i, k in enumerate(TRUNK): PARENT[k] = 'head' if i == 0 else TRUNK[i - 1]
 for L in ('nH', 'fH', 'nF', 'fF'): PARENT.update({L + 'up': 'chest' if L[1] == 'F' else 'body', L + 'lo': L + 'up', L + 'ft': L + 'lo'})
-ORDER = ['body', 'chest', 'head'] + TRUNK + ['tail'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
+ORDER = ['body', 'chest', 'head', 'tuskN', 'tuskF'] + TRUNK + ['tail'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
 BI = {k: i for i, k in enumerate(ORDER)}
 LEGS = ('nH', 'fH', 'nF', 'fF')
 THIGH = {   # side-view ellipse of each thigh / upper front leg (z, y centre, radii) and where it fades into the body (y)
@@ -43,6 +44,12 @@ def weights(P, col):
     # chest: the front half of the body, blending in over the middle of the back (z -0.24 .. 0.02), so turning it bends
     # the spine smoothly (Ethan: the back looked curved and the head low next to the drawn one)
     ch = ss(-0.24, 0.02, z) * (1 - head); Wt[:, BI['chest']] = ch; Wt[:, BI['body']] -= ch
+    # tusks (Ethan: "lengthen the tusks so they reach a little closer to the ground"): everything below the tusk cuffs,
+    # outside the trunk, by position (the texture's dark outline strokes defeat a colour mask); blends in over the 4 cm
+    # below the cuffs so scaling them up from there never tears at the cuff
+    tw = ss(-0.06, -0.10, y) * ss(0.06, 0.08, np.abs(x)) * ss(0.25, 0.27, z)
+    for k, sg in (('tuskN', -1), ('tuskF', 1)):
+        w = tw * (np.sign(x) == sg) * Wt[:, BI['head']]; Wt[:, BI[k]] = w; Wt[:, BI['head']] -= w
     # trunk: the hanging tube under the head (between the tusks), TN pieces; each point shares its two nearest pieces,
     # blending over a whole piece's length centred on each joint (smooth curls)
     trunk = (np.abs(x) < 0.042) & (z > 0.25) & (y < -0.02) & ~tusk
