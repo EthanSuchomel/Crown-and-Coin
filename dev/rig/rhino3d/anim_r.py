@@ -174,17 +174,15 @@ def cycle(P, idx, w0, u, G, head=0.0, nod=0.4, tail=(6, 10)):
 def stand(P, idx, w0): return frame(P, idx, w0)
 GORE_STEPS = [0.12, 0.25, 0.38, 0.55, 0.75]   # the game's lunge (0.4 s, strike at 0.18 s = 45%) lands on frame 20
 def gore(P, idx, w0):
-    # horn gore, like a real rhino's: it sinks onto its shoulders and drops the head right down with the horn level and
-    # low, twisting a little to load the hook; drives forward; then hooks the horn up and across with a twist of the head
-    # (the hit), the shoulders rising with it; then settles back.
-    # The body only tips a little (the front legs stay planted and straight, so a big tip would squash and stretch them and
-    # tear their fur); the drama is in the neck and head.
-    K = [dict(pitch=-1, dy=-0.003, dz=-0.014, head=-20, roll=-3, yaw=0, tail=(8, 0)),      # 17 head going down, weight back
-         dict(pitch=-1.5, dy=-0.004, dz=-0.024, head=-38, roll=-7, yaw=3, tail=(14, 0)),   # 18 coiled: head right down, twisted
-         dict(pitch=-1, dy=-0.003, dz=0.012, head=-32, roll=-4, yaw=2, tail=(8, 0)),       # 19 driving forward, horn low
-         dict(pitch=1.5, dy=0.0, dz=0.032, head=36, roll=10, yaw=-6, tail=(-10, 0)),       # 20 HOOK: horn up and across
-         dict(pitch=1.0, dy=0.0, dz=0.022, head=24, roll=6, yaw=-4, tail=(-6, 0)),         # 21 follow-through
-         dict(pitch=0.3, dy=0.0, dz=0.006, head=5, roll=1, yaw=-1, tail=(-1, 0))]          # 22 settle
+    # horn gore: drops the head and draws back, drives forward, then hooks the horn up and through, then settles.
+    # Head angles as v2 (Ethan preferred them to v3's bigger, twisting toss): the head's angle in the world matches v2's
+    # (v2 body tip + head), with v3's gentle body tip.
+    K = [dict(pitch=-1, dy=-0.003, dz=-0.012, head=-13, roll=0, yaw=0, tail=(6, 0)),        # 17 head down, weight back
+         dict(pitch=-1.5, dy=-0.004, dz=-0.020, head=-21.5, roll=0, yaw=0, tail=(10, 0)),   # 18 coiled: horn low and forward
+         dict(pitch=-1, dy=-0.003, dz=0.010, head=-10, roll=0, yaw=0, tail=(4, 0)),         # 19 driving forward
+         dict(pitch=1.5, dy=0.0, dz=0.026, head=19.5, roll=0, yaw=0, tail=(-6, 0)),         # 20 HOOK: horn swept up through the enemy
+         dict(pitch=1.0, dy=0.0, dz=0.018, head=13, roll=0, yaw=0, tail=(-4, 0)),           # 21 follow-through
+         dict(pitch=0.3, dy=0.0, dz=0.004, head=1.7, roll=0, yaw=0, tail=(0, 0))]           # 22 settle
     return [frame(P, idx, w0, pitch=k['pitch'], dy=k['dy'], dz=k['dz'], head=k['head'], head_roll=k['roll'],
                   head_yaw=k['yaw'], tail=k['tail']) for k in K]
 def frames(P=None, idx=None, w0=None):

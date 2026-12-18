@@ -1,1 +1,1 @@
-{"frames": 35, "runFrames": 16, "chargeFrames": 12, "frame": [403, 231], "strideFrac": 0.3171, "chargeStrideFrac": 0.3731, "ground": 0.9187, "atkFrames": 17, "atkN": 6, "hitFrame": 20, "chgFrames": 23, "horn": [0.8595, 0.1445], "standBox": [10, 9, 381, 224], "crop": [75, 138, 881, 600]}
+{"frames": 35, "runFrames": 16, "chargeFrames": 12, "frame": [396, 231], "strideFrac": 0.3227, "chargeStrideFrac": 0.3797, "ground": 0.9187, "atkFrames": 17, "atkN": 6, "hitFrame": 20, "chgFrames": 23, "horn": [0.9462, 0.2085], "standBox": [10, 9, 382, 224], "crop": [74, 138, 866, 600]}

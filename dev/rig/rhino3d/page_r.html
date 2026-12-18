@@ -64,7 +64,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <div class="note"><b>Rig</b><p>Bones placed from slices of the model: four legs (hip or shoulder, knee, ankle), a mid-back joint under the shoulder hump, the head with its two horns, and the tail. Each leg is solid from the broad three-toed foot up to the belly and fades into the body under the armour, so the legs stay firm.</p></div>
     <div class="note"><b>Walk</b><p>Like the Palaeoloxodon: a leg on the ground stays straight while the body rides over it, every foot spends half the step down and half in the air, and all four land the same distance ahead of their hip or shoulder. The steps are long enough that at the game's Rhino speed the legs move at a heavy, steady pace.</p></div>
     <div class="note"><b>Charge</b><p>The Rhino charges into battle at 1.5 times its speed until it hits the enemy. The new one breaks into a gallop with its whole body working: the back gathers up under the hump and stretches out with every stride, the body bounces and lifts when all four feet are off the ground, it rolls and sways toward the side carrying it, the heavy head nods with the horn low, and the tail swings. The drawn one runs its walk faster.</p></div>
-    <div class="note"><b>Gore</b><p>One attack every 1.2 seconds. The new one sinks back and drops its head right down with a twist, drives forward with the horn low, then whips its head up and across in a hooking toss (the hit, at the same moment the game strikes) before settling. The body only dips a little so the front legs stay planted and natural; the power is in the neck. The drawn one has no attack pictures, so the game lunges the whole picture forward.</p></div>
+    <div class="note"><b>Gore</b><p>One attack every 1.2 seconds. The new one drops its head with the horn low and draws back, drives forward and hooks the horn up and through (the hit, at the same moment the game strikes), then settles. The body only dips a little so the front legs stay planted and natural. The drawn one has no attack pictures, so the game lunges the whole picture forward.</p></div>
   </div>
   <div class="frames"><h2>All 35 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 35 new Rhino frames in a row: standing, sixteen walking, the gore and twelve galloping"></div></div>
 </div>
@@ -99,8 +99,11 @@ function draw(cv,k,D,t){
   const BW=W*D.bodyWfrac; let cx=r.width*0.48;
   if(st.mv==='across'||st.mv==='charge'){ const span=r.width+W; cx=((t*speed()*BW)%span)-W/2+W*0.25; }
   if(st.mv==='gore'&&k==='old'){ const q=(t%RATE)/LUNGE; if(q<1) cx+=Math.sin(Math.PI*q)*W*LFWD; }
-  const floor=r.height*0.86, left=cx-W*D.cx, top=floor-H*D.foot;
-  g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor,BW*0.48,H*0.05,0,0,Math.PI*2); g.fill();
+  // the ground under the middle of the body sits on the floor line; the 3D one is seen from a little above, so its near
+  // feet reach below that line and its far feet stand above it: the shadow spans both
+  const floor=r.height*0.86, left=cx-W*D.cx, top=floor-H*D.ground;
+  const sy=Math.max(H*0.05,(D.foot-D.ground)*H*1.25);
+  g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor+sy*0.2,BW*0.48,sy,0,0,Math.PI*2); g.fill();
   const img=pics[k][st.team]; if(!img.complete) return;
   const f=frameOf({...D,bodyW:BW},t,W,k);
   g.drawImage(img,f*D.fw,0,D.fw,D.fh,left,top,W,H);

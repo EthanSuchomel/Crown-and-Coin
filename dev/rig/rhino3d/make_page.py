@@ -12,9 +12,9 @@ def box(path, fw):   # standing frame: body height share, feet line, middle, bod
 M = json.load(open(f'{PX}/rhino3d_meta.json')); fw, fh = M['frame']
 oh, of, oc, ow = box(f'{OLDD}/old_rhino_blue.png', 328); nh, nf, nc, nw = box(f'{PX}/rhino3d_blue.png', fw)
 OLD = {t: url(f'{OLDD}/old_rhino_{t}.png') for t in ('blue', 'red')}
-OLD.update({'fw': 328, 'fh': 175, 'ratio': 175 / 328, 'bodyH': oh, 'foot': of, 'cx': oc, 'bodyWfrac': ow, 'strideFrac': 4.962 / 11.408, 'runN': 12})
+OLD.update({'fw': 328, 'fh': 175, 'ratio': 175 / 328, 'bodyH': oh, 'foot': of, 'cx': oc, 'bodyWfrac': ow, 'strideFrac': 4.962 / 11.408, 'runN': 12, 'ground': of})
 NEW = {t: url(f'{PX}/rhino3d_{t}.png') for t in ('blue', 'red')}
 NEW.update({'fw': fw, 'fh': fh, 'ratio': fh / fw, 'bodyH': nh, 'foot': nf, 'cx': nc, 'bodyWfrac': nw, 'strideFrac': M['strideFrac'], 'runN': M['runFrames'],
-            'chgStrideFrac': M['chargeStrideFrac'], 'chg': M['chgFrames'], 'chgN': M['chargeFrames'], 'atk': M['atkFrames']})
+            'chgStrideFrac': M['chargeStrideFrac'], 'chg': M['chgFrames'], 'chgN': M['chargeFrames'], 'atk': M['atkFrames'], 'ground': M['ground']})
 page = open(os.path.join(HERE, 'page_r.html')).read().replace('__OLD__', json.dumps(OLD)).replace('__NEW__', json.dumps(NEW))
 open(OUT, 'w').write(page); print(OUT, len(page) // 1024, 'KB', 'old h', round(oh, 3), 'new h', round(nh, 3), 'old w', round(ow, 3), 'new w', round(nw, 3))
