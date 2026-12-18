@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Robot Drone: 3D test</h1>
-  <p class="lead">Left: the Drone the game uses now. Right: the frames rendered from your 3D model, with its ball body smoothed (the voxel steps melted into a round shell that keeps the model's panel seams, lens ring and vents), the rotor's steps softened, and the 3D Longbow's finish. Same 12-frame layout as the game's Drone: six of the rotor turning, then the same six with the lens flaring while it strikes.</p>
+  <p class="lead">Left: the Drone the game uses now. Right: the frames rendered from your 3D model, with its ball body smoothed (the voxel steps melted into a round shell that keeps the model's panel seams, lens ring and vents), the rotor's steps softened, and coloured to match the drawn Drone. Same 12-frame layout as the game's Drone: six of the rotor turning, then the same six with the lens flaring while it strikes.</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="hover" aria-pressed="false">Hover</button>
@@ -60,7 +60,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   </div>
   <div class="notes">
     <div class="note"><b>Smoothing</b><p>The ball was rebuilt from the model's own shape: a smooth round shell fitted to how far the model reaches in every direction, with the model's panel seams cut back in as even grooves, its octagonal lens ring and side vents kept, and its top cap rounded. The rotor's blades and hub keep their blocky shape with the steps softened.</p></div>
-    <div class="note"><b>Finish</b><p>The 3D Longbow's look: near-black armour with a soft light from the upper left so the ball reads as round, edges turning the Longbow's blue-grey, and the lens glowing the Robots' blue (red for the red team).</p></div>
+    <div class="note"><b>Colour</b><p>Matched to the drawn Drone, measured off its sheet: glossy near-black (neutral, not blue), a soft light from the upper left, crisp blue-grey highlights where the surface catches that light, the panel seams inked black with a lit bevel beside them, a dark socket round the lens, a faint mottle like the drawing's pixel texture, and a deep blue lens (red for the red team).</p></div>
     <div class="note"><b>Motion</b><p>The rotor turns 30&deg; a frame (two blades, so six frames make a full look), played at the game's speed. While it strikes, the lens flares with a white-hot core in the team's colour, and the drone darts forward, as in the game.</p></div>
   </div>
   <div class="frames"><h2>All 12 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 12 new Drone frames in a row: six of the rotor turning, then the same six with the lens flaring"></div></div>

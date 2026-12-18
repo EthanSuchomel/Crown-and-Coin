@@ -30,7 +30,7 @@ Dk = Dk * (1 - lens) + HP * lens
 Dk = cv2.GaussianBlur(Dk.astype(np.float32), (5, 5), 1.0)
 fade = np.clip((np.radians(62) - lat) / np.radians(8), 0, 1) * np.clip((lat - np.radians(-74)) / np.radians(8), 0, 1)
 Rn = F + Dk * fade
-np.save('R_new.npy', Rn)
+np.save('R_new.npy', Rn); np.save('seam_map.npy', cv2.GaussianBlur(seam.astype(np.float32), (5, 5), 1.0)); np.save('lens_hp.npy', (HP * lens).astype(np.float32))
 lo = C0 - 0.35; hi = C0 + 0.35; hi[1] = SPLIT + 0.02
 g = [np.arange(lo[k], hi[k] + H, H) for k in range(3)]
 X, Y, Z = np.meshgrid(*g, indexing='ij'); q = np.stack([X, Y, Z], -1) - C0
