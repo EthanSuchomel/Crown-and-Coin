@@ -24,9 +24,21 @@ SOLE = {'nH': 0.057, 'fH': 0.056, 'nF': 0.048, 'fF': 0.048}   # ankle to sole, h
 TOE, HEELZ = 0.075, -0.060
 def up(a): return rx(-a)                       # pitch nose-up by a degrees
 REST_ANK = {L: J[L + 'ft'] for L in LEGS}
+# Stance (Ethan: "adjust the elephants back and head so its more in line with the 2d version. The 3d looks hunched over and
+# not tall and intimidating"): the body tilts nose-up ST_PITCH about the hips and stands ST_DY higher on longer legs (each
+# leg stretched along its length by LEG_S, the feet kept their size), so the back rises to high shoulders like the
+# drawn one; the head is carried HEAD_UP higher, the trunk still hanging straight down. Applies to every frame.
+ST_PITCH, HEAD_UP = 7.0, 4.0
+LEG_S = {'nH': 1.0, 'fH': 1.0}
+ST_DY = (LEG_S['nH'] - 1) * 0.30
+for _L in ('nF', 'fF'):
+    _sh = J[_L + 'up'] - np.array([0.0, 0.0, -0.275]); _a = np.radians(ST_PITCH)
+    _rise = _sh[2] * np.sin(_a) + _sh[1] * (np.cos(_a) - 1) + ST_DY
+    _v = J[_L + 'ft'] - J[_L + 'up']; LEG_S[_L] = 1 + _rise / np.hypot(_v[1], _v[2])
+def SC(L): return np.diag([1.0, LEG_S[L], 1.0])
 STAND_Z = {'nH': -0.285, 'fH': -0.285, 'nF': 0.071, 'fF': 0.067}   # stand: hind feet straight under the hips
 def leg_len(L):
-    v1 = J[L + 'lo'] - J[L + 'up']; v2 = J[L + 'ft'] - J[L + 'lo']; return np.hypot(v1[1], v1[2]) + np.hypot(v2[1], v2[2])
+    v1 = SC(L) @ (J[L + 'lo'] - J[L + 'up']); v2 = SC(L) @ (J[L + 'ft'] - J[L + 'lo']); return np.hypot(v1[1], v1[2]) + np.hypot(v2[1], v2[2])
 def straight_slide(L, Rb, Tb, target):
     """hip slide (body up axis) that makes leg L exactly straight with its ankle at `target`"""
     H = Tb + Rb @ (J[L + 'up'] - J['body']); t = Rb.T @ (np.asarray(target, float) - H); r = leg_len(L) - 2e-5
@@ -35,7 +47,7 @@ def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0, slide=0.0):
     """rotations (up, lo, ft) about x for leg L so its ankle reaches `target` (world), body at (Rb, Tb), hip slid by `slide`"""
     H = Tb + Rb @ (J[L + 'up'] - J['body'] + np.array([0, slide, 0]))
     t = Rb.T @ (np.asarray(target, float) - H)                     # in the body frame
-    v1 = J[L + 'lo'] - J[L + 'up']; v2 = J[L + 'ft'] - J[L + 'lo']
+    S = SC(L); v1 = S @ (J[L + 'lo'] - J[L + 'up']); v2 = S @ (J[L + 'ft'] - J[L + 'lo'])     # the stretched leg
     l1, l2 = np.hypot(v1[1], v1[2]), np.hypot(v2[1], v2[2])
     ty, tz = t[1], t[2]; D = min(np.hypot(ty, tz), l1 + l2 - 1e-6); D = max(D, abs(l1 - l2) + 1e-6)
     a_t = np.arctan2(tz, -ty)                                       # angle of the target from straight down (+ = forward)
@@ -49,7 +61,9 @@ def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0, slide=0.0):
     # rx(+a) swings a downward bone backward (toward -z), so a forward swing A is rx(-A); the foot turns back by the
     # leg's total swing plus the body's pitch so it stays level, then by `fold` (+ = heel up, sole turned backward)
     MISS.append(max(0.0, np.hypot(ty, tz) - (l1 + l2)))
-    return {L + 'up': rx(-A1), L + 'lo': rx(-A2), L + 'ft': rx(A1 + A2 + pitch) @ rx(fold)}, (A1, A2)
+    # the stretch S rides on the top bone; the foot undoes it, so the feet keep their size
+    Rlo = rx(-A2)
+    return {L + 'up': rx(-A1) @ S, L + 'lo': Rlo, L + 'ft': Rlo.T @ np.linalg.inv(S) @ Rlo @ rx(A1 + A2 + pitch) @ rx(fold)}, (A1, A2)
 MISS = []
 def legset(Rb, Tb, feet, folds=None, pitch=0.0, slides=None):
     R = {}
@@ -58,6 +72,7 @@ def legset(Rb, Tb, feet, folds=None, pitch=0.0, slides=None):
     return R
 HIPS = np.array([0.0, 0.0, -0.275])
 def body_frame(pitch=0.0, roll=0.0, yaw=0.0, dz=0.0, dy=0.0, about=None):
+    pitch = pitch + ST_PITCH; dy = dy + ST_DY
     Rb = ry(yaw) @ rz(roll) @ up(pitch); c = HIPS if about is None else np.asarray(about, float)
     Tb = c + Rb @ (J['body'] - c) + np.array([0, dy, dz]); return Rb, Tb   # turns about the hips, so the hind legs stay put
 def trunk_rot(trunk, side=(0, 0, 0)):
@@ -73,9 +88,9 @@ def trunk_rot(trunk, side=(0, 0, 0)):
 def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None, slides=None, head=0, head_yaw=0, trunk=(0, 0, 0), trunk_side=(0, 0, 0), tail=(0, 0)):
     Rb, Tb = body_frame(pitch, roll, yaw, dz, dy)
     feet = feet or {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}
-    R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch, slides))
-    R['head'] = ry(head_yaw) @ up(head)
-    R.update(trunk_rot(trunk, trunk_side))
+    R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch + ST_PITCH, slides))
+    R['head'] = ry(head_yaw) @ up(head + HEAD_UP)
+    R.update(trunk_rot(np.asarray(trunk, float) - np.array([HEAD_UP + ST_PITCH, 0, 0]), trunk_side))   # trunk still hangs
     R['tail'] = ry(tail[1]) @ up(tail[0])
     W, T = pose(R, root=(0, 0, 0))
     # pose() starts the body at J['body']; move it to Tb
