@@ -12,7 +12,7 @@ LEGJ = {  # hind (lion): hip, knee, ankle, paw; front (eagle): shoulder, knee, a
     'ff': {'a': (0.10, -0.12, 0.24), 'b': (0.11, -0.28, 0.30), 'c': (0.11, -0.325, 0.41), 'd': (0.11, -0.37, 0.47)}}
 WINGJ = {'n': {'sh': (-0.10, 0.0, 0.17), 'tip': (-0.279, 0.323, -0.179)},
          'f': {'sh': (0.10, 0.0, 0.20), 'tip': (0.267, 0.436, -0.016)}}
-HANDF = 0.30   # the wrist (where the wing bends in flight) sits this far out along shoulder -> tip
+HANDF = 0.20   # the wrist (where the wing bends in flight) sits this far out along shoulder -> tip
 J = {'body': (0.0, -0.12, 0.02), 'chest': (0.0, -0.06, 0.16), 'head': (0.0, 0.02, 0.29), 'tail': (0.0, -0.2, -0.17), 'tail2': (0.0, -0.22, -0.3)}
 for s in 'nf':
     S = np.array(WINGJ[s]['sh']); T_ = np.array(WINGJ[s]['tip']); J[s + 'wa'] = tuple(S); J[s + 'wh'] = tuple(S + HANDF * (T_ - S))
@@ -79,21 +79,58 @@ def skin(P, idx, w0, W, T):
 def wing_w(P, s):
     x, y, z = P.T; sg = -1 if s == 'n' else 1
     return ss(0.085, 0.11, sg * x) * ss(-0.07, -0.03, y)
-FOLD_K = 0.22                                  # how far the feather fan closes (1 = open)
-FOLD_DIR = np.array((0.04, -0.28, -1.0))       # the folded wing lies back along the body, sloping with the back (near side; x mirrored)
+FAR_DROP = 0.035
+FOLD_GATE = 0.05
+LAYC = 0.015
+FOLD_LEN = 1.0   # u = r / (the wing's reach * this)
 def fold_morph(P):
-    """the folded wings, as a change of the rest shape (a morph): each wing's feather fan closes about the shoulder towards
-    its span (the long feathers stack over each other, the outer face stays out), and the closed wing is laid back along
-    the side of the body. Returns the points it moves and how far."""
+    """the folded wings, as a change of the rest shape (a morph), laid 1:1 where the drawn Griffin's folded wing lies
+    (fold_target.py -> fold_grid.npz: the drawn wing's outline on the body's near side). Each wing point goes by how far
+    out it is (shoulder -> tip of the fold) and where it is across the fan at that reach (leading edge -> top of the fold,
+    trailing edge -> bottom), so the coverts sit at the front, the primaries close to a point at the back, and the upper
+    face stays outward. The far wing is the near one mirrored. Returns the points it moves and how far."""
+    from scipy import ndimage
+    FG = np.load('fold_grid.npz'); G, OUT = FG['G'], FG['out']; NU, NT = G.shape[:2]
     idx, dis = [], []
     for s in 'nf':
         sg = -1 if s == 'n' else 1; w = wing_w(P, s); m = np.nonzero(w > 0.001)[0]; S = J[s + 'wa']; d = P[m] - S
         a, b, c = d @ WU[s], d @ WV[s], d @ WN[s]; r = np.hypot(a, b); ph = np.arctan2(b, a)
-        # the fan closes in feather-wide strips, each turned whole (so a feather keeps its width and slides over the next one
-        # instead of being squeezed); the strips further round the fan lie on top
-        BW = 0.11; ctr = (np.floor(ph / BW) + 0.5) * BW; ph2 = ph + (FOLD_K - 1) * ctr
-        a2, b2 = r * np.cos(ph2), r * np.sin(ph2); c2 = c + 0.006 * np.abs(ctr) / BW
-        uf = FOLD_DIR.copy(); uf[0] *= -sg; uf /= np.linalg.norm(uf); nf = np.array([sg, 0.0, 0.0]); nf -= (nf @ uf) * uf; nf /= np.linalg.norm(nf)
-        vf = np.cross(nf, uf); Q = S + a2[:, None] * uf + b2[:, None] * vf + c2[:, None] * nf
-        idx.append(m); dis.append((Q - P[m]) * w[m, None])
-    return np.concatenate(idx), np.concatenate(dis).astype(np.float32)
+        core = w[m] > 0.5
+        # the fan angle is measured from the emptiest direction, so no feather straddles the wrap-around
+        hist, _ = np.histogram(ph[core], 72, (-np.pi, np.pi)); hist = ndimage.uniform_filter1d(hist.astype(float), 5, mode='wrap')
+        cut = -np.pi + (np.argmin(hist) + 0.5) * 2 * np.pi / 72; ph = np.mod(ph - cut, 2 * np.pi)
+        Rr = np.percentile(r[core], 98) * FOLD_LEN; u = np.clip(r / Rr, 0, 1)
+        # across the fan: at each reach, from the leading edge (t 0) to the trailing edge (t 1)
+        bands = np.linspace(0, Rr, 25); lo = np.zeros(24); hi = np.zeros(24)
+        for k in range(24):
+            q = core & (r >= bands[k]) & (r < bands[k + 1]) if k < 23 else core & (r >= bands[k])
+            lo[k], hi[k] = (np.percentile(ph[q], [1, 99]) if q.sum() > 50 else (np.nan, np.nan))
+        ok = ~np.isnan(lo); kk = np.arange(24); lo = np.interp(kk, kk[ok], lo[ok]); hi = np.interp(kk, kk[ok], hi[ok])
+        lo = ndimage.uniform_filter1d(lo, 3, mode='nearest'); hi = ndimage.uniform_filter1d(hi, 3, mode='nearest')
+        rc = (bands[:-1] + bands[1:]) / 2; L = np.interp(r, rc, lo); H = np.interp(r, rc, hi)
+        t = np.clip((ph - L) / np.maximum(H - L, 1e-3), -0.03, 1.03)
+        # the wing's own thickness (each feather over the next), less its overall curve
+        # (the local middle of the wing's thickness, from a smoothed map over the wing's plane)
+        CB = 0.01; ia = np.floor((a - a.min()) / CB).astype(int); ib = np.floor((b - b.min()) / CB).astype(int)
+        sm = np.zeros((ia.max() + 1, ib.max() + 1)); cn = np.zeros_like(sm); np.add.at(sm, (ia, ib), c); np.add.at(cn, (ia, ib), 1)
+        sm = ndimage.gaussian_filter(sm, 2.5); cn = ndimage.gaussian_filter(cn, 2.5); mid = sm / np.maximum(cn, 1e-9)
+        cm = ndimage.map_coordinates(mid, [(a - a.min()) / CB - 0.5, (b - b.min()) / CB - 0.5], order=1, mode='nearest')
+        lay = np.clip(c - cm, -LAYC, LAYC)
+        t = 0.5 + (t - 0.5) * (0.3 + 0.7 * ss(0.0, 0.3, u))   # the wing's root is gathered in, so the front of the fold is rounded, not stretched
+        gi = u * (NU - 1); gj = np.clip(t, 0, 1) * (NT - 1)
+        Q = np.stack([ndimage.map_coordinates(G[..., k], [gi, gj], order=1, mode='nearest') for k in range(3)], 1)
+        o = OUT.copy()
+        if s == 'f': Q[:, 0] *= -1; o[0] *= -1; Q[:, 1] -= FAR_DROP   # (the far one a little lower, so it does not show over the back)
+        tuck = ss(0.06, 0.09, b) * (1 - ss(0.15, 0.22, a))   # the inner trailing feathers' tips tuck under the coverts
+        Q = Q + (0.014 + 0.7 * (lay[:, None] + LAYC) - 0.03 * tuck[:, None]) * o
+        z_, y_ = P[m, 2], P[m, 1]
+        wm = ss(0.0, FOLD_GATE, w[m]) * (1 - ss(0.22, 0.27, z_) * (1 - ss(-0.02, 0.03, y_)))   # not the neck ruff beside the wing root   # the wing's root feathers (part-weighted to the wing for flight) fold fully too
+        idx.append(m); dis.append((Q - P[m]) * wm[:, None])
+        # the wing's base stands up above the back at the shoulder; with the wing folded it settles down onto the back
+        x_, y_, z_ = P[:, 0] * sg, P[:, 1], P[:, 2]
+        g = ss(0.045, 0.07, x_) * ss(0.11, 0.14, z_) * (1 - ss(0.24, 0.28, z_)) * ss(-0.05, -0.04, y_)
+        wmf = np.zeros(len(P)); wmf[m] = wm; g = g * (1 - wmf); k = np.nonzero(g > 0.001)[0]
+        dd = np.zeros((len(k), 3)); dd[:, 1] = -0.75 * (y_[k] + 0.05) * g[k]
+        idx.append(k); dis.append(dd)
+    full = np.zeros((len(P), 3)); np.add.at(full, np.concatenate(idx), np.concatenate(dis))   # (one entry per point)
+    k = np.nonzero(np.abs(full).sum(1) > 0)[0]; return k, full[k].astype(np.float32)
