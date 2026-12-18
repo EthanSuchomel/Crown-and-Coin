@@ -47,11 +47,11 @@ def walk(t):
     ph = 2 * np.pi * t
     return frame(feet, pit, dy=-0.005 - a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph),
                  chest_yaw=a['cyaw'] * np.cos(ph), arms=a['arms'] * np.sin(ph), pitch=2.0, head=-2.0)
-SLAM = [  # arms (- = hammer up and back), chest lean (+ forward), hips down, hip pitch, head (+ down): a real overhead
-    # swing: the hammer goes up and back over the head, then the arms whip it down in an arc into the ground in front
-    (-55, -10, 0.0, -3, -12), (-92, -24, 0.01, -8, -16), (-35, 6, -0.04, 4, -8), (34, 27, -0.10, 11, -24), (32, 25, -0.095, 10, -22), (0, 6, -0.02, 2, -4)]
+SLAM = [  # arms pitch (- = up and back), arms roll (+ = hammer head up over the head, - = down in front: the hammer is held
+    # across the body, so the roll is what swings it in the picture), chest bend, hips down, hip hinge, head (+ down)
+    (-35, 40, -4, 0.01, -4, -10), (-62, 72, -8, 0.025, -8, -14), (-22, 28, 2, -0.02, 8, -10), (5, -30, 0, -0.07, 18, -14), (5, -28, 0, -0.065, 17, -13), (0, -5, 2, -0.02, 4, -4)]
 def slam(i):
-    ar, ch, dy, pt, hd = SLAM[i]
-    return frame(dy=dy, pitch=pt, chest=ch, arms=ar, head=hd)
+    ar, rl, ch, dy, pt, hd = SLAM[i]
+    return frame(dy=dy, pitch=pt, chest=ch, arms=ar, arms_roll=rl, head=hd)
 def frames():
     return [stand()] + [walk(i / 16) for i in range(16)] + [slam(i) for i in range(6)]
