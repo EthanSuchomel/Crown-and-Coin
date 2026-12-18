@@ -28,25 +28,37 @@ REST_ANK = {L: J[L + 'ft'] for L in LEGS}
 # not tall and intimidating"): the body tilts nose-up ST_PITCH about the hips and stands ST_DY higher on longer legs (each
 # leg stretched along its length by LEG_S, the feet kept their size), so the back rises to high shoulders like the
 # drawn one; the head is carried HEAD_UP higher, the trunk still hanging straight down. Applies to every frame.
-ST_PITCH, HEAD_UP = 7.0, 4.0
-LEG_S = {'nH': 1.0, 'fH': 1.0}
-ST_DY = (LEG_S['nH'] - 1) * 0.30
-for _L in ('nF', 'fF'):
-    _sh = J[_L + 'up'] - np.array([0.0, 0.0, -0.275]); _a = np.radians(ST_PITCH)
-    _rise = _sh[2] * np.sin(_a) + _sh[1] * (np.cos(_a) - 1) + ST_DY
-    _v = J[_L + 'ft'] - J[_L + 'up']; LEG_S[_L] = 1 + _rise / np.hypot(_v[1], _v[2])
+# v8 (Ethan: "The head orientation was fine but ... it looks hunched with the head moved slightly down and the back
+# curved"): no whole-body tilt; instead the back bends at the 'chest' joint (mid-back): the front half turns up CHEST
+# degrees, straightening the dome into a back that climbs to the shoulders and lifting the head (its angle kept as
+# modelled); the front legs are stretched just enough to stay straight and planted.
+ST_PITCH, HEAD_UP, ST_DY, CHEST = 0.0, 0.0, 0.0, 12.0
+LEG_S = {'nH': 1.0, 'fH': 1.0, 'nF': 1.0, 'fF': 1.0}
+def set_chest(c):
+    global CHEST
+    CHEST = c
+    for L in ('nF', 'fF'):
+        sh = J[L + 'up'] - J['chest']; a = np.radians(c); rise = sh[2] * np.sin(a) + sh[1] * (np.cos(a) - 1)
+        v = J[L + 'ft'] - J[L + 'up']; LEG_S[L] = 1 + rise / np.hypot(v[1], v[2])
+set_chest(CHEST)
+def leg_parent(L, Rb, Tb):
+    """frame the leg hangs from: the chest for the front legs, the body for the hind legs"""
+    if L[1] == 'F': return Rb @ up(CHEST), Tb + Rb @ (J['chest'] - J['body']), J['chest'], CHEST
+    return Rb, Tb, J['body'], 0.0
 def SC(L): return np.diag([1.0, LEG_S[L], 1.0])
 STAND_Z = {'nH': -0.285, 'fH': -0.285, 'nF': 0.071, 'fF': 0.067}   # stand: hind feet straight under the hips
 def leg_len(L):
     v1 = SC(L) @ (J[L + 'lo'] - J[L + 'up']); v2 = SC(L) @ (J[L + 'ft'] - J[L + 'lo']); return np.hypot(v1[1], v1[2]) + np.hypot(v2[1], v2[2])
 def straight_slide(L, Rb, Tb, target):
     """hip slide (body up axis) that makes leg L exactly straight with its ankle at `target`"""
-    H = Tb + Rb @ (J[L + 'up'] - J['body']); t = Rb.T @ (np.asarray(target, float) - H); r = leg_len(L) - 2e-5
+    Rp, Tp, Jp, _ = leg_parent(L, Rb, Tb)
+    H = Tp + Rp @ (J[L + 'up'] - Jp); t = Rp.T @ (np.asarray(target, float) - H); r = leg_len(L) - 2e-5
     return t[1] + np.sqrt(max(r * r - t[2] * t[2], 0.0))
 def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0, slide=0.0):
     """rotations (up, lo, ft) about x for leg L so its ankle reaches `target` (world), body at (Rb, Tb), hip slid by `slide`"""
-    H = Tb + Rb @ (J[L + 'up'] - J['body'] + np.array([0, slide, 0]))
-    t = Rb.T @ (np.asarray(target, float) - H)                     # in the body frame
+    Rp, Tp, Jp, pc = leg_parent(L, Rb, Tb); pitch = pitch + pc
+    H = Tp + Rp @ (J[L + 'up'] - Jp + np.array([0, slide, 0]))
+    t = Rp.T @ (np.asarray(target, float) - H)                     # in the frame the leg hangs from
     S = SC(L); v1 = S @ (J[L + 'lo'] - J[L + 'up']); v2 = S @ (J[L + 'ft'] - J[L + 'lo'])     # the stretched leg
     l1, l2 = np.hypot(v1[1], v1[2]), np.hypot(v2[1], v2[2])
     ty, tz = t[1], t[2]; D = min(np.hypot(ty, tz), l1 + l2 - 1e-6); D = max(D, abs(l1 - l2) + 1e-6)
@@ -89,15 +101,16 @@ def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None,
     Rb, Tb = body_frame(pitch, roll, yaw, dz, dy)
     feet = feet or {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}
     R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch + ST_PITCH, slides))
-    R['head'] = ry(head_yaw) @ up(head + HEAD_UP)
-    R.update(trunk_rot(np.asarray(trunk, float) - np.array([HEAD_UP + ST_PITCH, 0, 0]), trunk_side))   # trunk still hangs
+    R['chest'] = up(CHEST); R['head'] = ry(head_yaw) @ up(head - CHEST)          # the head keeps its modelled angle
+    R.update(trunk_rot(trunk, trunk_side))
     R['tail'] = ry(tail[1]) @ up(tail[0])
     W, T = pose(R, root=(0, 0, 0))
     # pose() starts the body at J['body']; move it to Tb
     d = Tb - T['body']
     for k in T: T[k] = T[k] + d
     for L, sl in (slides or {}).items():                 # the leg's three bones move with its sliding hip
-        for b in ('up', 'lo', 'ft'): T[L + b] = T[L + b] + Rb @ np.array([0, sl, 0])
+        Rp = leg_parent(L, Rb, Tb)[0]
+        for b in ('up', 'lo', 'ft'): T[L + b] = T[L + b] + Rp @ np.array([0, sl, 0])
     return W, T
 # ---------------- the frames ----------------
 def ease(t): t = min(max(t, 0.0), 1.0); return t * t * (3 - 2 * t)
@@ -168,7 +181,8 @@ def _solve():
             v = (i - k0) / (k1 - k0); SL[i, j] = SL[k0 % GRID, j] + (SL[k1 % GRID, j] - SL[k0 % GRID, j]) * ease(v)
     return dy, pt, SL
 def _ang(L, Rb, Tb, target, slide):
-    H = Tb + Rb @ (J[L + 'up'] - J['body'] + np.array([0, slide, 0])); t = Rb.T @ (np.asarray(target, float) - H)
+    Rp, Tp, Jp, _ = leg_parent(L, Rb, Tb)
+    H = Tp + Rp @ (J[L + 'up'] - Jp + np.array([0, slide, 0])); t = Rp.T @ (np.asarray(target, float) - H)
     return np.degrees(np.arctan2(t[2], -t[1])), np.hypot(t[1], t[2])
 def swing_target(L, u, Rb, Tb, slide):
     """swing: the leg stays a near-straight pillar swinging from the hip: kicks back a little past lift-off (the foot
@@ -181,8 +195,9 @@ def swing_target(L, u, Rb, Tb, slide):
     if v < 0.18: th = th0 - KICK * ease(v / 0.18)
     else: th = th0 - KICK + (th1 - th0 + KICK) * ease((v - 0.18) / 0.82)
     r = leg_len(L) - 2e-5; dlen = min(r, d0 + (d1 - d0) * v - BEND * np.sin(np.pi * v) ** 1.5)
-    H = Tb + Rb @ (J[L + 'up'] - J['body'] + np.array([0, slide, 0])); a_ = np.radians(th)
-    tgt = H + Rb @ np.array([0, -np.cos(a_) * dlen, np.sin(a_) * dlen])
+    Rp, Tp, Jp, _ = leg_parent(L, Rb, Tb)
+    H = Tp + Rp @ (J[L + 'up'] - Jp + np.array([0, slide, 0])); a_ = np.radians(th)
+    tgt = H + Rp @ np.array([0, -np.cos(a_) * dlen, np.sin(a_) * dlen])
     fk = [(0.0, f0), (0.25, CURL[L]), (0.7, 0.0), (1.0, f1)]
     f = np.interp(v, [q[0] for q in fk], [q[1] for q in fk])
     low = max(-fx(f, c)[1] for c in (corner(L, 'toe'), corner(L, 'heel')))

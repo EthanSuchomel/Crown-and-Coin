@@ -38,7 +38,7 @@ nt.links.new(t_.outputs['Color'], mix.inputs['A']); nt.links.new(hs.outputs['Col
 nt.links.new(mix.outputs['Result'], e_.inputs['Color']); nt.links.new(e_.outputs[0], o_.inputs['Surface'])
 me.materials.clear(); me.materials.append(mat)
 TEAM_HSV = {'blue': (0.5 + 96 / 360, 0.86, 1.15), 'red': (0.5 - 120 / 360, 0.91, 1.12)}
-D = np.load(os.path.join(SRC, 'eleph_rig.npz')); idx = D['idx'].astype(np.int64); w0 = D['w0'].astype(np.float32)[:, None]; W, T, J = D['W'], D['T'], D['J']
+D = np.load(os.path.join(SRC, globals().get('NPZ', 'eleph_rig.npz'))); idx = D['idx'].astype(np.int64); w0 = D['w0'].astype(np.float32)[:, None]; W, T, J = D['W'], D['T'], D['J']
 n = len(me.vertices); assert len(idx) == n, (len(idx), n)
 co = np.zeros(n * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
 G = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)                       # Blender -> GLB

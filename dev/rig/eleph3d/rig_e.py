@@ -7,7 +7,7 @@
 import numpy as np
 GROUND = -0.357
 J = {   # pivots
-    'body': (0.0, 0.0, -0.10), 'head': (0.0, 0.10, 0.17), 'tail': (0.0, 0.03, -0.44),
+    'body': (0.0, 0.0, -0.10), 'chest': (0.0, 0.05, -0.10), 'head': (0.0, 0.10, 0.17), 'tail': (0.0, 0.03, -0.44),
     'nHup': (-0.070, 0.0, -0.27), 'nHlo': (-0.108, -0.175, -0.307), 'nHft': (-0.125, -0.300, -0.330),
     'fHup': (0.070, 0.0, -0.28), 'fHlo': (0.107, -0.175, -0.297), 'fHft': (0.119, -0.300, -0.285),
     'nFup': (-0.088, 0.03, 0.05), 'nFlo': (-0.104, -0.175, 0.062), 'nFft': (-0.118, -0.300, 0.071),
@@ -21,10 +21,10 @@ TRUNK = ['trunk%d' % (i + 1) for i in range(TN)]
 for i, k in enumerate(TRUNK):
     _y = T_Y0 - i * T_SP; J[k] = (0.0, _y, float(np.interp(_y, _cy, _cz)))
 J = {k: np.array(v, float) for k, v in J.items()}
-PARENT = {'body': None, 'head': 'body', 'tail': 'body'}
+PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'tail': 'body'}   # chest: the front half of the body (bends the back)
 for i, k in enumerate(TRUNK): PARENT[k] = 'head' if i == 0 else TRUNK[i - 1]
-for L in ('nH', 'fH', 'nF', 'fF'): PARENT.update({L + 'up': 'body', L + 'lo': L + 'up', L + 'ft': L + 'lo'})
-ORDER = ['body', 'head'] + TRUNK + ['tail'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
+for L in ('nH', 'fH', 'nF', 'fF'): PARENT.update({L + 'up': 'chest' if L[1] == 'F' else 'body', L + 'lo': L + 'up', L + 'ft': L + 'lo'})
+ORDER = ['body', 'chest', 'head'] + TRUNK + ['tail'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
 BI = {k: i for i, k in enumerate(ORDER)}
 LEGS = ('nH', 'fH', 'nF', 'fF')
 THIGH = {   # side-view ellipse of each thigh / upper front leg (z, y centre, radii) and where it fades into the body (y)
@@ -40,6 +40,9 @@ def weights(P, col):
     # head: everything in front of the neck (blend z 0.15..0.19), but not the front legs
     head = ss(0.15, 0.19, z)
     Wt[:, BI['body']] = 1 - head; Wt[:, BI['head']] = head
+    # chest: the front half of the body, blending in over the middle of the back (z -0.24 .. 0.02), so turning it bends
+    # the spine smoothly (Ethan: the back looked curved and the head low next to the drawn one)
+    ch = ss(-0.24, 0.02, z) * (1 - head); Wt[:, BI['chest']] = ch; Wt[:, BI['body']] -= ch
     # trunk: the hanging tube under the head (between the tusks), TN pieces; each point shares its two nearest pieces,
     # blending over a whole piece's length centred on each joint (smooth curls)
     trunk = (np.abs(x) < 0.042) & (z > 0.25) & (y < -0.02) & ~tusk
