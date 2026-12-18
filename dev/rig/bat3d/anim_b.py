@@ -5,9 +5,9 @@ import numpy as np
 from rig_b import Rig, rot, ss
 def sm(u): u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
 ANIM = {
- 'batA': dict(pitch0=8, head0=0, up=62, dn=-48, down=0.45, lag=0.09, lagk=0.55, fold=30, sweep=0, lift=0.018, bpitch=3.5, head_k=0.8,
+ 'batA': dict(pitch0=8, head0=0, up=62, dn=-72, down=0.45, lag=0.09, lagk=0.55, fold=40, reach=14, sweep=0, lift=0.018, bpitch=3.5, head_k=0.8,
               legs=3, N=16),
- 'batB': dict(pitch0=-10, head0=-8, up=40, dn=-85, down=0.45, lag=0.09, lagk=0.55, fold=30, sweep=0, lift=0.025, bpitch=3.0, head_k=0.8,
+ 'batB': dict(pitch0=-10, head0=-8, up=40, dn=-102, down=0.45, lag=0.09, lagk=0.55, fold=40, reach=14, sweep=0, lift=0.025, bpitch=3.0, head_k=0.8,
               legs=4, legk=0.45, N=16),
 }
 class Anim:
@@ -31,7 +31,10 @@ class Anim:
         a = self.a; t = t % 1.0; ph = self.phi(t) * amp
         flex = (self.phi(t - a['lag']) * amp - ph) * a['lagk']     # the hand trails the arm
         upst = 0.0 if t < a['down'] else np.sin(np.pi * (t - a['down']) / (1 - a['down']))
-        fold = a['fold'] * upst; sweep = a['sweep'] * upst
+        # real bats (slow-motion footage / kinematics studies): the wingtips reach forward at the bottom of the downstroke,
+        # and the wing folds in on the upstroke, the hand flicking up and back
+        dd = min(abs(t - a['down']), abs(t - a['down'] + 1), abs(t - a['down'] - 1))
+        fold = a['fold'] * upst - a.get('reach', 0) * np.exp(-(dd / 0.12) ** 2); sweep = a['sweep'] * upst
         lift = a['lift'] * np.sin(2 * np.pi * (t - 0.15)); bp = a['bpitch'] * np.sin(2 * np.pi * (t - 0.3))
         R = {'body': rot((1, 0, 0), a['pitch0'] + bp), 'head': rot((1, 0, 0), -a['head0'] - bp * a['head_k'])}
         for s in 'nf': R.update(self.wing(s, ph, flex, fold, sweep))
