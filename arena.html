@@ -152,6 +152,19 @@ button,input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .fighter.red::after{background:rgba(209,64,58,.6)}
 /* the Gallimimus and Megaraptor pictures have extra room at the sides for the spear thrust and the bite */
 .u-galli::after{left:46%;right:24%}.u-dilo::after{left:45%;right:23%}.u-alamo::after{left:46%;right:22%}.u-mega::after{left:30%;right:34%}.u-quetz::after{left:23%;right:13%}.u-bow::after{left:30%;right:30%}
+/* 3D-rendered Robots (2026-12-17): sheet files under robot/; each picture moved down (translateY; the tank cannon by top) so the feet stand where the
+   drawn ones did; the ground patch and stun stars resized to the same spot on the field as before */
+.rbs.rb3{aspect-ratio:172/210;background-size:1900% 100%;transform:translateY(0.81%)}.fighter.blue .rbs.rb3{background-image:url('robot/brawler_sheet3d_blue.webp')}.fighter.red .rbs.rb3{background-image:url('robot/brawler_sheet3d_red.webp')}
+.u-robot::after{left:-5.27%;right:-5.27%;bottom:-5.87%;height:12.73%}.u-robot .stunfx{left:51.48%;width:50.25%;bottom:92.03%}
+.ras.ra3{aspect-ratio:234/258;background-size:1800% 100%;transform:translateY(2.71%)}.fighter.blue .ras.ra3{background-image:url('robot/archer_sheet3d_blue.webp')}.fighter.red .ras.ra3{background-image:url('robot/archer_sheet3d_red.webp')}
+.u-rarch::after{left:6.82%;right:6.82%;bottom:-5.71%;height:12.37%}.u-rarch .stunfx{left:56.57%;width:39.25%;bottom:89.48%}
+.rks.rk3{aspect-ratio:284/276;background-size:1800% 100%;transform:translateY(1.45%)}.fighter.blue .rks.rk3{background-image:url('robot/knight_sheet3d_blue.webp')}.fighter.red .rks.rk3{background-image:url('robot/knight_sheet3d_red.webp')}
+.u-rknight::after{left:10.37%;right:10.37%;bottom:-5.24%;height:11.35%}.u-rknight .stunfx{left:52.44%;width:36.02%;bottom:82.05%}
+.rls.rl3{aspect-ratio:270/230;background-size:1000% 100%;transform:translateY(12.51%)}.fighter.blue .rls.rl3{background-image:url('robot/longbow_sheet3d_blue.webp')}.fighter.red .rls.rl3{background-image:url('robot/longbow_sheet3d_red.webp')}
+.u-rlong::after{left:9.50%;right:9.50%;bottom:-5.61%;height:12.16%}.u-rlong .stunfx{left:58.29%;width:36.82%;bottom:87.93%}
+.rts.rt3{aspect-ratio:452/289;background-size:700% 100%;transform:translateY(2.66%)}.fighter.blue .rts.rt3{background-image:url('robot/ltank_sheet3d_blue.webp')}.fighter.red .rts.rt3{background-image:url('robot/ltank_sheet3d_red.webp')}
+.u-rtank::after{left:7.42%;right:7.42%;bottom:-5.61%;height:12.16%}.u-rtank .stunfx{left:59.77%;width:38.71%;bottom:87.96%}
+.u-rtank .rtc{background-size:1400% 100%;transform-origin:27.50% 27.06%;top:2.66%}.fighter.blue.u-rtank .rtc{background-image:url('robot/ltank_cannon3d_blue.webp')}.fighter.red.u-rtank .rtc{background-image:url('robot/ltank_cannon3d_red.webp')}.u-rtank .rtt{display:none}
 .fighter.flyer::after{left:30%;right:30%;bottom:-3%;height:11%;opacity:.8}
 .fighter.down::after{opacity:0;transition:opacity .9s}
 .dmg{position:absolute;left:30%;top:-55%;font-family:var(--font-display);font-weight:800;font-size:11px;color:#fff;white-space:nowrap;
@@ -602,24 +615,24 @@ Object.assign(IMG,{
 });
 const TYPES={
   robot:{label:'Robot Brawler',cost:1,faction:'Robots',slot:0.5,hp:4,dmg:2,rate:1.0,missHeavy:0.25,range:3.0,speed:9.11,w:2.854,ratio:0.9517,ranged:false,hitKey:'robot',armor:{},
-        flying:false,antiAir:false,rank:0,basic:true,lungeDur:.3,strikeAt:.13,bob:0.7,bobRate:2.17,sheet:17,runFrames:10,runCycle:0.32},
+        flying:false,antiAir:false,rank:0,basic:true,lungeDur:.3,strikeAt:.13,bob:0.05,bobRate:2.17,sheet:19,runFrames:12,runCycle:0.32,sheetClass:'rbs rb3',stride:2.132,artW:2.272,artDx:0.1375,artAR:1.22093,artDrop:0.0081},
   rarch:{label:'Robot Archer',faction:'Robots',cost:4,hp:6,dmg:2,rate:1,range:24,speed:4.05,w:2.632,ratio:1.0749,ranged:true,hitKey:'laser',armor:{},
-        flying:false,antiAir:true,missAir:0.2,rank:2,basic:true,lungeDur:.32,strikeAt:.14,bob:0.4,bobRate:1.13,
-        sheet:12,sheetClass:'ras',runFrames:8,runCycle:0.62,gun:{muzzles:[[0.8758, 0.4172], [0.6359, 0.3917]]}},
+        flying:false,antiAir:true,missAir:0.2,rank:2,basic:true,lungeDur:.32,strikeAt:.14,bob:0.05,bobRate:1.13,
+        sheet:18,sheetClass:'ras ra3',runFrames:8,runCycle:0.62,gun:{muzzles:[[0.8737,0.2689],[0.9412,0.2555]],alt:true},stride:1.717,artW:2.682,artDx:-0.0183,artAR:1.10256,artDrop:0.0271},
   rlong:{label:'Robot Longbow',faction:'Robots',retargetNoDmg:true,cost:10,hp:22,dmg:4,rate:2.2,range:36,speed:3.51,w:5.371,ratio:0.8669,ranged:true,hitKey:'longbow',armor:{},
-        flying:false,antiAir:true,rank:2,bonusAir:2,lungeDur:.32,strikeAt:.14,bob:0.15,bobRate:3,stunShot:{every:4,dur:1},noHide:true,   // never shelters behind a shield wall; 2 lasers of 4 (6 vs flyers); shots 1, 5, 9... stun for 1s
-        sheet:10,sheetClass:'rls',runFrames:6,runCycle:0.25,gun:{muzzles:[[0.9213,0.3378],[0.4572,0.3378]]},noRecoil:true},
+        flying:false,antiAir:true,rank:2,bonusAir:2,lungeDur:.32,strikeAt:.14,bob:0.05,bobRate:3,stunShot:{every:4,dur:1},noHide:true,   // never shelters behind a shield wall; 2 lasers of 4 (6 vs flyers); shots 1, 5, 9... stun for 1s
+        sheet:10,sheetClass:'rls rl3',runFrames:6,runCycle:0.25,gun:{muzzles:[[0.9432,0.3624],[0.641,0.4404]]},noRecoil:true,stride:0.235,artW:5.835,artDx:-0.1616,artAR:0.85185,artDrop:0.1251},
   rjet:{label:'Robot Gunship',faction:'Robots',cost:14,hp:30,dmg:12,rate:1.7,range:12,speed:5.94,w:9.784,ratio:0.6634,aimFrac:0.678,ranged:false,rocket:true,hover:true,hitKey:'gunship',armor:{},
         flying:true,antiAir:true,rank:1,preferMelee:true,lungeDur:.7,strikeAt:.35,sheet:6,sheetClass:'rjs',jet:true,weapons:{laser:{dmg:8,rate:1.5},rocket:{dmg:10,rate:2}},hatch:[0.6,0.3333],gunPivot:[0.6634,0.4457],gunTip:[0.8699,0.6255],gunTurn:320},   // Quetzalcoatlus stats; lasers at ground units, rockets at flyers
   rtank:{label:'Laser Tank',faction:'Robots',heavy:true,stunImmune:true,cost:40,slot:3,fieldMax:2,hp:100,dmg:1,rate:5,range:70,speed:0.54,w:19.845,ratio:0.6172,aimFrac:0.3,footX:7.65,footY:1.8,ranged:true,hitKey:'beam',armor:{},
-        flying:false,antiAir:true,rank:3,noHide:true,back:true,bob:0.01,sheet:7,sheetClass:'rts',runFrames:6,runCycle:0.9,
-        muzzle:[0.8865,0.3088],pivot:[0.2042,0.2623],aimMax:22,turnRate:70,beam:{dur:2.5,tick:0.2,ticks:12,follow:12,n:10,radius:8.4,cool:6,shots:4,startDelay:2}},   // Robots' special unit
+        flying:false,antiAir:true,rank:3,noHide:true,back:true,bob:0.01,sheet:7,sheetClass:'rts rt3',runFrames:6,runCycle:0.9,
+        muzzle:[0.8605,0.3579],pivot:[0.275,0.2706],aimMax:22,turnRate:70,beam:{dur:2.5,tick:0.2,ticks:12,follow:12,n:10,radius:8.4,cool:6,shots:4,startDelay:2},stride:1.727,cannonN:[8,6],artW:20.505,artDx:-0.8118,artAR:0.63938,artDrop:0.0266},   // Robots' special unit
   rdrone:{label:'Robot Drone',faction:'Robots',cost:2,slot:0.5,hp:5,dmg:1,rate:0.5,range:3.0,speed:10.48,w:2.796,ratio:0.9554,aimFrac:0.35,ranged:false,hitKey:'drone',armor:{},
         flying:true,antiAir:false,rank:1,basic:true,lungeDur:.3,strikeAt:.15,sheet:12,sheetClass:'rds',prop:0.16,dodge:0.05},   // fastest unit (15% faster than the Brawler); half a space
   rknight:{label:'Robot Knight',faction:'Robots',heavy:true,cost:9,hp:25,dmg:12,rate:1,range:4.3,speed:4.86,w:7.058,ratio:0.9437,aimFrac:0.371,ranged:false,hitKey:'melee',
         armor:{archer:3,longbow:1,galli:1,rider:2,laser:3},deflect:{galli:0.1},flying:false,antiAir:false,rank:0,bonus:{bow:4},sweep:{n:2,mult:0.25,reach:3.5},lungeDur:.32,strikeAt:.14,
-        bob:0.5,bobRate:1.0,sheet:12,sheetClass:'rks',runFrames:8,runCycle:0.78,swing:true,
-        wall:{size:3,max:4,hp:50,hide:6,stun:1,speedMult:0.5}},   // Megaraptor's armor and stats, but 9 damage and a sweeping cut instead of its second bite
+        bob:0.05,bobRate:1.0,sheet:18,sheetClass:'rks rk3',runFrames:8,runCycle:0.78,swing:true,
+        wall:{size:3,max:4,hp:50,hide:6,stun:1,speedMult:0.5},stride:2.695,atkFrames:9,atkSteps:[0.11,0.22,0.33,0.42,0.52,0.64,0.76,0.88],glowX:0.7268,artW:7.837,artDx:0.2325,artAR:0.97183,artDrop:0.0145},   // Megaraptor's armor and stats, but 9 damage and a sweeping cut instead of its second bite
   galli:{label:'Pachycephalosaurus',cost:3,hp:15,dmg:5,rate:1.0,range:4.3,speed:5.4,w:6.6,artW:8.433,ratio:0.62,aimFrac:0.417,walkSheet:true,sheet:21,sheetClass:'mms dns-pachy',runFrames:12,runCycle:0.5,atkFrames:13,atkSteps:[0.194,0.292,0.365,0.418,0.494,0.606,0.747],stride:2.339,ranged:false,hitKey:'melee',armor:{},pcharge:{mult:1.6},slowHit:{spd:0.81,rate:0.3},noRepeat:true,
         flying:false,antiAir:false,rank:0,basic:true,lungeDur:.32,strikeAt:.14,lungeFwd:0.012,bob:0.05,bobRate:1.6},   // charges in at 160% until its first hit; every head-butt slows that enemy for the rest of the battle (speed -15%, attacks 0.3s slower; once per enemy) and it moves on to a different enemy after each one
   dilo:{label:'Dilophosaurus',cost:8,hp:15,dmg:2,rate:0.6,range:50,dodgeCharge:0.5,speed:5.4,w:6.4,artW:8.099,ratio:0.4895,aimFrac:0.415,walkSheet:true,sheet:21,sheetClass:'mms dns-dilo',runFrames:12,runCycle:0.55,atkFrames:13,atkSteps:[0.178,0.267,0.333,0.38,0.46,0.58,0.73],stride:2.115,ranged:true,hitKey:'archer',armor:{},preferAir:true,noRepeat:true,grounds:{dur:3},spit:true,shotAt:[0.953,0.321],
@@ -1625,11 +1638,15 @@ function quillBack(a,n){
 // ---- Laser Tank: picks the spot where the enemy is most bunched up and burns it with a beam for 2.5 seconds, following that bunch as it moves:
 // every 0.2s the 10 units closest to that spot (within reach of it) take 1 damage. Then 6 seconds to cool down; 4 beams per battle ----
 const aimPt=t=>({x:t.x,y:t.y-t.alt-t.h*(t.T.aimFrac||0.5)});
-const pivotPt=f=>({x:f.x+f.face*(f.T.pivot[0]-0.5)*f.T.w,y:f.y-f.alt-f.h*(1-f.T.pivot[1])});
-const REST_AIM=Math.atan2((TYPES.rtank.muzzle[1]-TYPES.rtank.pivot[1])*TYPES.rtank.w*TYPES.rtank.ratio,(TYPES.rtank.muzzle[0]-TYPES.rtank.pivot[0])*TYPES.rtank.w)*180/Math.PI;
+// 3D-rendered units (artDx): the picture's middle is its body's; artPt = a point of the picture (frame fractions, as
+// drawn facing right) on the field
+const artLeft=f=>f.x+f.face*f.T.artDx-f.T.artW/2;
+function artPt(f,px,py){ const T=f.T, H=T.artW*T.artAR; return {x:artLeft(f)+T.artW*(f.face>0?px:1-px), y:f.y-f.alt+T.artDrop*H-H*(1-py)}; }
+const pivotPt=f=>f.T.artDx!=null?artPt(f,f.T.pivot[0],f.T.pivot[1]):({x:f.x+f.face*(f.T.pivot[0]-0.5)*f.T.w,y:f.y-f.alt-f.h*(1-f.T.pivot[1])});
+const REST_AIM=(T=>Math.atan2((T.muzzle[1]-T.pivot[1])*(T.artW?T.artW*T.artAR:T.w*T.ratio),(T.muzzle[0]-T.pivot[0])*(T.artW||T.w))*180/Math.PI)(TYPES.rtank);
 function muzzlePt(f){   // the orb, wherever the cannon is pointing
   const T=f.T, pv=pivotPt(f), a=((f.aim==null?REST_AIM:f.aim)-REST_AIM)*Math.PI/180;
-  const vx=(T.muzzle[0]-T.pivot[0])*T.w, vy=(T.muzzle[1]-T.pivot[1])*f.h;
+  const vx=(T.muzzle[0]-T.pivot[0])*(T.artW||T.w), vy=(T.muzzle[1]-T.pivot[1])*(T.artDx!=null?T.artW*T.artAR:f.h);
   return {x:pv.x+f.face*(vx*Math.cos(a)-vy*Math.sin(a)), y:pv.y+(vx*Math.sin(a)+vy*Math.cos(a))};
 }
 function arc(f,p,b){
@@ -1846,7 +1863,8 @@ function shoot(f,t){
     else { const m=gunTipPt(f); shootFrom(f,m.x,m.y,t,Wp.laser.dmg/f.T.dmg,'laser'); mflash(f,m.x,m.y); }   // out of the end of the turning gun
     return; }
   if(f.T.gun){ const st=f.stunNext?f.T.stunShot.dur:0; f.stunNext=false;
-    for(const [mx,my] of f.T.gun.muzzles) shootFrom(f,f.x+f.face*(mx-0.5)*f.T.w,f.y-f.alt-f.h*(1-my),t,1,'laser',st); return; }   // two lasers, one from each cannon
+    if(f.T.gun.alt){ const [mx,my]=f.T.gun.muzzles[f.arm==='l'?1:0], p=artPt(f,mx,my); shootFrom(f,p.x,p.y,t,1,'laser',st); shootFrom(f,p.x,p.y+0.15,t,1,'laser',st); return; }   // Archer: both lasers from the arm that punches out
+    for(const [mx,my] of f.T.gun.muzzles){ const p=f.T.artDx!=null?artPt(f,mx,my):{x:f.x+f.face*(mx-0.5)*f.T.w,y:f.y-f.alt-f.h*(1-my)}; shootFrom(f,p.x,p.y,t,1,'laser',st); } return; }   // two lasers, one from each cannon
   const sa=f.T.shotAt; shootFrom(f,f.x+f.face*(sa?sa[0]-0.5:0.35)*(f.T.artW||f.T.w),f.y-f.alt-f.h*(sa?1-sa[1]:0.55),t,f.shotMult); }
 // ---- Mythical ----
 // Mage, chain lightning: a bolt from its staff to its target, then on to the nearest enemy within 9 of the last one hit,
@@ -2389,12 +2407,12 @@ function draw(){
   drawFort(); drawBallistas();
   const aw=arena.clientWidth;
   for(const W of WALLS){ if(W.broken) continue;
-    const ks=W.knights, T=W.T, x=ks.reduce((s,k)=>s+k.x,0)/ks.length+W.face*T.w*0.3;
+    const ks=W.knights, T=W.T, x=T.glowX!=null?ks.reduce((s,k)=>s+artPt(k,T.glowX,0).x,0)/ks.length:ks.reduce((s,k)=>s+k.x,0)/ks.length+W.face*T.w*0.3;
     const top=Math.min(...ks.map(k=>k.y-k.h*0.92)), bot=Math.max(...ks.map(k=>k.y-0.2));
     W.el.style.left=x+'%'; W.el.style.top=(top/AH*100)+'%'; W.el.style.height=((bot-top)/AH*100)+'%'; W.el.classList.toggle('hit',W.flash>0); }
   for(const f of F){
     const e=f.el;
-    e.style.left=(f.x-f.T.w/2)+'%';
+    e.style.left=(f.T.artDx!=null?artLeft(f):f.x-f.T.w/2)+'%';
     e.style.bottom=((AH-f.y)/AH*100)+'%';
     e.style.zIndex=(f.T.flying?3000:0)+Math.round(f.y*10);
     if(FORT||f.fo!==undefined){ const o=fortFade(f); if(o!==f.fo){ f.fo=o; e.style.opacity=o<1?o.toFixed(2):''; } }
@@ -2412,10 +2430,11 @@ function draw(){
         const gr=((f.gunAim==null?gunRest(f.T):f.gunAim)-gunRest(f.T)).toFixed(1), ge=f.gunEl||(f.gunEl=e.querySelector('.rjb'));
         if(gr!==f.gunRot){ f.gunRot=gr; ge.style.transform='rotate('+gr+'deg)'; }
       } else if(f.T.beam){   // Laser Tank: treads roll while it moves; the cannon blazes while the beam fires and turns to aim
-        fr=(f.walking&&!over)?1+Math.floor(f.phase/9/f.T.runCycle*RF)%RF:0;
-        const cf=(f.beamOn&&!over&&!(f.stun>0))?1+Math.floor(clock*14)%3:0, ce=f.cannonEl||(f.cannonEl=e.querySelector('.rtc'));
+        fr=(f.walking&&!over)?(f.T.stride?1+Math.floor((f.odo||0)/f.T.stride*RF)%RF:1+Math.floor(f.phase/9/f.T.runCycle*RF)%RF):0;   // 3D: the treads roll by the distance driven
+        const CN=f.T.cannonN, fireC=f.beamOn&&!over&&!(f.stun>0);   // 3D cannon: 8 frames crackling while idle (12 a second), 6 blazing while the beam fires (14 a second)
+        const cf=CN?(fireC?CN[0]+Math.floor(clock*14)%CN[1]:Math.floor((clock+f.phase)*12)%CN[0]):fireC?1+Math.floor(clock*14)%3:0, ce=f.cannonEl||(f.cannonEl=e.querySelector('.rtc'));
         const rot=((f.aim==null?REST_AIM:f.aim)-REST_AIM).toFixed(1);
-        if(cf!==f.cframe||rot!==f.crot){ f.cframe=cf; f.crot=rot; ce.style.backgroundPosition=(cf/3*100).toFixed(3)+'% 0'; ce.style.transform='rotate('+rot+'deg)'; }
+        if(cf!==f.cframe||rot!==f.crot){ f.cframe=cf; f.crot=rot; ce.style.backgroundPosition=(cf/(CN?CN[0]+CN[1]-1:3)*100).toFixed(3)+'% 0'; ce.style.transform='rotate('+rot+'deg)'; }
       } else if(f.T.flapSheet){   // Bats: wings beat all the way up and down (they stop as it falls)
         // Dragon: glides on its soaring pose while flying across the field; beats its wings (idle pose) while hovering or fighting
         const so=!!(f.T.soar&&!f.dead&&!over&&f.walking&&f.lunge<0&&f.baseAlt>(ALT+LOW_ALT)/2&&!(f.stun>0));
@@ -2437,14 +2456,16 @@ function draw(){
       } else if(f.T.prop){   // Robot Drone: propeller always spinning (stops when it falls), lens flashes while it strikes
         fr=f.dead?(f.frame||0):Math.floor((f.spin||0)*6)%6+(f.lunge>=0&&!over?6:0);
       } else if(f.T.swing){   // Robot Knight: 0 standing, march, then wind-up / swing / follow-through
-        if(f.lunge>=0){ const q=f.lunge; fr=q<f.T.strikeAt*.7?1+RF:q<f.T.strikeAt+.07?2+RF:3+RF; }
-        else if(f.walking&&!over) fr=1+Math.floor(f.phase/9/f.T.runCycle*RF)%RF;
+        if(f.lunge>=0&&f.T.atkFrames){ const q=f.lunge/f.T.lungeDur, S=f.T.atkSteps; let k=S.findIndex(v=>q<v); if(k<0) k=S.length; fr=f.T.atkFrames+k; }   // 3D: the 9-frame cut, hitting on its 5th frame
+        else if(f.lunge>=0){ const q=f.lunge; fr=q<f.T.strikeAt*.7?1+RF:q<f.T.strikeAt+.07?2+RF:3+RF; }
+        else if(f.walking&&!over) fr=f.T.stride?1+Math.floor((f.odo||0)/f.T.stride*RF)%RF:1+Math.floor(f.phase/9/f.T.runCycle*RF)%RF;
       } else if(f.T.gun){   // Robot Archer / Longbow: 0 standing, jog or tread roll, then aimed and two firing frames
-        if(f.lunge>=0){ const q=f.lunge-f.T.strikeAt; fr=q<0?1+RF:q<.07?2+RF:q<.15?3+RF:1+RF; }
-        else if(f.walking&&!over) fr=1+Math.floor(f.phase/9/f.T.runCycle*RF)%RF;
+        if(f.lunge>=0&&f.T.gun.alt){ const q=f.lunge-f.T.strikeAt, b=2+RF+(f.arm==='l'?4:0); fr=q<-.07?1+RF:q<0?b:q<.07?b+1:q<.15?b+2:b+3; }   // 3D Archer: both arms bent, then one arm straightens, fires, bends back (the arms take turns)
+        else if(f.lunge>=0){ const q=f.lunge-f.T.strikeAt; fr=q<0?1+RF:q<.07?2+RF:q<.15?3+RF:1+RF; }
+        else if(f.walking&&!over) fr=f.T.stride?1+Math.floor((f.odo||0)/f.T.stride*RF)%RF:1+Math.floor(f.phase/9/f.T.runCycle*RF)%RF;
         else fr=(f.engaged&&!over)?1+RF:0;
       } else if(f.lunge>=0){ const q=f.lunge/f.T.lungeDur; fr=1+RF+(f.arm==='l'?3:0)+(q<.33?0:q<.66?1:2); }
-      else if(f.walking&&!over) fr=1+Math.floor(f.phase/9/f.T.runCycle*RF)%RF;
+      else if(f.walking&&!over) fr=f.T.stride?1+Math.floor((f.odo||0)/f.T.stride*RF)%RF:1+Math.floor(f.phase/9/f.T.runCycle*RF)%RF;
       if(fr!==f.frame){ f.frame=fr; (f.sheetEl||(f.sheetEl=e.querySelector('.rbs,.ras,.rks,.rls,.rds,.gws,.dws,.mws,.aws,.rts,.rjs,.mms'))).style.backgroundPosition=(fr/(f.T.sheet-1)*100).toFixed(3)+'% 0'; }
     }
     f.lift.style.transform='translateY('+(-f.alt*aw/100).toFixed(1)+'px) scaleX('+f.face+')';
@@ -2592,7 +2613,7 @@ function artDecode(u){   // fetched and decoded, ready to draw
 let _cssArt=null;
 function cssArt(){   // every picture file the style sheet names (the animation sheets)
   if(_cssArt) return _cssArt; const out=new Set();
-  try{ for(const ss of document.styleSheets){ let rs; try{ rs=ss.cssRules; }catch(e){ continue; } for(const r of rs){ const t=r.cssText||''; for(const m of t.matchAll(/url\(["']?((?:myth|dino)\/[^"')]+)["']?\)/g)) out.add(m[1]); } } }catch(e){}
+  try{ for(const ss of document.styleSheets){ let rs; try{ rs=ss.cssRules; }catch(e){ continue; } for(const r of rs){ const t=r.cssText||''; for(const m of t.matchAll(/url\(["']?((?:myth|dino|robot)\/[^"')]+)["']?\)/g)) out.add(m[1]); } } }catch(e){}
   return _cssArt=[...out];
 }
 // the pictures one unit type shows in battle for one side: its animation sheets (from the style sheet), or, for the
@@ -2604,7 +2625,8 @@ function unitArt(t,k){
   walk(pick(IMG[k])); if(/^mage/.test(k)) for(let l=0;l<4;l++) walk(pick(IMG['mage'+l]));
   if(k==='dragon') stems.add('myth/flame');
   if(k==='alamo') stems.add('dino/alamo');
-  if(k==='ptero') stems.add('dino/ptero');   // its 3D sheet (its still pictures are built in)   // its 3D sheet (its still picture is built in)
+  if(k==='ptero') stems.add('dino/ptero');
+  const R3={robot:'brawler',rarch:'archer',rknight:'knight',rlong:'longbow',rtank:'ltank'}; if(R3[k]) stems.add('robot/'+R3[k]);   // 3D sheets (the drawn ones are built in)   // its 3D sheet (its still pictures are built in)   // its 3D sheet (its still picture is built in)
   for(const u of cssArt()){ if(![...stems].some(st=>u.startsWith(st+'_'))) continue; const c=u.match(/_(blue|red)\.\w+$/); if(!c||c[1]===side) urls.add(u); }
   return [...urls];
 }

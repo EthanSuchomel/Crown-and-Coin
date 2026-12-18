@@ -1,0 +1,121 @@
+{
+ "robot": {
+  "file": "brawler",
+  "frames": 19,
+  "frame": [
+   172,
+   210
+  ],
+  "artW": 2.272,
+  "dx": 0.1375,
+  "drop": 0.0081,
+  "hold": 2.7165,
+  "hnew": 2.7746,
+  "bodyHold": 2.6821,
+  "ocx": 0.5482,
+  "stride": 2.132,
+  "sheet3dN": 19
+ },
+ "rarch": {
+  "file": "archer",
+  "frames": 18,
+  "frame": [
+   234,
+   258
+  ],
+  "artW": 2.682,
+  "dx": -0.0183,
+  "drop": 0.0271,
+  "hold": 2.8148,
+  "hnew": 2.957,
+  "bodyHold": 2.7965,
+  "ocx": 0.4931,
+  "stride": 1.717,
+  "muzzles": [
+   [
+    0.8737,
+    0.2689
+   ],
+   [
+    0.9412,
+    0.2555
+   ]
+  ],
+  "sheet3dN": 18
+ },
+ "rknight": {
+  "file": "knight",
+  "frames": 18,
+  "frame": [
+   284,
+   276
+  ],
+  "artW": 7.837,
+  "dx": 0.2325,
+  "drop": 0.0145,
+  "hold": 6.6477,
+  "hnew": 7.6161,
+  "bodyHold": 6.3467,
+  "ocx": 0.5329,
+  "stride": 2.695,
+  "glowX": 0.7268,
+  "sheet3dN": 18
+ },
+ "rlong": {
+  "file": "longbow",
+  "frames": 10,
+  "frame": [
+   270,
+   230
+  ],
+  "artW": 5.835,
+  "dx": -0.1616,
+  "drop": 0.1251,
+  "hold": 4.6499,
+  "hnew": 4.9708,
+  "bodyHold": 4.625,
+  "ocx": 0.4699,
+  "stride": 0.235,
+  "muzzles": [
+   [
+    0.9432,
+    0.3624
+   ],
+   [
+    0.641,
+    0.4404
+   ]
+  ],
+  "sheet3dN": 10
+ },
+ "rtank": {
+  "file": "ltank",
+  "frames": 7,
+  "frame": [
+   452,
+   289
+  ],
+  "artW": 20.505,
+  "dx": -0.8118,
+  "drop": 0.0266,
+  "hold": 12.2678,
+  "hnew": 13.1108,
+  "bodyHold": 12.1475,
+  "ocx": 0.4591,
+  "stride": 1.727,
+  "pivot": [
+   0.275,
+   0.2706
+  ],
+  "muzzle": [
+   0.8605,
+   0.3579
+  ],
+  "cannon": {
+   "idle": 8,
+   "fire": 6
+  },
+  "sheet3dN": 7,
+  "cannon3dN": 14
+ }
+}
