@@ -1,4 +1,5 @@
-# Palaeoloxodon animations, 29 frames: 0 standing | 1-16 walk | 17-22 stomp (impact 20) | 23-28 tusk toss (impact 26).
+# Palaeoloxodon animations, 34 frames: 0 standing | 1-16 walk | 17-22 stomp (impact 20) | 23-28 tusk toss (impact 26) |
+# 29-33 War Trumpet (31 = the trumpet).
 # v4 (Ethan: legs straight when the feet are down, and "I like the straight leg walk that the 2d version has": swinging
 # legs stay near-straight pillars too; all four legs the same stride, landing and lifting at the same
 # places around their hip/shoulder). v3 walk (Ethan: slower steps, move like a real elephant; from Muybridge's 1887 elephant walk plates, two side-on
@@ -210,8 +211,18 @@ def toss(P, idx, w0):
          dict(pitch=3, dy=0.0, dz=0.010, head=18, trunk=(10, 16, 22)),            # 23 holding up
          dict(pitch=0, dy=-0.002, dz=0.002, head=4, trunk=(2, 3, 4))]             # 24 settling
     return [frame(P, idx, w0, pitch=k['pitch'], dy=k['dy'], dz=k['dz'], head=k['head'], trunk=k['trunk']) for k in K]
+def trumpet(P, idx, w0):
+    # War Trumpet (the Mammals' special move): head thrown back, trunk swung up and curled over, tusks raised, tail out;
+    # the drawn one's trumpet pose. 29 raising, 30 rising, 31 TRUMPET, 32 trunk tip flicks, 33 lowering
+    K = [dict(pitch=1.5, head=14, trunk=(34, 18, 10), tail=(10, 0)),
+         dict(pitch=3.5, head=34, trunk=(58, 32, 20), tail=(20, 0)),
+         dict(pitch=5.0, head=50, trunk=(70, 44, 32), tail=(28, 0)),
+         dict(pitch=5.0, head=51, trunk=(72, 50, 44), tail=(30, 4)),
+         dict(pitch=2.0, head=18, trunk=(36, 16, 8), tail=(12, 0))]
+    return [frame(P, idx, w0, pitch=k['pitch'], head=k['head'], trunk=k['trunk'], tail=k['tail']) for k in K]
+TRUMPET_N = 5
 def frames(P=None, idx=None, w0=None):
     F = [stand(P, idx, w0)]
     for i in range(RUN_N): F.append(walk(P, idx, w0, i / RUN_N))
-    F += stomp(P, idx, w0); F += toss(P, idx, w0)
+    F += stomp(P, idx, w0); F += toss(P, idx, w0); F += trumpet(P, idx, w0)
     return F

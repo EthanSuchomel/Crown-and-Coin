@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Palaeoloxodon: 3D test</h1>
-  <p class="lead">Left: the Palaeoloxodon the game uses now. Right: the frames rendered from your 3D model, in 29 frames: standing, a 16-step walk, a front-foot stomp and a tusk toss. Its green armour cloth is turned into the team colour (the drawn one's blue, or red).</p>
+  <p class="lead">Left: the Palaeoloxodon the game uses now. Right: the frames rendered from your 3D model, in 34 frames: standing, a 16-step walk, a front-foot stomp, a tusk toss and its War Trumpet. Its green armour cloth is turned into the team colour (the drawn one's blue, or red).</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
     <button data-mv="stand" aria-pressed="false">Stand</button>
@@ -43,6 +43,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <button data-mv="stomp" aria-pressed="false">Stomp</button>
     <button data-mv="toss" aria-pressed="false">Tusk toss</button>
     <button data-mv="fight" aria-pressed="false">Both, in turn</button>
+    <button data-mv="trumpet" aria-pressed="false">War Trumpet</button>
   </div>
   <div class="bar">
     <span class="lbl">Team</span>
@@ -64,15 +65,16 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div class="notes">
     <div class="note"><b>Rig</b><p>Bones placed from slices of the model: four pillar legs (hip or shoulder, knee, ankle), the head with its tusks, horn and ears, a three-piece trunk and the tail. Each leg is solid from the foot to the belly and fades into the body under the armour skirt, so the legs stay firm.</p></div>
     <div class="note"><b>Walk</b><p>Straight pillar legs, like the drawn one: a leg on the ground stays straight and the body rises and dips over it, and a lifted leg kicks back and swings forward with barely a bend. All four legs take the same stride, landing the same distance ahead of their hip or shoulder and lifting the same distance behind. Long, slow steps (each leg steps about once a second at the game's speed); planted feet stay put, the heel lands first, the trunk swings and the head nods.</p></div>
+    <div class="note"><b>War Trumpet</b><p>Its special move: 2 seconds into a battle it stops, throws its head back with the trunk swung up and curled over, and trumpets; rings of sound spread out (its Mammals then hit harder and faster, and every enemy's next attack misses). The game shows the drawn one as a single picture for 1.3 s; the new one raises its head and trunk, trumpets with a flick of the trunk tip, and lowers again.</p></div>
     <div class="note"><b>Attacks</b><p>The game alternates two attacks. Stomp: it rears, lifts the near front foot high with its trunk up, and slams it down (the hit). Tusk toss: it sinks onto its front legs with the trunk curled back, then sweeps its head up, tusks first (the hit).</p></div>
   </div>
-  <div class="frames"><h2>All 29 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 29 new Palaeoloxodon frames in a row: standing, sixteen walking, the stomp and the tusk toss"></div></div>
+  <div class="frames"><h2>All 34 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 34 new Palaeoloxodon frames in a row: standing, sixteen walking, the stomp, the tusk toss and the War Trumpet"></div></div>
 </div>
 <script>
 const OLD=__OLD__, NEW=__NEW__;
 const st={mv:'across',team:'blue',z:2,sp:1};
 const load=u=>{const i=new Image();i.src=u;return i;};
-const pics={old:{},new:{}}; for(const t of ['blue','red']){pics.old[t]=load(OLD[t]);pics.new[t]=load(NEW[t]);}
+const pics={old:{},new:{}}, shout={}; for(const t of ['blue','red']){pics.old[t]=load(OLD[t]);pics.new[t]=load(NEW[t]);shout[t]=load(OLD.shout[t]);}
 document.getElementById('strip').src=NEW.blue;
 function setP(sel,attr,val){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));}
 document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;setP('[data-mv]','mv',st.mv);});
@@ -89,6 +91,19 @@ function frameOf(D,t,W){
   let k=STEPS.findIndex(v=>q<v); if(k<0) k=STEPS.length;
   const second=st.mv==='toss'||(st.mv==='fight'&&n%2===1); return (second?D.atk2:D.atk)+k;
 }
+// War Trumpet as in the game: 2 s into a battle the Palaeoloxodon stops for 1.3 s, rears its head and trumpets, and three
+// rings of sound spread from its head (0.22 s apart, 1.1 s each). Here it repeats every 3.2 s.
+const TR_LOOP=3.2, TR_AT=0.6, TR_DUR=1.3;
+function trumpetFrame(D,q){ // new: raise (2 frames), the trumpet (alternating with the trunk flick), lower
+  const s=q-TR_AT; if(s<0||s>=TR_DUR) return 0;
+  if(s<0.12) return D.tr; if(s<0.24) return D.tr+1; if(s>=TR_DUR-0.16) return D.tr+4;
+  return D.tr+2+(Math.floor((s-0.24)/0.3)%2);
+}
+function rings(g,x,y,W,q){
+  for(let k=0;k<3;k++){ const a=q-TR_AT-k*0.22; if(a<0||a>=1.1) continue; const p=1-Math.pow(1-a/1.1,2);
+    const r=0.5*0.03*(100/19.432)*W*(0.2+8.8*p); g.save(); g.globalAlpha=0.95*(1-p); g.strokeStyle='rgb(255,244,214)'; g.lineWidth=3;
+    g.shadowColor='rgba(255,236,170,.8)'; g.shadowBlur=10; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.stroke(); g.restore(); }
+}
 function draw(cv,k,D,t){
   const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
   const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
@@ -97,7 +112,14 @@ function draw(cv,k,D,t){
   if(st.mv==='across'){ const span=r.width+W; cx=((t*WALK*BW)%span)-W/2+W*0.25; }
   const floor=r.height*0.86, left=cx-W*D.cx, top=floor-H*D.foot;
   g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor,BW*0.48,H*0.05,0,0,Math.PI*2); g.fill();
-  const img=pics[k][st.team]; if(!img.complete) return; const f=frameOf({...D,bodyW:BW},t,W);
+  const img=pics[k][st.team]; if(!img.complete) return;
+  if(st.mv==='trumpet'){ const q=t%TR_LOOP, on=q>=TR_AT&&q<TR_AT+TR_DUR;
+    if(k==='old'&&on){ const sh=shout[st.team], sw=W*0.81333, shh=sw*322/366; g.drawImage(sh,left+W*0.11303,top+H-shh,sw,shh);
+      rings(g,left+W*0.708,top+H*0.16,W,q); }   // the game's ring spot: 0.708 across, 0.84 of its height up
+    else { const f=k==='new'?trumpetFrame(D,q):0; g.drawImage(img,f*D.fw,0,D.fw,D.fh,left,top,W,H);
+      if(k==='new'&&on) rings(g,left+W*D.mouth[0],top+H*D.mouth[1],W,q); }
+    return; }
+  const f=frameOf({...D,bodyW:BW},t,W);
   g.drawImage(img,f*D.fw,0,D.fw,D.fh,left,top,W,H);
 }
 let t0=performance.now(), T=0;
