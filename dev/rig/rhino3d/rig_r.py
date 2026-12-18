@@ -35,16 +35,25 @@ def weights(P, col=None):
     Wt *= (1 - tail[:, None]); Wt[:, BI['tail']] += tail
     for L in LEGS:
         a, b_, c_ = J[L + 'up'], J[L + 'lo'], J[L + 'ft']; g = c_.copy(); g[1] = GROUND
-        d1, _ = seg_d(P, a, b_); d2, _ = seg_d(P, b_, c_); d3, _ = seg_d(P, c_, g); d = np.minimum(np.minimum(d1, d2), d3)
+        d1, t1 = seg_d(P, a, b_); d2, t2 = seg_d(P, b_, c_); d3, _ = seg_d(P, c_, g); d = np.minimum(np.minimum(d1, d2), d3)
         r = np.interp(y, [-0.256, -0.225, -0.19, -0.15, -0.12], [0.105, 0.095, 0.075, 0.065, 0.06])   # the toed feet are broad
+        axz = np.where(d1 <= d2, a[2] + t1 * (b_[2] - a[2]), b_[2] + t2 * (c_[2] - b_[2]))   # the leg's line at this height
+        if L[1] == 'H':   # the fur tufts on the back of the hind knee hang out behind the leg: they go with the leg
+            r = r + 0.04 * ss(0.0, 0.02, axz - z) * ss(-0.215, -0.19, y) * (1 - ss(-0.09, -0.07, y))
+        else:             # the fringe behind the front knee (hanging from the elbow) goes with the leg too
+            r = r + 0.03 * ss(0.0, 0.02, axz - z) * ss(-0.20, -0.18, y) * (1 - ss(-0.12, -0.10, y))
         side = ss(0.0, 0.03, x * np.sign(a[0]))
-        inleg = side * (1 - ss(r - 0.015, r + 0.008, d)) * (y < 0.02)
+        fade = np.full(len(P), 0.008)
+        if L[1] == 'H':   # in front of the hind knee the belly fringe meets the leg: blend over ~5 cm so it gives with the leg
+            fade = fade + 0.045 * ss(0.0, 0.02, z - axz) * ss(-0.19, -0.16, y) * (1 - ss(-0.08, -0.06, y))
+        inleg = side * (1 - ss(r - 0.015, r + fade, d)) * (y < 0.02)
         share = inleg * (1 - ss(-0.13, -0.05, y))
         cz, cy, rz_, ry_, top0, top1 = THIGH[L]
         e = np.sqrt(((z - cz) / rz_) ** 2 + ((y - cy) / ry_) ** 2)
         th = (1 - ss(0.75, 1.15, e)) * (1 - ss(top0, top1, y)) * ss(0.02, 0.06, x * np.sign(a[0]))
-        share = np.maximum(share, th) * (1 - head)
-        wk = ss(b_[1] + 0.014, b_[1] - 0.014, y); wa = ss(c_[1] + 0.010, c_[1] - 0.010, y)
+        share = np.maximum(share, th * (1 - head))   # inside the leg itself the leg wins over the head (the far front leg is posed under the chin)
+        kb = 0.014   # the front knees straighten a lot (the far one is posed reaching forward): wide blend
+        wk = ss(b_[1] + kb, b_[1] - kb, y); wa = ss(c_[1] + 0.010, c_[1] - 0.010, y)
         wup = 1 - wk; wlo = wk * (1 - wa); wft = wa
         Wt *= (1 - share[:, None])
         for nm, w in (('up', wup), ('lo', wlo), ('ft', wft)): Wt[:, BI[L + nm]] += share * w
