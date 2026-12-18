@@ -19,6 +19,9 @@ for L in ('nH', 'fH', 'nF', 'fF'): PARENT.update({L + 'up': 'body', L + 'lo': L 
 ORDER = ['body', 'head', 'trunk1', 'trunk2', 'trunk3', 'tail'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
 BI = {k: i for i, k in enumerate(ORDER)}
 LEGS = ('nH', 'fH', 'nF', 'fF')
+THIGH = {   # side-view ellipse of each thigh / upper front leg (z, y centre, radii) and where it fades into the body (y)
+    'nH': (-0.315, -0.06, 0.125, 0.13, 0.02, 0.08), 'fH': (-0.305, -0.06, 0.125, 0.13, 0.02, 0.08),
+    'nF': (0.068, -0.07, 0.085, 0.11, 0.0, 0.06), 'fF': (0.065, -0.07, 0.085, 0.11, 0.0, 0.06)}
 def ss(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def seg_d(p, a, b):
     ab = b - a; t = np.clip(((p - a) @ ab) / (ab @ ab), 0, 1); return np.linalg.norm(p - (a + t[:, None] * ab), axis=1), t
@@ -49,6 +52,13 @@ def weights(P, col):
         side = ss(0.0, 0.02, x * np.sign(a[0]))
         inleg = side * (1 - ss(r - 0.015, r + 0.005, d)) * (y < 0.02) * ~tusk * ~trunk   # soft edge: no torn triangles
         share = inleg * (1 - ss(-0.12, -0.03, y))
+        # v2 (Ethan: "none of the thighs are moving and instead its a weird leg cut"): the whole fleshy thigh / upper
+        # front leg (an ellipse in the side view, measured on the model) goes with the leg's top bone, up to the hip,
+        # fading into the body only at its rim and above the hip; before, only a 6 cm core of it moved
+        cz, cy, rz_, ry_, top0, top1 = THIGH[L]
+        e = np.sqrt(((z - cz) / rz_) ** 2 + ((y - cy) / ry_) ** 2)
+        th = (1 - ss(0.75, 1.1, e)) * (1 - ss(top0, top1, y)) * ss(0.02, 0.05, x * np.sign(a[0])) * ~tusk * ~trunk
+        share = np.maximum(share, th)
         # along the leg: knee at J[lo], ankle at J[ft] (by height)
         wk = ss(b_[1] + 0.012, b_[1] - 0.012, y); wa = ss(c_[1] + 0.010, c_[1] - 0.010, y)
         wup = 1 - wk; wlo = wk * (1 - wa); wft = wa
