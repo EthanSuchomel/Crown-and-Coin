@@ -2,7 +2,7 @@
 # with each step, flippers held out for balance) | 17-22 peck (rears back, then jabs the beak forward; the hit on 20).
 import numpy as np
 from rig_m import *
-WALK = dict(roll=9.0, yaw=6.0, lean=4.0, flip_out=14.0, flip_flap=10.0, foot=14.0, head_k=0.55, stride=0.22)
+WALK = dict(roll=5.0, yaw=3.0, lean=3.0, flip_out=12.0, flip_flap=5.0, foot=8.0, head_k=0.55, stride=0.90)   # ground covered per waddle cycle (two steps): about 3 steps a second at the game's speed
 def frame(roll=0.0, yaw=0.0, lean=0.0, fz=0.0, head_pitch=0.0, head_roll=0.0, fl_n=0.0, fl_f=0.0, fl_back=0.0, ft_n=0.0, ft_f=0.0):
     R = {'head': rot((1, 0, 0), head_pitch) @ rot((0, 0, 1), head_roll),
          'nfl': rot((0, 0, 1), -fl_n) @ rot((1, 0, 0), -fl_back), 'ffl': rot((0, 0, 1), fl_f) @ rot((1, 0, 0), -fl_back),

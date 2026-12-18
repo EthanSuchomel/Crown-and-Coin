@@ -25,7 +25,7 @@ for t in RAW:
 g0, gw = fx(PROBE[0][0]), fx(PROBE[0][1]); fist = fx(PROBE[HIT][3])   # where the near fist hits the ground
 a0 = F0[..., 3] > 0; yy, xx = np.nonzero(a0)
 meta = {'frames': N, 'runFrames': RUN_N, 'frame': [int(size[0]), int(size[1])],
-        'strideFrac': round(abs(gw[0] - g0[0]) / size[0], 4),
+        'strideFrac': round(abs(gw[0] - g0[0]) / size[0] * float(os.environ.get('STRIDE_SCALE', 1)), 4),   # renders probed a 0.22 stride
         'ground': round(g0[1] / size[1], 4), 'atkFrames': ATK, 'atkN': SHOT_N, 'hitFrame': HIT,
         'hitAt': [round(fist[0] / size[0], 4), round(fist[1] / size[1], 4)],
         'standBox': [int(xx.min()), int(yy.min()), int(xx.max()), int(yy.max())], 'crop': [int(x0), int(y0), int(x1), int(y1)]}
