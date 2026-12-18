@@ -106,6 +106,7 @@ def walk_foot(L, u):
     if 0.05 < v < 0.95: pos[1] = max(pos[1], need)
     return pos, f
 GRID = 192
+BODY_KEEP = 0.3
 def planted(L, u):
     p = (u - OFF[L]) % 1.0; return p < DUTY[L], (p / DUTY[L] if p < DUTY[L] else (p - DUTY[L]) / (1 - DUTY[L]))
 def _solve():
@@ -124,6 +125,9 @@ def _solve():
     def smooth(x, k=4):                             # keep the cycle's first k harmonics: an even rise and fall
         X = np.fft.rfft(x); X[k + 1:] = 0; return np.fft.irfft(X, len(x))
     dy, pt = smooth(dy), smooth(pt)
+    # Ethan: "lessen the walk bounce for the body and the head": keep only BODY_KEEP of the rise/dip and pitch; the
+    # straight legs take up the rest at the hip/shoulder slides
+    dy = dy.mean() + BODY_KEEP * (dy - dy.mean()); pt = pt.mean() + BODY_KEEP * (pt - pt.mean())
     SL = np.zeros((GRID, len(LEGS)))
     for i, u in enumerate(us):
         Rb, Tb = body_frame(pt[i], dy=dy[i])
@@ -171,7 +175,7 @@ def walk(P, idx, w0, u):
         feet[L], folds[L] = walk_foot(L, u) if on else swing_target(L, u, Rb, Tb, slides[L])
     w = 2 * np.pi * u
     return frame(P, idx, w0, pitch=ptg[i], dy=dyg[i], feet=feet, folds=folds, slides=slides,
-                 head=-1.0 + 1.6 * np.sin(2 * w + 1.0), head_yaw=1.5 * np.sin(w),
+                 head=-1.0 + 0.4 * np.sin(2 * w + 1.0) - 0.7 * (ptg[i] - ptg.mean()), head_yaw=0.8 * np.sin(w),
                  trunk=(4 * np.sin(w - 0.8), 7 * np.sin(w - 1.5), 10 * np.sin(w - 2.2)),
                  trunk_side=(2.5 * np.sin(w - 0.6), 4 * np.sin(w - 1.2), 6 * np.sin(w - 1.8)),
                  tail=(6 * np.sin(w), 12 * np.sin(w + 1.0)))
