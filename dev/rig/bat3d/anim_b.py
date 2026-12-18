@@ -5,10 +5,10 @@ import numpy as np
 from rig_b import Rig, rot, ss
 def sm(u): u = np.clip(u, 0, 1); return u * u * (3 - 2 * u)
 ANIM = {
- 'batA': dict(pitch0=32, head0=12, up=62, dn=-48, down=0.45, lag=0.09, lagk=0.55, fold=30, sweep=0, lift=0.018, bpitch=3.5, head_k=0.8,
+ 'batA': dict(pitch0=8, head0=0, up=62, dn=-48, down=0.45, lag=0.09, lagk=0.55, fold=30, sweep=0, lift=0.018, bpitch=3.5, head_k=0.8,
               legs=3, N=16),
- 'batB': dict(pitch0=-10, head0=-8, up=24, dn=-62, down=0.45, lag=0.09, lagk=0.55, fold=30, sweep=0, lift=0.025, bpitch=3.0, head_k=0.8,
-              legs=4, N=16),
+ 'batB': dict(pitch0=-10, head0=-8, up=40, dn=-85, down=0.45, lag=0.09, lagk=0.55, fold=30, sweep=0, lift=0.025, bpitch=3.0, head_k=0.8,
+              legs=4, legk=0.45, N=16),
 }
 class Anim:
     def __init__(self, nm, rig=None):
@@ -36,8 +36,11 @@ class Anim:
         R = {'body': rot((1, 0, 0), a['pitch0'] + bp), 'head': rot((1, 0, 0), -a['head0'] - bp * a['head_k'])}
         for s in 'nf': R.update(self.wing(s, ph, flex, fold, sweep))
         lg = a['legs'] * np.sin(2 * np.pi * (t - 0.2))
-        for s in 'nf': R[s + 'leg'] = rot((1, 0, 0), lg)
+        for s in 'nf': R[s + 'leg'] = self.legrot(s, ph) @ rot((1, 0, 0), lg)
         return R, (0, lift, 0)
+    def legrot(self, s, ph):   # the membrane pulls the leg along with its wing (Desmodus: the wing's lower edge runs to the leg)
+        k = self.a.get('legk', 0.0)
+        return rot(self.r.ax[s], self.sg[s] * ph * k) if k else np.eye(3)
     def frames(self):
         n = self.a['N']; out = []
         for i in range(n):
@@ -69,7 +72,7 @@ def _atk_frames(self):
     for (f, ph, fx, fo, bp, fz, fy, hp, lg) in K:
         R = {'body': rot((1, 0, 0), a['pitch0'] + bp), 'head': rot((1, 0, 0), -a['head0'] + hp)}
         for s in 'nf': R.update(self.wing(s, ph, fx, fo, 0))
-        for s in 'nf': R[s + 'leg'] = rot((1, 0, 0), lg)
+        for s in 'nf': R[s + 'leg'] = self.legrot(s, ph) @ rot((1, 0, 0), lg)
         out.append(self.r.pose(R, (0, fy, fz)))
     return out
 Anim.attack = _atk_frames

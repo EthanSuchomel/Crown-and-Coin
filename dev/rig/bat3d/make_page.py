@@ -21,7 +21,7 @@ for u, c in UN.items():
     c0 = (ob[0][4], ob[0][5])
     D[u] = {'old': {t: url(Image.open(f'old_{u}_{t}.png')) for t in ('blue', 'red')}, 'nw': {t: url(Image.open(f'{PX}/{c["name"]}_{t}.png')) for t in ('blue', 'red')},
             'oldD': {'fw': ow, 'fh': oh, 'k': OLDK, 'cx': [c0[0]], 'cy': [c0[1]]},
-            'newD': {'fw': fw, 'fh': fh, 'k': OLDK * span_o / span_n, 'cx': [b[0] for b in M['body']], 'cy': [b[1] for b in M['body']]},
+            'newD': {'fw': fw, 'fh': fh, 'k': OLDK * span_o / span_n * (1.25 if u == 'bat' else 1.0), 'cx': [b[0] for b in M['body']], 'cy': [b[1] for b in M['body']]},
             'flap': c['flap'], 'lunge': c['lunge'], 'atkSteps': [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], 'shadow': 50 if u == 'bat' else 75}
     print(u, 'span old', span_o, 'new', span_n, 'k', round(OLDK * span_o / span_n, 3))
 page = open('page_bats.html').read().replace('__UNITS__', json.dumps(D))

@@ -56,8 +56,8 @@ class Rig:
             if c.get('tube'):   # outside the body's tube, on this wing's side
                 cx, cy, rx, ry, ryt, t0, t1 = c['tube']; rr = np.sqrt(((x - cx) / rx) ** 2 + ((y - cy) / np.where(y > cy, ryt, ry)) ** 2)
                 wing = ss(t0, t1, rr) * ss(0.02, 0.05, (x - cx) * np.sign(S[0] - cx)) * (1 - head)   # never the spine
-                wing *= 1 - (1 - ss(1.3, 1.5, rr)) * (1 - ss(cy - 0.04, cy, y))   # below the middle: only well clear of the body
-                wing *= ss(-0.22, -0.10, y)   # the lower membrane runs down to the leg: it stretches between the wing and the leg
+                wing *= 1 - (1 - ss(1.1, 1.25, rr)) * (1 - ss(cy - 0.04, cy, y))   # below the middle: only well clear of the body
+                wing *= ss(-0.26, -0.15, y)   # the lower membrane runs down to the leg: only its last few cm stay with the leg
             wing *= 1 - ss(*c['front_z'], z) * (1 - ss(*c['front_x'], np.abs(x))) * (1 - ss(0.13, 0.16, y))   # the chest and cheeks in front of the wing root
             # hand: beyond the line from the wrist to the last finger's tip, on the wingtip side
             Wr, T5, T2 = np.array(c['Wr'][s]), np.array(c['T5'][s]), np.array(c['T2'][s])
