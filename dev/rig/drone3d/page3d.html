@@ -1,0 +1,99 @@
+<meta charset="utf-8">
+<title>Robot Drone 3D Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+@media (prefers-color-scheme: light){:root{--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:26px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 16px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.bar .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-right:4px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button[aria-pressed="true"]{background:var(--btnOn);color:var(--btnOnInk);border-color:transparent}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.panels{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:980px){.panels{grid-template-columns:1fr 1fr}}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pan h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0;padding:10px 14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.pan h2 b{color:var(--ink)}
+.stage{position:relative;height:340px;overflow:hidden;background:#35632a}
+.stage canvas{display:block;width:100%;height:100%}
+.notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.note b{display:block;margin-bottom:4px}
+.note p{margin:0;color:var(--mute);font-size:14px}
+.frames{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.frames h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0 0 8px;color:var(--mute)}
+.frames .strip{overflow-x:auto;background:#35632a;border-radius:8px;padding:6px}
+.frames img{display:block;height:120px;max-width:none}
+@media (max-width:520px){.stage{height:250px}button{padding:8px 11px}}
+</style>
+<div class="wrap">
+  <h1>Robot Drone: 3D test</h1>
+  <p class="lead">Left: the Drone the game uses now. Right: the frames rendered from your 3D model, with its ball body smoothed (the voxel steps melted into a round shell that keeps the model's panel seams, lens ring and vents), the rotor's steps softened, and the 3D Longbow's finish. Same 12-frame layout as the game's Drone: six of the rotor turning, then the same six with the lens flaring while it strikes.</p>
+  <div class="bar" role="group" aria-label="What it does">
+    <span class="lbl">Move</span>
+    <button data-mv="hover" aria-pressed="false">Hover</button>
+    <button data-mv="across" aria-pressed="true">Fly across</button>
+    <button data-mv="strike" aria-pressed="false">Strike</button>
+  </div>
+  <div class="bar">
+    <span class="lbl">Team</span>
+    <button data-team="blue" aria-pressed="true">Blue</button>
+    <button data-team="red" aria-pressed="false">Red</button>
+    <span class="sep"></span>
+    <span class="lbl">Size</span>
+    <button data-z="1" aria-pressed="false">Game size</button>
+    <button data-z="2" aria-pressed="true">Big</button>
+    <span class="sep"></span>
+    <span class="lbl">Speed</span>
+    <button data-sp="1" aria-pressed="true">Normal</button>
+    <button data-sp="0.25" aria-pressed="false">Slow</button>
+  </div>
+  <div class="panels">
+    <section class="pan"><h2><b>Now</b>: the game's drawn Drone</h2><div class="stage"><canvas id="cOld"></canvas></div></section>
+    <section class="pan"><h2><b>New</b>: from your 3D model</h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+  </div>
+  <div class="notes">
+    <div class="note"><b>Smoothing</b><p>The ball was rebuilt from the model's own shape: a smooth round shell fitted to how far the model reaches in every direction, with the model's panel seams cut back in as even grooves, its octagonal lens ring and side vents kept, and its top cap rounded. The rotor's blades and hub keep their blocky shape with the steps softened.</p></div>
+    <div class="note"><b>Finish</b><p>The 3D Longbow's look: near-black armour with a soft light from the upper left so the ball reads as round, edges turning the Longbow's blue-grey, and the lens glowing the Robots' blue (red for the red team).</p></div>
+    <div class="note"><b>Motion</b><p>The rotor turns 30&deg; a frame (two blades, so six frames make a full look), played at the game's speed. While it strikes, the lens flares with a white-hot core in the team's colour, and the drone darts forward, as in the game.</p></div>
+  </div>
+  <div class="frames"><h2>All 12 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 12 new Drone frames in a row: six of the rotor turning, then the same six with the lens flaring"></div></div>
+</div>
+<script>
+const OLD=__OLD__, NEW=__NEW__;
+const st={mv:'across',team:'blue',z:2,sp:1};
+const load=u=>{const i=new Image();i.src=u;return i;};
+const pics={old:{},new:{}}; for(const t of ['blue','red']){pics.old[t]=load(OLD[t]);pics.new[t]=load(NEW[t]);}
+document.getElementById('strip').src=NEW.blue;
+function setP(sel,attr,val){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));}
+document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;setP('[data-mv]','mv',st.mv);});
+document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{st.team=b.dataset.team;setP('[data-team]','team',st.team);});
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{st.z=+b.dataset.z;setP('[data-z]','z',b.dataset.z);});
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sp=+b.dataset.sp;setP('[data-sp]','sp',b.dataset.sp);});
+// the game's Drone: rotor frame = floor(spin*6)%6, spin += dt/0.16 (x1.4 while flying); strikes every 2 s, lunge 0.3 s
+const PROP=0.16, RATE=2.0, LUNGE=0.3, FLY=0.9;   // FLY: body widths per second across the field
+function lungeOf(t){ return st.mv==='strike' ? (t%RATE)<LUNGE : false; }
+function frameOf(t){ const spin=t/PROP*(st.mv==='across'?1.4:1); return Math.floor(spin*6)%6 + (lungeOf(t)?6:0); }
+function draw(cv,k,D,t){
+  const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  const Bd=(st.z===2?0.30:0.13)*r.height, BH=Bd/D.ballH, W=BH/D.ratio*1, H=BH;   // same ball size for both
+  const floor=r.height*0.92, alt=r.height*(st.z===2?0.16:0.3) + Math.sin(t*2.2)*r.height*0.012;
+  let cx=r.width*(st.mv==='strike'?0.36:0.5);
+  if(st.mv==='across'){ const span=r.width+W; cx=((t*FLY*Bd)%span)-W/2; }
+  if(lungeOf(t)){ const u=(t%RATE)/LUNGE; cx+=Math.sin(u*Math.PI)*Bd*0.35; }
+  const ballBottom=floor-alt, top=ballBottom-H*D.ballBot, left=cx-W*D.cx;
+  const sw=Bd*0.55*(1-0.25*alt/r.height); g.fillStyle='rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(cx,floor,sw,sw*0.22,0,0,Math.PI*2); g.fill();
+  const img=pics[k][st.team]; if(!img.complete) return; const f=frameOf(t);
+  g.drawImage(img,f*D.fw,0,D.fw,D.fh,left,top,W,H);
+}
+let t0=performance.now(), T=0;
+function loop(now){ T+=(now-t0)/1000*st.sp; t0=now; draw(document.getElementById('cOld'),'old',OLD,T); draw(document.getElementById('cNew'),'new',NEW,T); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
