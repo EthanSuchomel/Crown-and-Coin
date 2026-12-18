@@ -1,0 +1,112 @@
+<title>Bat &amp; Desmodus 3D Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}}
+:root[data-theme="light"]{--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}
+:root[data-theme="dark"]{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:26px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 16px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.bar .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-right:4px;min-width:44px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button[aria-pressed="true"]{background:var(--btnOn);color:var(--btnOnInk);border-color:transparent}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.panels{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:980px){.panels{grid-template-columns:1fr 1fr}}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pan h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0;padding:10px 14px;color:var(--mute);display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
+.pan h2 b{color:var(--ink)}
+.stage{position:relative;height:320px;overflow:hidden;background:#35632a}
+.stage canvas{display:block;width:100%;height:100%}
+.notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.note b{display:block;margin-bottom:4px}
+.note p{margin:0;color:var(--mute);font-size:14px}
+@media (max-width:520px){.stage{height:240px}button{padding:8px 11px}}
+</style>
+<div class="wrap">
+  <h1>Bat &amp; Desmodus: 3D test</h1>
+  <p class="lead">Left: the flyer the game draws today. Right: frames rendered in Blender from your 3D model, with a skeleton and animations: a full wingbeat and an attack. Pick the unit and a move to compare.</p>
+  <div class="bar" role="group" aria-label="Unit">
+    <span class="lbl">Unit</span>
+    <button data-u="bat" aria-pressed="true">Bat</button>
+    <button data-u="gbat" aria-pressed="false">Desmodus</button>
+  </div>
+  <div class="bar" role="group" aria-label="Move">
+    <span class="lbl">Move</span>
+    <button data-a="fly" aria-pressed="true">Fly</button>
+    <button data-a="across" aria-pressed="false">Fly across</button>
+    <button data-a="attack" aria-pressed="false">Attack</button>
+  </div>
+  <div class="bar">
+    <span class="lbl">View</span>
+    <button id="slow" aria-pressed="false">Slow motion</button>
+    <button id="zoom" aria-pressed="false">Close-up</button>
+    <button id="red" aria-pressed="false">Red side</button>
+  </div>
+  <div class="panels">
+    <section class="pan"><h2><b>In the game today</b><span id="oldInfo"></span></h2><div class="stage"><canvas id="cOld"></canvas></div></section>
+    <section class="pan"><h2><b>New, from your 3D model</b><span id="newInfo"></span></h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+  </div>
+  <div class="notes">
+    <div class="note"><b>Wingbeat</b><p>Each wing turns at the shoulder along the side of the body, so the wing stays joined to it. A quick downstroke, then on the way up the hand folds back and the wingtips trail behind, like a whip. The body lifts a little on each downstroke.</p></div>
+    <div class="note"><b>Bat attack</b><p>Rears back with the wings raised, then drives forward on one hard downstroke and bites, and climbs back into its wingbeat.</p></div>
+    <div class="note"><b>Desmodus attack</b><p>Rears up with the wings high, then lunges with its claws thrown forward and its fangs bared, and pulls back up.</p></div>
+    <div class="note"><b>Speed</b><p>Played at the game's own timing: one wingbeat every 1.4 s (Bat) or 2.1 s (Desmodus); the attack lasts 0.3 s or 0.6 s. Use slow motion to see the attack frame by frame.</p></div>
+  </div>
+</div>
+<script>
+const U=__UNITS__;
+(function(){
+const $=s=>document.querySelector(s);
+let unit='bat', move='fly', slow=false, zoom=false, team='blue', last=performance.now(), clock=0, scroll=0;
+const img=src=>{ const i=new Image(); i.src=src; return i; };
+const IM={}; for(const u in U){ IM[u]={old:{blue:img(U[u].old.blue),red:img(U[u].old.red)}, nw:{blue:img(U[u].nw.blue),red:img(U[u].nw.red)}}; }
+const gcv=document.createElement('canvas'); gcv.width=gcv.height=128; { const g=gcv.getContext('2d'); g.fillStyle='#35632a'; g.fillRect(0,0,128,128);
+  let s=7; const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<260;i++){ const x=r()*128,y=r()*128,l=r(); g.fillStyle=l<.5?`rgba(0,0,0,${.06+r()*.1})`:`rgba(190,230,120,${.05+r()*.08})`; g.fillRect(x,y,1+r()*2,1+r()*3); } }
+let fitS=1;
+function fit(cv){ const r=cv.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1); fitS=Math.min(1,r.width/470); const w=Math.round(r.width*d), h=Math.round(r.height*d);
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } return d; }
+function bg(ctx,cv,off){ const p=ctx.createPattern(gcv,'repeat'); ctx.save(); ctx.translate(-off%128,0); ctx.fillStyle=p; ctx.fillRect(0,0,cv.width+128,cv.height); ctx.restore(); }
+function shadow(ctx,x,y,w){ ctx.save(); ctx.fillStyle='rgba(0,0,0,.22)'; ctx.filter='blur(5px)'; ctx.beginPath(); ctx.ellipse(x,y,w,w*0.14,0,0,7); ctx.fill(); ctx.restore(); }
+const S=()=>(zoom?1.7:1)*fitS;
+// attack: every ATK_EVERY seconds the unit lunges for lungeDur; otherwise it flies
+const ATK_EVERY=1.6;
+function state(){ const T=U[unit]; if(move!=='attack') return {atk:-1};
+  const t=clock%ATK_EVERY, L=T.lunge; return t<L?{atk:t/L}:{atk:-1}; }
+function lungeDx(q){ return q<0?0:Math.sin(q*Math.PI)*22; }
+function draw(which){
+  const T=U[unit], cv=$(which==='old'?'#cOld':'#cNew'), ctx=cv.getContext('2d'), d=fit(cv); ctx.imageSmoothingEnabled=true;
+  bg(ctx,cv,move==='across'?scroll*d*S():0);
+  const st=state(), I=IM[unit][which==='old'?'old':'nw'][team]; if(!I.complete) return;
+  const D=which==='old'?T.oldD:T.newD, FW=D.fw, FH=D.fh;
+  let f;
+  if(which==='old'){ f=Math.floor(clock/T.flap*16)%16; }
+  else if(st.atk>=0){ const S_=T.atkSteps; let k=S_.findIndex(v=>st.atk<v); if(k<0) k=S_.length; f=16+k; }
+  else f=Math.floor(clock/T.flap*16)%16;
+  const k=D.k*S()*d, W=FW*k, H=FH*k;
+  const cx=cv.width/2+lungeDx(st.atk)*d*S(), cy=cv.height*0.54;
+  shadow(ctx,cv.width/2,cv.height-34*d,T.shadow*d*S());
+  const ax=D.cx[f]??D.cx[0], ay=D.cy[f]??D.cy[0];
+  ctx.drawImage(I,f*FW,0,FW,FH,cx-ax*W,cy-ay*H,W,H);
+  $(which==='old'?'#oldInfo':'#newInfo').textContent=(which==='old'?`frame ${f+1} of 16`:(f<16?`wingbeat ${f+1} of 16`:`attack ${f-15} of 8`));
+}
+function tick(now){
+  const dt=Math.min(0.05,(now-last)/1000)*(slow?0.2:1); last=now; clock+=dt;
+  if(move==='across') scroll+=150*dt;
+  draw('old'); draw('new'); requestAnimationFrame(tick);
+}
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ move=b.dataset.a; clock=0;
+  document.querySelectorAll('[data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
+document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{ unit=b.dataset.u; clock=0;
+  document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
+const tog=(id,fn)=>{ const b=$(id); b.onclick=()=>{ const v=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',v); fn(v); }; };
+tog('#slow',v=>slow=v); tog('#zoom',v=>zoom=v); tog('#red',v=>team=v?'red':'blue');
+requestAnimationFrame(tick);
+})();
+</script>
