@@ -14,8 +14,11 @@ J = {'body': (-0.10, -0.10, -0.10), 'chest': (-0.10, -0.02, -0.08), 'head': (-0.
 for s in 'nf':
     J[s + 'up'] = LEGJ[s]['hip']; J[s + 'lo'] = LEGJ[s]['knee']; J[s + 'ft'] = LEGJ[s]['hock']
 J = {k: np.array(v, float) for k, v in J.items()}
-ORDER = ['body', 'chest', 'head', 'arms', 'nup', 'nlo', 'nft', 'fup', 'flo', 'fft']
-PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'arms': 'chest', 'nup': 'body', 'nlo': 'nup', 'nft': 'nlo', 'fup': 'body', 'flo': 'fup', 'fft': 'flo'}
+J['fua'] = ARMJ['f']['sh']; J['ffa'] = ARMJ['f']['el']; J['fhd'] = ARMJ['f']['hand']   # the far arm, so its hand can slide down the handle
+J = {k: np.array(v, float) for k, v in J.items()}
+ORDER = ['body', 'chest', 'head', 'arms', 'nup', 'nlo', 'nft', 'fup', 'flo', 'fft', 'fua', 'ffa', 'fhd']
+ARMGROUP = ['arms', 'fua', 'ffa', 'fhd']
+PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'arms': 'chest', 'nup': 'body', 'nlo': 'nup', 'nft': 'nlo', 'fup': 'body', 'flo': 'fup', 'fft': 'flo', 'fua': 'arms', 'ffa': 'fua', 'fhd': 'arms'}
 BI = {k: i for i, k in enumerate(ORDER)}
 def ss(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def seg(P, a, b):
@@ -31,18 +34,26 @@ def weights(P, col=None):
     Wt *= (1 - head[:, None]); Wt[:, BI['head']] += head
     # arms + hammer
     c, d = HANDLE; L = np.linalg.norm(d - c); u = (d - c) / L; t = (P - c) @ u; r = np.linalg.norm(P - c - t[:, None] * u, axis=1)
-    tf = ((np.array(ARMJ['f']['hand']) - c) @ u) + 0.03   # beyond the upper hand nothing else is near the handle
+    tf = ((np.array(ARMJ['f']['hand']) - c) @ u) + 0.09   # beyond the far fist nothing else is near the handle
+    shaft = grey & (r < 0.034)                              # the shaft runs on under the fists: it stays with the hammer
     hammer = np.maximum((1 - ss(0.036, 0.042, r)) * (t > -0.03) * (t < L + 0.02) * np.maximum(grey, t > tf), ss(0.235, 0.26, x) * ss(-0.2, -0.18, y) * ss(0.08, 0.1, z))
-    arm = np.zeros(n)
+    arm = np.zeros(n); far = {}
     for s in 'nf':
         A = {k: np.array(v, float) for k, v in ARMJ[s].items()}
         d1, t1 = seg(P, A['sh'], A['el']); d2, _ = seg(P, A['el'], A['hand']); dh = np.linalg.norm(P - A['hand'], axis=1)
         hand = (1 - ss(0.09, 0.095, dh)) * ss(A['hand'][2] - 0.065, A['hand'][2] - 0.06, z)   # the whole fist, but not the belly behind it
-        fore = np.maximum(1 - ss(0.075, 0.08, d2), hand)   # hard edges: the hands are fused to the belly, so a soft blend only smears it
+        fore = 1 - ss(0.075, 0.08, d2)   # hard edges: the hands are fused to the belly, so a soft blend only smears it
         upper = (1 - ss(0.09, 0.12, d1)) * ss(-0.35, 0.25, t1)   # the upper arm swings whole; the blend sits at the shoulder
-        arm = np.maximum(arm, np.maximum(fore, upper))
+        if s == 'n': arm = np.maximum(arm, np.maximum(np.maximum(fore, hand), upper))
+        else:
+            hand = hand * (1 - shaft); fore = fore * (1 - hand) * (1 - shaft)
+            far = {'fhd': hand, 'ffa': fore, 'fua': upper * (1 - np.maximum(fore, hand))}
     arm = np.maximum(arm, hammer) * (1 - head)
+    for k in far: far[k] = far[k] * (1 - head) * (1 - hammer)
     Wt *= (1 - arm[:, None]); Wt[:, BI['arms']] += arm
+    for k in ('fua', 'ffa', 'fhd'):
+        w = far[k]; Wt *= (1 - w[:, None]); Wt[:, BI[k]] += w
+    arm = np.maximum(arm, np.maximum(np.maximum(far['fua'], far['ffa']), far['fhd']))   # the legs keep clear of all of it
     # legs: nearest leg's three segments
     D = {}
     for s in 'nf':
@@ -67,12 +78,12 @@ def rot(axis, deg):
     a = np.asarray(axis, float); a = a / np.linalg.norm(a); t = np.radians(deg); K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
     return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
 def rx(d): return rot((1, 0, 0), d)
-def pose(R, root=(0, 0, 0), Rroot=None, pivot=(0, GROUND, 0)):
-    W = {}; T = {}
+def pose(R, root=(0, 0, 0), Rroot=None, pivot=(0, GROUND, 0), O=None):
+    W = {}; T = {}; O = O or {}
     for k in ORDER:
         p = PARENT[k]; Rl = R.get(k, np.eye(3))
         if p is None: W[k] = Rl; T[k] = J[k] + np.array(root, float)
-        else: W[k] = W[p] @ Rl; T[k] = T[p] + W[p] @ (J[k] - J[p])
+        else: W[k] = W[p] @ Rl; T[k] = T[p] + W[p] @ (J[k] - J[p] + O.get(k, 0))
     if Rroot is not None:
         pv = np.array(pivot, float)
         for k in ORDER: W[k] = Rroot @ W[k]; T[k] = pv + Rroot @ (T[k] - pv)
@@ -85,3 +96,15 @@ def skin(P, idx, w0, W, T):
         for k in np.unique(b):
             m = b == k; out[m] += w[m, None] * ((P[m] - Jm[k]) @ Wm[k].T + Tm[k])
     return out
+
+def armw(idx, w0):
+    """per point: weight on the arm bones (arms and the far arm) and its dominant bone"""
+    g = np.isin(idx[:, 0], [BI[k] for k in ARMGROUP]) * w0 + np.isin(idx[:, 1], [BI[k] for k in ARMGROUP]) * (1 - w0)
+    return g, np.where(w0 >= 0.5, idx[:, 0], idx[:, 1])
+def torn(L, L0, I, wa, dom):
+    """triangles to hide: badly stretched anywhere; and, where they join the fists, arms or shaft to anything else
+    (fused in the model), even a little stretched"""
+    wt = wa[I]; dm = dom[I]; arm = np.isin(dm, [BI[k] for k in ARMGROUP])
+    mixed = ((dm[:, 0] != dm[:, 1]) | (dm[:, 1] != dm[:, 2])) & arm.any(1)
+    bridge = ((wt.max(1) - wt.min(1)) > 0.5) | mixed; army = (wt.max(1) > 0.05) & ((wt.max(1) - wt.min(1)) > 0.1)
+    return ((L > 1.8 * L0) & (L - L0 > 0.02)).any(1) | (bridge & ((L > 1.3 * L0) & (L - L0 > 0.008)).any(1)) | (army & ((L > 1.35 * L0) & (L - L0 > 0.006)).any(1))

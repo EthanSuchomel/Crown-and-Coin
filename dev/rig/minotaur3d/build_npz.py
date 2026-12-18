@@ -11,11 +11,10 @@ Jm = np.array([J[k] for k in ORDER], np.float32)
 beak = int(np.argmin(np.where(P[:, 0] > 0.3, P[:, 1], 9))); I = np.load('mino_I.npy').reshape(-1, 3)   # beak = the bottom of the hammer head
 _, first = np.unique(np.sort(I, 1), axis=0, return_index=True); keep = np.zeros(len(I), bool); keep[first] = True; I = I[keep]
 def elen(X): return np.stack([np.linalg.norm(X[I[:, a]] - X[I[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1)
-L0 = elen(P); hide = []; probe = []; Rc = camrot(YAW, PITCH); lo = np.full(3, 9.0); hi = np.full(3, -9.0)
+WA, DOM = armw(idx, w0); L0 = elen(P); hide = []; probe = []; Rc = camrot(YAW, PITCH); lo = np.full(3, 9.0); hi = np.full(3, -9.0)
 for Wf, Tf in F:
-    X = skin(P, idx, w0, Wf, Tf); L = elen(X); wa = np.where(idx[:, 0] == BI['arms'], w0, 0) + np.where(idx[:, 1] == BI['arms'], 1 - w0, 0); wt = wa[I]
-    bridge = (wt.max(1) - wt.min(1)) > 0.5; army = (wt.max(1) > 0.05) & ((wt.max(1) - wt.min(1)) > 0.1)   # triangles joining the fists and shaft to the body (fused in the model)
-    hide.append(np.packbits(((L > 1.8 * L0) & (L - L0 > 0.02)).any(1) | (bridge & ((L > 1.3 * L0) & (L - L0 > 0.008)).any(1)) | (army & ((L > 1.35 * L0) & (L - L0 > 0.006)).any(1))))
+    X = skin(P, idx, w0, Wf, Tf); L = elen(X)
+    hide.append(np.packbits(torn(L, L0, I, WA, DOM)))
     C = X[::5] @ Rc.T; lo = np.minimum(lo, C.min(0)); hi = np.maximum(hi, C.max(0))
     probe.append([[0, GROUND, 0], [0, GROUND, WALK['stride']], [0, GROUND, WALK['stride']], list(X[beak])])
 print('torn faces per frame', [int(np.unpackbits(h)[:len(I)].sum()) for h in hide])

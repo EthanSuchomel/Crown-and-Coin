@@ -10,7 +10,19 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'; os.makedirs(OUT, exist_ok=Tru
 K = 2; OUTLINE = (10, 10, 6)
 exec(open(os.environ.get('POSTLIB', '/home/claude/crown-and-coin/dev/rig/tank3d/tank_post_lib.py')).read())
 PROBE = json.load(open(RD + V + 'probes.json'))       # per frame: [ground 0, ground +walk stride, (same), the bottom of the hammer head]
-RAW = {t: [np.array(Image.open(R.format(t=t) % i).convert('RGBA')) for i in range(N)] for t in ('blue', 'red')}
+import cv2
+def fill_holes(a):
+    """see-through gaps inside the body (where the model's fused hands pulled away and nothing was modelled behind
+    them) are filled from the colours around them; the real background, joined to the image edge, is left alone"""
+    op = (a[..., 3] > 0).astype(np.uint8); ff = 1 - op; h, w = op.shape; mask = np.zeros((h + 2, w + 2), np.uint8)
+    out = ff.copy(); cv2.floodFill(out, mask, (0, 0), 2); holes = (out == 1)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(holes.astype(np.uint8)); keep = np.zeros_like(holes)
+    for k in range(1, n):
+        if st[k, cv2.CC_STAT_AREA] <= 4000: keep |= lab == k
+    if not keep.any(): return a
+    rgb = cv2.inpaint(np.ascontiguousarray(a[..., :3]), keep.astype(np.uint8), 4, cv2.INPAINT_TELEA)
+    a = a.copy(); a[keep, :3] = rgb[keep]; a[keep, 3] = 255; return a
+RAW = {t: [fill_holes(np.array(Image.open(R.format(t=t) % i).convert('RGBA'))) for i in range(N)] for t in ('blue', 'red')}
 H, W = RAW['blue'][0].shape[:2]; al = np.zeros((H, W), bool)
 for t in RAW:
     for a in RAW[t]: al |= a[..., 3] > 0
