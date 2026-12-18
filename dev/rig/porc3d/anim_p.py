@@ -80,7 +80,7 @@ def body_frame(pitch=0.0, roll=0.0, yaw=0.0, dz=0.0, dy=0.0, about=None):
     Rb = ry(yaw) @ rz(roll) @ up(pitch); c = HIPS if about is None else np.asarray(about, float)
     Tb = c + Rb @ (J['body'] - c) + np.array([0, dy, dz]); return Rb, Tb
 def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None, slides=None, straight=tuple(LEGS),
-          head=0, head_yaw=0, head_roll=0, quills=(0.0, 0.0, 0.0, 0.0), chest=0.0):
+          head=0, head_yaw=0, head_roll=0, quills=(0.0, 0.0, 0.0, 0.0), chest=0.0, tips=0.0):
     XCHEST[0] = chest
     Rb, Tb = body_frame(pitch, roll, yaw, dz, dy)
     feet = feet or {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}
@@ -90,6 +90,7 @@ def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None,
     # (+) or back (-), each quill by its height above the fan's root, so the low quills by the ground hardly move
     lift, puff, sway, lean = (tuple(quills) + (0.0,))[:4]
     R['quills'] = ry(sway) @ up(-lift) @ np.array([[1, 0, 0], [0, 1, 0], [0, lean, 1]]) @ np.diag([1 + 0.35 * puff, 1 + puff, 1 + 0.3 * puff])
+    R['tips'] = up(-tips)   # + = the quill tips jerk forward (degrees about a pivot 1 m below: ~2 cm per degree)
     W, T = pose(R, root=(0, 0, 0)); d = Tb - T['body']
     for k in T: T[k] = T[k] + d
     return W, T
@@ -172,13 +173,13 @@ def shoot(P, idx, w0):
     # quill shot: it hunches and bristles (the fan puffs up and rises), draws back, then snaps forward and flicks the fan
     # (the quill flies), and settles
     # q = (lift, puff, sway, lean): the fan bristles and leans back as it winds up, then whips forward on the shot
-    K = [dict(pitch=-1.0, dy=-0.004, dz=-0.006, head=-4, q=(0, 0.08, 0, -0.08)),      # 17 hunch, quills rising
-         dict(pitch=-1.5, dy=-0.007, dz=-0.014, head=-7, q=(0, 0.18, 0, -0.16)),      # 18 fully bristled, leaning back
-         dict(pitch=-0.5, dy=-0.004, dz=-0.004, head=-4, q=(0, 0.16, 0, -0.04)),      # 19 the whip starts
-         dict(pitch=1.0, dy=0.002, dz=0.014, head=2, q=(0, 0.10, 0, 0.20)),           # 20 SHOT: snaps forward, fan whips over
-         dict(pitch=0.6, dy=0.001, dz=0.008, head=1, q=(0, 0.05, 0, 0.09)),           # 21 follow-through
-         dict(pitch=0.1, dy=0.0, dz=0.002, head=0, q=(0, 0.01, 0, -0.01))]            # 22 settle
-    return [frame(P, idx, w0, pitch=k['pitch'], dy=k['dy'], dz=k['dz'], head=k['head'], quills=k['q']) for k in K]
+    K = [dict(pitch=-1.0, dy=-0.004, dz=-0.006, head=-4, q=(0, 0.08, 0, -0.08), tips=-0.5),   # 17 hunch, quills rising
+         dict(pitch=-1.5, dy=-0.007, dz=-0.014, head=-7, q=(0, 0.18, 0, -0.16), tips=-1.2),   # 18 fully bristled, leaning back
+         dict(pitch=-0.5, dy=-0.004, dz=-0.004, head=-4, q=(0, 0.16, 0, -0.04), tips=-1.8),   # 19 the whip starts: tips lag
+         dict(pitch=1.0, dy=0.002, dz=0.014, head=2, q=(0, 0.10, 0, 0.20), tips=3.2),         # 20 SHOT: every tip jerks forward
+         dict(pitch=0.6, dy=0.001, dz=0.008, head=1, q=(0, 0.05, 0, 0.09), tips=-0.8),        # 21 the tips spring back past
+         dict(pitch=0.1, dy=0.0, dz=0.002, head=0, q=(0, 0.01, 0, -0.01), tips=0.3)]          # 22 settle
+    return [frame(P, idx, w0, pitch=k['pitch'], dy=k['dy'], dz=k['dz'], head=k['head'], quills=k['q'], tips=k['tips']) for k in K]
 def frames(P=None, idx=None, w0=None):
     F = [stand(P, idx, w0)]
     for i in range(RUN_N): F.append(cycle(P, idx, w0, i / RUN_N, WALK))

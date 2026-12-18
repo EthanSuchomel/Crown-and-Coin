@@ -6,16 +6,18 @@
 import numpy as np
 GROUND = -0.375
 J = {
-    'body': (0.0, -0.19, 0.0), 'chest': (0.0, -0.17, 0.10), 'head': (0.0, -0.24, 0.33), 'quills': (0.0, -0.13, -0.02),
+    'body': (0.0, -0.19, 0.0), 'chest': (0.0, -0.17, 0.10), 'head': (0.0, -0.24, 0.33), 'quills': (0.0, -0.13, -0.02), 'tips': (0.0, -1.20, -0.55),
     'nHup': (-0.100, -0.225, -0.080), 'nHlo': (-0.110, -0.300, -0.105), 'nHft': (-0.115, -0.345, -0.110),
     'fHup': (0.100, -0.225, -0.060), 'fHlo': (0.110, -0.300, -0.050), 'fHft': (0.115, -0.345, -0.030),
     'nFup': (-0.085, -0.205, 0.220), 'nFlo': (-0.085, -0.290, 0.240), 'nFft': (-0.085, -0.345, 0.255),
     'fFup': (0.085, -0.205, 0.200), 'fFlo': (0.085, -0.290, 0.195), 'fFft': (0.090, -0.345, 0.195),
 }
 J = {k: np.array(v, float) for k, v in J.items()}
-PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'quills': 'body'}
+PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'quills': 'body', 'tips': 'quills'}
+# tips: the outer part of each quill on the fan. Its pivot sits far below and behind, so a small turn shifts the tips forward (higher
+# ones a little more): on the shot every quill tip jerks forward and the quills flex like a whip
 for L in ('nH', 'fH', 'nF', 'fF'): PARENT.update({L + 'up': 'chest' if L[1] == 'F' else 'body', L + 'lo': L + 'up', L + 'ft': L + 'lo'})
-ORDER = ['body', 'chest', 'head', 'quills'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
+ORDER = ['body', 'chest', 'head', 'quills', 'tips'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
 BI = {k: i for i, k in enumerate(ORDER)}
 LEGS = ('nH', 'fH', 'nF', 'fF')
 THIGH = {   # side-view ellipse of each haunch / upper arm (z, y centre, radii) and where it fades into the body (y)
@@ -36,7 +38,8 @@ def weights(P, col=None):
     q = ss(0.97, 1.30, core(P)) * (1 - head) * low   # the fan (incl. the low quills trailing behind the rump)
     qf = q * ss(0.04, 0.28, z)          # the shoulder quills, toward the neck, ride the chest: the fan's motion fades out
     q = q - qf
-    Wt *= (1 - (q + qf)[:, None]); Wt[:, BI['quills']] += q; Wt[:, BI['chest']] += qf
+    tp = q * ss(1.15, 2.0, core(P))     # how far out along its quill a point is: the tips flex, the roots stay with the fan
+    Wt *= (1 - (q + qf)[:, None]); Wt[:, BI['quills']] += q - tp; Wt[:, BI['tips']] += tp; Wt[:, BI['chest']] += qf
     def leg_d(L):
         a, b_, c_ = J[L + 'up'], J[L + 'lo'], J[L + 'ft']; g = c_.copy(); g[1] = GROUND
         d1, _ = seg_d(P, a, b_); d2, _ = seg_d(P, b_, c_); d3, _ = seg_d(P, c_, g)
