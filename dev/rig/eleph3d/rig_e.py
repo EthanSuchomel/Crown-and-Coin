@@ -2,21 +2,29 @@
 # z forward (tusk tips +0.5). Joints measured from slices of the model (2026-12-17). Linear-blend skin with at most two
 # bones per point: each leg is solid from foot to the bottom of the body and turns at its knee/ankle with a short blend
 # (pillar legs), its top fading into the body under the armour skirt; the head (with tusks, horn, ears) turns at the
-# neck; the trunk bends in three pieces; the tail swings at the rump.
+# neck; the trunk bends in TN = 8 short pieces with overlapping blends, so a curl is a smooth arc (Ethan: the War Trumpet
+# trunk looked blocky with three pieces); the tail swings at the rump.
 import numpy as np
 GROUND = -0.357
 J = {   # pivots
     'body': (0.0, 0.0, -0.10), 'head': (0.0, 0.10, 0.17), 'tail': (0.0, 0.03, -0.44),
-    'trunk1': (0.0, -0.045, 0.318), 'trunk2': (0.0, -0.14, 0.31), 'trunk3': (0.0, -0.235, 0.30),
     'nHup': (-0.070, 0.0, -0.27), 'nHlo': (-0.108, -0.175, -0.307), 'nHft': (-0.125, -0.300, -0.330),
     'fHup': (0.070, 0.0, -0.28), 'fHlo': (0.107, -0.175, -0.297), 'fHft': (0.119, -0.300, -0.285),
     'nFup': (-0.088, 0.03, 0.05), 'nFlo': (-0.104, -0.175, 0.062), 'nFft': (-0.118, -0.300, 0.071),
     'fFup': (0.087, 0.03, 0.05), 'fFlo': (0.108, -0.175, 0.063), 'fFft': (0.118, -0.300, 0.067),
 }
+# trunk pivots: TN joints evenly down the hanging trunk from its base (y -0.045), on its measured centreline
+TN, T_Y0, T_SP = 8, -0.045, 0.034
+_cy = [-0.335, -0.305, -0.275, -0.245, -0.215, -0.185, -0.155, -0.125, -0.095, -0.065, -0.035]
+_cz = [0.337, 0.331, 0.309, 0.301, 0.304, 0.309, 0.312, 0.317, 0.319, 0.325, 0.321]
+TRUNK = ['trunk%d' % (i + 1) for i in range(TN)]
+for i, k in enumerate(TRUNK):
+    _y = T_Y0 - i * T_SP; J[k] = (0.0, _y, float(np.interp(_y, _cy, _cz)))
 J = {k: np.array(v, float) for k, v in J.items()}
-PARENT = {'body': None, 'head': 'body', 'trunk1': 'head', 'trunk2': 'trunk1', 'trunk3': 'trunk2', 'tail': 'body'}
+PARENT = {'body': None, 'head': 'body', 'tail': 'body'}
+for i, k in enumerate(TRUNK): PARENT[k] = 'head' if i == 0 else TRUNK[i - 1]
 for L in ('nH', 'fH', 'nF', 'fF'): PARENT.update({L + 'up': 'body', L + 'lo': L + 'up', L + 'ft': L + 'lo'})
-ORDER = ['body', 'head', 'trunk1', 'trunk2', 'trunk3', 'tail'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
+ORDER = ['body', 'head'] + TRUNK + ['tail'] + [L + p for L in ('nH', 'fH', 'nF', 'fF') for p in ('up', 'lo', 'ft')]
 BI = {k: i for i, k in enumerate(ORDER)}
 LEGS = ('nH', 'fH', 'nF', 'fF')
 THIGH = {   # side-view ellipse of each thigh / upper front leg (z, y centre, radii) and where it fades into the body (y)
@@ -32,13 +40,15 @@ def weights(P, col):
     # head: everything in front of the neck (blend z 0.15..0.19), but not the front legs
     head = ss(0.15, 0.19, z)
     Wt[:, BI['body']] = 1 - head; Wt[:, BI['head']] = head
-    # trunk: the hanging tube under the head (between the tusks), three pieces blending at y -0.09 and -0.19
+    # trunk: the hanging tube under the head (between the tusks), TN pieces; each point shares its two nearest pieces,
+    # blending over a whole piece's length centred on each joint (smooth curls)
     trunk = (np.abs(x) < 0.042) & (z > 0.25) & (y < -0.02) & ~tusk
-    t1 = ss(-0.03, -0.06, y)          # 0 near the head base, 1 below
-    t2 = ss(-0.12, -0.15, y); t3 = ss(-0.215, -0.245, y)
-    w_head = 1 - t1; w1 = t1 * (1 - t2); w2 = t2 * (1 - t3); w3 = t3
+    sj = (T_Y0 - y) / T_SP                                   # 0 at the first joint, 1 at the next, ...
     Wt[trunk] = 0
-    for b, w in (('head', w_head), ('trunk1', w1), ('trunk2', w2), ('trunk3', w3)): Wt[trunk, BI[b]] = w[trunk]
+    Wt[trunk, BI['head']] = (1 - ss(-0.5, 0.5, sj))[trunk]
+    for b, k in enumerate(TRUNK):
+        w = ss(b - 0.5, b + 0.5, sj) * (1 - ss(b + 0.5, b + 1.5, sj) if b < TN - 1 else 1.0)
+        Wt[trunk, BI[k]] = w[trunk]
     # tail
     tail = (1 - ss(0.04, 0.055, np.abs(x))) * (1 - ss(0.05, 0.07, y))
     tw = ss(-0.425, -0.455, z) * tail

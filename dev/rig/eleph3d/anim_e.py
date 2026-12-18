@@ -60,12 +60,22 @@ HIPS = np.array([0.0, 0.0, -0.275])
 def body_frame(pitch=0.0, roll=0.0, yaw=0.0, dz=0.0, dy=0.0, about=None):
     Rb = ry(yaw) @ rz(roll) @ up(pitch); c = HIPS if about is None else np.asarray(about, float)
     Tb = c + Rb @ (J['body'] - c) + np.array([0, dy, dz]); return Rb, Tb   # turns about the hips, so the hind legs stay put
+def trunk_rot(trunk, side=(0, 0, 0)):
+    """the poses give a curl for the trunk's top, middle and bottom third (deg); it is spread over the TN joints as a smoothly
+    varying bend per joint (the same total), so the trunk curls in an arc instead of three kinks"""
+    k = np.array([0.0, (TN - 1) / 2, TN - 1.0])                # where each third's bend density sits
+    per = (TN) / 3.0
+    R = {}
+    for i, name in enumerate(TRUNK):
+        a = np.interp(i, k, np.asarray(trunk, float) / per); s_ = np.interp(i, k, np.asarray(side, float) / per)
+        R[name] = rz(s_) @ up(a)
+    return R
 def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None, slides=None, head=0, head_yaw=0, trunk=(0, 0, 0), trunk_side=(0, 0, 0), tail=(0, 0)):
     Rb, Tb = body_frame(pitch, roll, yaw, dz, dy)
     feet = feet or {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}
     R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch, slides))
     R['head'] = ry(head_yaw) @ up(head)
-    R['trunk1'] = rz(trunk_side[0]) @ up(trunk[0]); R['trunk2'] = rz(trunk_side[1]) @ up(trunk[1]); R['trunk3'] = rz(trunk_side[2]) @ up(trunk[2])
+    R.update(trunk_rot(trunk, trunk_side))
     R['tail'] = ry(tail[1]) @ up(tail[0])
     W, T = pose(R, root=(0, 0, 0))
     # pose() starts the body at J['body']; move it to Tb
@@ -214,11 +224,12 @@ def toss(P, idx, w0):
 def trumpet(P, idx, w0):
     # War Trumpet (the Mammals' special move): head thrown back, trunk swung up and curled over, tusks raised, tail out;
     # the drawn one's trumpet pose. 29 raising, 30 rising, 31 TRUMPET, 32 trunk tip flicks, 33 lowering
-    K = [dict(pitch=1.5, head=14, trunk=(34, 18, 10), tail=(10, 0)),
-         dict(pitch=3.5, head=34, trunk=(58, 32, 20), tail=(20, 0)),
-         dict(pitch=5.0, head=50, trunk=(70, 44, 32), tail=(28, 0)),
-         dict(pitch=5.0, head=51, trunk=(72, 50, 44), tail=(30, 4)),
-         dict(pitch=2.0, head=18, trunk=(36, 16, 8), tail=(12, 0))]
+    # trunk (top, middle, bottom third): the base swings it up, the tip curls back tighter (the drawn pose)
+    K = [dict(pitch=1.5, head=14, trunk=(38, 12, 12), tail=(10, 0)),
+         dict(pitch=3.5, head=34, trunk=(74, 22, 30), tail=(20, 0)),
+         dict(pitch=5.0, head=50, trunk=(98, 26, 56), tail=(28, 0)),
+         dict(pitch=5.0, head=51, trunk=(100, 30, 72), tail=(30, 4)),
+         dict(pitch=2.0, head=18, trunk=(32, 14, 12), tail=(12, 0))]
     return [frame(P, idx, w0, pitch=k['pitch'], head=k['head'], trunk=k['trunk'], tail=k['tail']) for k in K]
 TRUMPET_N = 5
 def frames(P=None, idx=None, w0=None):
