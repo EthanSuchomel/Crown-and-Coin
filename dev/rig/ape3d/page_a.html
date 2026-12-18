@@ -1,0 +1,118 @@
+<meta charset="utf-8">
+<title>Gorilla 3D Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#10140f;--panel:#1a2119;--ink:#efe9d8;--mute:#a9b19c;--line:#2f3a2c;--gold:#e8c46a;--btn:#263024;--btnOn:#e8c46a;--btnOnInk:#1a1608}
+@media (prefers-color-scheme: light){:root{--bg:#f3efe4;--panel:#fffdf6;--ink:#1f2419;--mute:#5d6655;--line:#d9d2bf;--gold:#9a6b12;--btn:#ece6d6;--btnOn:#2f4a22;--btnOnInk:#fff}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:26px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 16px;max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.bar .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-right:4px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button[aria-pressed="true"]{background:var(--btnOn);color:var(--btnOnInk);border-color:transparent}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.panels{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:980px){.panels{grid-template-columns:1fr 1fr}}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pan h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0;padding:10px 14px;color:var(--mute);border-bottom:1px solid var(--line)}
+.pan h2 b{color:var(--ink)}
+.stage{position:relative;height:340px;overflow:hidden;background:#35632a}
+.stage canvas{display:block;width:100%;height:100%}
+.notes{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.note b{display:block;margin-bottom:4px}
+.note p{margin:0;color:var(--mute);font-size:14px}
+.frames{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.frames h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;margin:0 0 8px;color:var(--mute)}
+.frames .strip{overflow-x:auto;background:#35632a;border-radius:8px;padding:6px}
+.frames img{display:block;height:120px;max-width:none}
+@media (max-width:520px){.stage{height:250px}button{padding:8px 11px}}
+</style>
+<div class="wrap">
+  <h1>Gorilla: 3D test</h1>
+  <p class="lead">Left: the Gorilla the game uses now. Right: the frames rendered from your 3D model, 23 in all: standing, a 16-step knuckle walk and a ground pound. Its green armour cloth is turned into the team colour (the drawn one's blue, or red).</p>
+  <div class="bar" role="group" aria-label="What it does">
+    <span class="lbl">Move</span>
+    <button data-mv="stand" aria-pressed="false">Stand</button>
+    <button data-mv="walk" aria-pressed="false">Walk</button>
+    <button data-mv="across" aria-pressed="true">Walk across</button>
+    <button data-mv="smash" aria-pressed="false">Ground pound</button>
+  </div>
+  <div class="bar">
+    <span class="lbl">Team</span>
+    <button data-team="blue" aria-pressed="true">Blue</button>
+    <button data-team="red" aria-pressed="false">Red</button>
+    <span class="sep"></span>
+    <span class="lbl">Size</span>
+    <button data-z="1" aria-pressed="false">Game size</button>
+    <button data-z="2" aria-pressed="true">Big</button>
+    <span class="sep"></span>
+    <span class="lbl">Speed</span>
+    <button data-sp="1" aria-pressed="true">Normal</button>
+    <button data-sp="0.25" aria-pressed="false">Slow</button>
+  </div>
+  <div class="panels">
+    <section class="pan"><h2><b>Now</b>: the game's drawn Gorilla</h2><div class="stage"><canvas id="cOld"></canvas></div></section>
+    <section class="pan"><h2><b>New</b>: from your 3D model</h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+  </div>
+  <div class="notes">
+    <div class="note"><b>Rig</b><p>Bones placed from slices of the model: long arms (shoulder, elbow, wrist, fist), short legs (hip, knee, ankle) with long feet, a mid-back joint carrying the arms and head, and the head. The elbows bend back and the knees forward, like a real gorilla's.</p></div>
+    <div class="note"><b>Walk</b><p>A knuckle walk: a leg, then the arm on its side. The arms stay straight while their fists are planted, a little ahead of the shoulders, and carry the front of the body; the short legs stay bent and the knees take the motion. Every hand and foot lands and lifts the same distance from its shoulder or hip, and the shoulders roll and sway from side to side.</p></div>
+    <div class="note"><b>Ground pound</b><p>One attack a second. The new one rocks back on its legs and lifts both fists in front of its chest, then drops forward and slams both fists into the ground in front of it (the hit, at the same moment the game strikes), its weight coming down on them, and settles back onto its knuckles. The drawn one has no attack pictures, so the game lunges the whole picture forward.</p></div>
+  </div>
+  <div class="frames"><h2>All 23 new frames (blue)</h2><div class="strip"><img id="strip" alt="The 23 new Gorilla frames in a row: standing, sixteen walking and the ground pound"></div></div>
+</div>
+<script>
+const OLD=__OLD__, NEW=__NEW__;
+const st={mv:'across',team:'blue',z:2,sp:1};
+const load=u=>{const i=new Image();i.src=u;return i;};
+const pics={old:{},new:{}}; for(const t of ['blue','red']){pics.old[t]=load(OLD[t]);pics.new[t]=load(NEW[t]);}
+document.getElementById('strip').src=NEW.blue;
+function setP(sel,attr,val){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));}
+document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;setP('[data-mv]','mv',st.mv);});
+document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{st.team=b.dataset.team;setP('[data-team]','team',st.team);});
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{st.z=+b.dataset.z;setP('[data-z]','z',b.dataset.z);});
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sp=+b.dataset.sp;setP('[data-sp]','sp',b.dataset.sp);});
+// the game's Gorilla: speed 5.67 field units/s over w 4.6 (1.23 body widths/s); one attack a second, lunge 0.32 s with
+// the hit at 0.14 s; the drawn one's frames run on time (one walk cycle every 0.6 s) and it lunges 0.007 of the field
+const WALK=5.67/4.6, RATE=1.0, LUNGE=0.32, STRIKE=0.14, STEPS=[0.12,0.25,0.38,0.55,0.75], LFWD=0.007/(4.6/100);
+function frameOf(D,t,W,k){
+  if(st.mv==='stand') return 0;
+  if(st.mv==='walk'||st.mv==='across'){
+    if(k==='old') return 1+Math.floor(t/0.6*D.runN)%D.runN;   // the drawn one: on time, as in the game
+    const odo=t*WALK*D.bodyW; return 1+Math.floor(odo/(D.strideFrac*W)*D.runN)%D.runN; }
+  if(k==='old') return 0;
+  const q=(t%RATE)/LUNGE; if(q>=1) return 0;
+  let i=STEPS.findIndex(v=>q<v); if(i<0) i=STEPS.length; return D.atk+i;
+}
+function dust(g,x,y,W,a){   // a puff of dust where the fists land (a = seconds since the hit)
+  if(a<0||a>0.45) return; const p=a/0.45;
+  for(let i=0;i<7;i++){ const ang=Math.PI*(0.1+0.8*i/6), r=W*(0.05+0.22*p);
+    g.save(); g.globalAlpha=0.55*(1-p); g.fillStyle='#b9a37c';
+    g.beginPath(); g.ellipse(x+Math.cos(ang)*r*(i%2?1:-1)*0.9, y-Math.sin(ang)*r*0.35, W*0.035*(1+p), W*0.022*(1+p),0,0,Math.PI*2); g.fill(); g.restore(); }
+}
+function draw(cv,k,D,t){
+  const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  const Hd=(st.z===2?0.5:0.22)*r.height, H=Hd/D.bodyH, W=H/D.ratio;   // same standing height for both
+  const BW=W*D.bodyWfrac; let cx=r.width*0.45;
+  if(st.mv==='across'){ const span=r.width+W; cx=((t*WALK*BW)%span)-W/2+W*0.25; }
+  if(st.mv==='smash'&&k==='old'){ const q=(t%RATE)/LUNGE; if(q<1) cx+=Math.sin(Math.PI*q)*W*LFWD; }
+  // the ground under the middle of the body sits on the floor line; the 3D one is seen from a little above, so its near
+  // feet reach below that line and its far feet stand above it: the shadow spans both
+  const floor=r.height*0.86, left=cx-W*D.cx, top=floor-H*D.ground;
+  const sy=Math.max(H*0.05,(D.foot-D.ground)*H*1.25);
+  g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor+sy*0.2,BW*0.48,sy,0,0,Math.PI*2); g.fill();
+  const img=pics[k][st.team]; if(!img.complete) return;
+  const f=frameOf({...D,bodyW:BW},t,W,k);
+  g.drawImage(img,f*D.fw,0,D.fw,D.fh,left,top,W,H);
+  if(st.mv==='smash'&&k==='new') dust(g,left+W*D.hitAt[0],top+H*D.hitAt[1],W,(t%RATE)-STRIKE);
+}
+let t0=performance.now(), T=0;
+function loop(now){ T+=(now-t0)/1000*st.sp; t0=now; draw(document.getElementById('cOld'),'old',OLD,T); draw(document.getElementById('cNew'),'new',NEW,T); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
