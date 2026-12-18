@@ -12,12 +12,14 @@
 import numpy as np
 from rig_e import *
 STRIDE, RUN_N = 0.34, 16                                # body travel per walk cycle; frames per cycle
-DUTY = {L: 0.72 for L in ('nH', 'fH', 'nF', 'fF')}       # v4: the same for all four legs (Ethan: same strides)
+DUTY = {L: 0.5 for L in ('nH', 'fH', 'nF', 'fF')}        # v9: half on the ground, half swinging: a lifted foot moves forward
+# exactly as fast as a planted one moves back (Ethan: "make sure all the legs are moving the same speed"; at 0.72 the
+# swing was 5x faster and the back leg 'skipped' forward)
 OFF = {'nH': 0.0, 'nF': 0.25, 'fH': 0.5, 'fF': 0.75}     # lateral sequence: near hind, near front, far hind, far front
 LIFT = {'nH': 0.040, 'fH': 0.040, 'nF': 0.050, 'fF': 0.050}
-CURL = {'nH': 18.0, 'fH': 18.0, 'nF': 22.0, 'fF': 22.0}  # v4: only a small foot tip in the swing (the drawn one's pillar legs)
+CURL = {'nH': 8.0, 'fH': 8.0, 'nF': 10.0, 'fF': 10.0}  # v4: only a small foot tip in the swing (the drawn one's pillar legs)
 ROLL, HEEL = 14.0, -6.0                                  # toe-off roll; heel-first landing (toes up)
-KICK, BEND, HIPUP = 8.0, 0.0045, 0.010                   # swing: extra kick back (deg), leg shortening, hip lift (mid-swing)
+KICK, BEND, HIPUP = 0.0, 0.008, 0.008                    # swing: no kick back (v9), leg shortening, hip lift (mid-swing)
 # v4: planted legs are kept straight (as modelled); the body rises and dips over them (solved per frame, then smoothed)
 # and what is left is taken up by the hip/shoulder sliding a little (an elephant's shoulder blade does this)
 SOLE = {'nH': 0.057, 'fH': 0.056, 'nF': 0.048, 'fF': 0.048}   # ankle to sole, heel/toe from the ankle (measured)
@@ -54,12 +56,17 @@ def straight_slide(L, Rb, Tb, target):
     Rp, Tp, Jp, _ = leg_parent(L, Rb, Tb)
     H = Tp + Rp @ (J[L + 'up'] - Jp); t = Rp.T @ (np.asarray(target, float) - H); r = leg_len(L) - 2e-5
     return t[1] + np.sqrt(max(r * r - t[2] * t[2], 0.0))
-def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0, slide=0.0):
-    """rotations (up, lo, ft) about x for leg L so its ankle reaches `target` (world), body at (Rb, Tb), hip slid by `slide`"""
+def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0, slide=0.0, straight=False):
+    """rotations (up, lo, ft) about x for leg L so its ankle reaches `target` (world), body at (Rb, Tb).
+    v9: the hip no longer slides against the body (that sheared the thigh armour by up to 2 cm, Ethan: "weird stretch on
+    the back leg with the armor"); instead the leg is a touch longer or shorter (`slide` = how much shorter; `straight`
+    = exactly as long as the hip-ankle distance), the change spread along the leg"""
     Rp, Tp, Jp, pc = leg_parent(L, Rb, Tb); pitch = pitch + pc
-    H = Tp + Rp @ (J[L + 'up'] - Jp + np.array([0, slide, 0]))
+    H = Tp + Rp @ (J[L + 'up'] - Jp)
     t = Rp.T @ (np.asarray(target, float) - H)                     # in the frame the leg hangs from
-    S = SC(L); v1 = S @ (J[L + 'lo'] - J[L + 'up']); v2 = S @ (J[L + 'ft'] - J[L + 'lo'])     # the stretched leg
+    r0 = leg_len(L); m = (np.hypot(t[1], t[2]) + 1e-5) / r0 if straight else (r0 - slide) / r0
+    LEG_M[L] = m
+    S = SC(L) @ np.diag([1.0, m, 1.0]); v1 = S @ (J[L + 'lo'] - J[L + 'up']); v2 = S @ (J[L + 'ft'] - J[L + 'lo'])     # the stretched leg
     l1, l2 = np.hypot(v1[1], v1[2]), np.hypot(v2[1], v2[2])
     ty, tz = t[1], t[2]; D = min(np.hypot(ty, tz), l1 + l2 - 1e-6); D = max(D, abs(l1 - l2) + 1e-6)
     a_t = np.arctan2(tz, -ty)                                       # angle of the target from straight down (+ = forward)
@@ -77,10 +84,11 @@ def leg_ik(L, Rb, Tb, target, fold=0.0, pitch=0.0, slide=0.0):
     Rlo = rx(-A2)
     return {L + 'up': rx(-A1) @ S, L + 'lo': Rlo, L + 'ft': Rlo.T @ np.linalg.inv(S) @ Rlo @ rx(A1 + A2 + pitch) @ rx(fold)}, (A1, A2)
 MISS = []
-def legset(Rb, Tb, feet, folds=None, pitch=0.0, slides=None):
+LEG_M = {}
+def legset(Rb, Tb, feet, folds=None, pitch=0.0, slides=None, straight=()):
     R = {}
     for L in LEGS:
-        r, _ = leg_ik(L, Rb, Tb, feet[L], (folds or {}).get(L, 0.0), pitch, (slides or {}).get(L, 0.0)); R.update(r)
+        r, _ = leg_ik(L, Rb, Tb, feet[L], (folds or {}).get(L, 0.0), pitch, (slides or {}).get(L, 0.0), L in straight); R.update(r)
     return R
 HIPS = np.array([0.0, 0.0, -0.275])
 def body_frame(pitch=0.0, roll=0.0, yaw=0.0, dz=0.0, dy=0.0, about=None):
@@ -97,10 +105,10 @@ def trunk_rot(trunk, side=(0, 0, 0)):
         a = np.interp(i, k, np.asarray(trunk, float) / per); s_ = np.interp(i, k, np.asarray(side, float) / per)
         R[name] = rz(s_) @ up(a)
     return R
-def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None, slides=None, head=0, head_yaw=0, trunk=(0, 0, 0), trunk_side=(0, 0, 0), tail=(0, 0)):
+def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None, slides=None, straight=(), head=0, head_yaw=0, trunk=(0, 0, 0), trunk_side=(0, 0, 0), tail=(0, 0)):
     Rb, Tb = body_frame(pitch, roll, yaw, dz, dy)
     feet = feet or {L: np.array([REST_ANK[L][0], REST_ANK[L][1], STAND_Z[L]]) for L in LEGS}
-    R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch + ST_PITCH, slides))
+    R = {'body': Rb}; R.update(legset(Rb, Tb, feet, folds, pitch + ST_PITCH, slides, straight))
     R['chest'] = up(CHEST); R['head'] = ry(head_yaw) @ up(head - CHEST)          # the head keeps its modelled angle
     R.update(trunk_rot(trunk, trunk_side))
     R['tail'] = ry(tail[1]) @ up(tail[0])
@@ -108,9 +116,6 @@ def frame(P, idx, w0, pitch=0, roll=0, yaw=0, dz=0, dy=0, feet=None, folds=None,
     # pose() starts the body at J['body']; move it to Tb
     d = Tb - T['body']
     for k in T: T[k] = T[k] + d
-    for L, sl in (slides or {}).items():                 # the leg's three bones move with its sliding hip
-        Rp = leg_parent(L, Rb, Tb)[0]
-        for b in ('up', 'lo', 'ft'): T[L + b] = T[L + b] + Rp @ np.array([0, sl, 0])
     return W, T
 # ---------------- the frames ----------------
 def ease(t): t = min(max(t, 0.0), 1.0); return t * t * (3 - 2 * t)
@@ -184,38 +189,38 @@ def _ang(L, Rb, Tb, target, slide):
     Rp, Tp, Jp, _ = leg_parent(L, Rb, Tb)
     H = Tp + Rp @ (J[L + 'up'] - Jp + np.array([0, slide, 0])); t = Rp.T @ (np.asarray(target, float) - H)
     return np.degrees(np.arctan2(t[2], -t[1])), np.hypot(t[1], t[2])
-def swing_target(L, u, Rb, Tb, slide):
+def swing_target(L, u, Rb, Tb):
     """swing: the leg stays a near-straight pillar swinging from the hip: kicks back a little past lift-off (the foot
     rises with the angle), swings through with a slight give at the knee, reaches forward to land heel first"""
     dyg, ptg, SL = _BODY; on, v = planted(L, u); j = LEGS.index(L); D = DUTY[L]
     def at(uu):
         i = int(round((uu % 1.0) * GRID)) % GRID; Rb_, Tb_ = body_frame(ptg[i], dy=dyg[i])
-        tg, f = walk_foot(L, uu % 1.0); return _ang(L, Rb_, Tb_, tg, SL[i, j]) + (f,)
+        tg, f = walk_foot(L, uu % 1.0); return _ang(L, Rb_, Tb_, tg, 0.0) + (f,)
     th0, d0, f0 = at(OFF[L] + D - 1e-6); th1, d1, f1 = at(OFF[L] + 1.0)
-    if v < 0.18: th = th0 - KICK * ease(v / 0.18)
-    else: th = th0 - KICK + (th1 - th0 + KICK) * ease((v - 0.18) / 0.82)
-    r = leg_len(L) - 2e-5; dlen = min(r, d0 + (d1 - d0) * v - BEND * np.sin(np.pi * v) ** 1.5)
+    th = th0 + (th1 - th0) * v                       # v9: steady swing, as fast as the planted feet move back
+    Lsw = d0 + (d1 - d0) * v - HIPUP * np.sin(np.pi * v) ** 2       # the leg's length in the swing (a touch shorter)
+    dlen = Lsw - BEND * np.sin(np.pi * v) ** 1.5                     # and a slight give at the knee
     Rp, Tp, Jp, _ = leg_parent(L, Rb, Tb)
-    H = Tp + Rp @ (J[L + 'up'] - Jp + np.array([0, slide, 0])); a_ = np.radians(th)
+    H = Tp + Rp @ (J[L + 'up'] - Jp); a_ = np.radians(th)
     tgt = H + Rp @ np.array([0, -np.cos(a_) * dlen, np.sin(a_) * dlen])
     fk = [(0.0, f0), (0.25, CURL[L]), (0.7, 0.0), (1.0, f1)]
     f = np.interp(v, [q[0] for q in fk], [q[1] for q in fk])
     low = max(-fx(f, c)[1] for c in (corner(L, 'toe'), corner(L, 'heel')))
     if tgt[1] < GROUND + low + 0.003 and 0.02 < v < 0.98: tgt[1] = GROUND + low + 0.003   # never through the ground
-    return tgt, f
+    return tgt, f, leg_len(L) - Lsw
 _BODY = None
 def walk(P, idx, w0, u):
     global _BODY
     if _BODY is None: _BODY = _solve()
     dyg, ptg, SL = _BODY; i = int(round(u * GRID)) % GRID
     Rb, Tb = body_frame(ptg[i], dy=dyg[i])
-    feet, folds, slides = {}, {}, {}
+    feet, folds, slides, straight = {}, {}, {}, []
     for j, L in enumerate(LEGS):
         on, v = planted(L, u)
-        slides[L] = SL[i, j] + (0.0 if on else HIPUP * np.sin(np.pi * v) ** 2)
-        feet[L], folds[L] = walk_foot(L, u) if on else swing_target(L, u, Rb, Tb, slides[L])
+        if on: feet[L], folds[L] = walk_foot(L, u); straight.append(L)
+        else: feet[L], folds[L], slides[L] = swing_target(L, u, Rb, Tb)
     w = 2 * np.pi * u
-    return frame(P, idx, w0, pitch=ptg[i], dy=dyg[i], feet=feet, folds=folds, slides=slides,
+    return frame(P, idx, w0, pitch=ptg[i], dy=dyg[i], feet=feet, folds=folds, slides=slides, straight=straight,
                  head=-1.0 + 0.4 * np.sin(2 * w + 1.0) - 0.7 * (ptg[i] - ptg.mean()), head_yaw=0.8 * np.sin(w),
                  trunk=(4 * np.sin(w - 0.8), 7 * np.sin(w - 1.5), 10 * np.sin(w - 2.2)),
                  trunk_side=(2.5 * np.sin(w - 0.6), 4 * np.sin(w - 1.2), 6 * np.sin(w - 1.8)),
