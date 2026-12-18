@@ -73,7 +73,7 @@ SLAM = [  # arms pitch (- = up and back), arms roll (+ = hammer head up over the
     # through the slam, and goes back up on the reset), and the hammer's turn in the hands at the near wrist (+ head up):
     # on the strike the wrists snap the hammer head down, so the arms themselves only come down to about where they rest
     # (rolling the arms that far down threw the near elbow up beside the shoulder)
-    (-42, 12, -4, 0.01, -4, -10, 0.09, 28), (-62, 72, -8, 0.025, -8, -14, 0.175, 0), (-22, 28, 2, -0.02, 8, -10, 0.175, 0),
+    (-25, 10, -4, 0.01, -4, -10, 0.09, 32), (-62, 72, -8, 0.025, -8, -14, 0.175, 0), (-22, 28, 2, -0.02, 8, -10, 0.175, 0),
     (5, -6, 0, -0.07, 18, -14, 0.175, -21), (5, -5, 0, -0.065, 17, -13, 0.175, -20), (0, -2, 2, -0.02, 4, -4, 0.07, -4)]
 def slam(i):
     ar, rl, ch, dy, pt, hd, sl, gp = SLAM[i]
