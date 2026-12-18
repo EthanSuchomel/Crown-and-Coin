@@ -12,13 +12,18 @@ LEGJ = {  # hind (lion): hip, knee, ankle, paw; front (eagle): shoulder, knee, a
     'ff': {'a': (0.10, -0.12, 0.24), 'b': (0.11, -0.28, 0.30), 'c': (0.11, -0.325, 0.41), 'd': (0.11, -0.37, 0.47)}}
 WINGJ = {'n': {'sh': (-0.10, 0.0, 0.17), 'tip': (-0.279, 0.323, -0.179)},
          'f': {'sh': (0.10, 0.0, 0.20), 'tip': (0.267, 0.436, -0.016)}}
-HANDF = 0.42   # the wrist sits this far out along shoulder -> tip
+HANDF = 0.30   # the wrist (where the wing bends in flight) sits this far out along shoulder -> tip
 J = {'body': (0.0, -0.12, 0.02), 'chest': (0.0, -0.06, 0.16), 'head': (0.0, 0.02, 0.29), 'tail': (0.0, -0.2, -0.17), 'tail2': (0.0, -0.22, -0.3)}
 for s in 'nf':
     S = np.array(WINGJ[s]['sh']); T_ = np.array(WINGJ[s]['tip']); J[s + 'wa'] = tuple(S); J[s + 'wh'] = tuple(S + HANDF * (T_ - S))
 for l in LEGJ:
     J[l + '1'] = LEGJ[l]['a']; J[l + '2'] = LEGJ[l]['b']; J[l + '3'] = LEGJ[l]['c']
 J = {k: np.array(v, float) for k, v in J.items()}
+# each wing's plane: u along the span (shoulder -> tip), n out of the wing's upper face (outward), v = n x u across it
+WU, WN, WV = {}, {}, {}
+for s, n_ in (('n', (-0.941, -0.114, 0.319)), ('f', (0.956, -0.294, 0.004))):   # (PCA of the wing points)
+    u = np.array(WINGJ[s]['tip']) - J[s + 'wa']; u /= np.linalg.norm(u); n_ = np.array(n_); n_ = n_ - (n_ @ u) * u; n_ /= np.linalg.norm(n_)
+    WU[s], WN[s], WV[s] = u, n_, np.cross(n_, u)
 ORDER = ['body', 'chest', 'head', 'tail', 'tail2', 'nwa', 'nwh', 'fwa', 'fwh'] + [l + k for l in ('nh', 'fh', 'nf', 'ff') for k in '123']
 PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'tail': 'body', 'tail2': 'tail', 'nwa': 'chest', 'nwh': 'nwa', 'fwa': 'chest', 'fwh': 'fwa'}
 for l in ('nh', 'fh'): PARENT.update({l + '1': 'body', l + '2': l + '1', l + '3': l + '2'})
@@ -38,7 +43,7 @@ def weights(P):
         S = J[s + 'wa']; T_ = np.array(WINGJ[s]['tip']); d = T_ - S; L = np.linalg.norm(d); u = d / L
         t = ((P - S) @ u) / L
         wing = ss(0.085, 0.11, sg * x) * ss(-0.07, -0.03, y)
-        put(s + 'wa', wing); put(s + 'wh', wing * ss(HANDF - 0.12, HANDF + 0.08, t))
+        put(s + 'wa', wing); put(s + 'wh', wing * ss(HANDF - 0.04, HANDF + 0.04, t))   # a narrow band, so it bends at one line
     for l in LEGJ:
         A = [np.array(LEGJ[l][k]) for k in 'abcd']; front = l[1] == 'f'
         d1, t1 = seg(P, A[0], A[1]); d2, t2 = seg(P, A[1], A[2]); d3, _ = seg(P, A[2], A[3])
@@ -70,3 +75,25 @@ def skin(P, idx, w0, W, T):
         for k in np.unique(b):
             m = b == k; out[m] += w[m, None] * ((P[m] - Jm[k]) @ Wm[k].T + Tm[k])
     return out
+
+def wing_w(P, s):
+    x, y, z = P.T; sg = -1 if s == 'n' else 1
+    return ss(0.085, 0.11, sg * x) * ss(-0.07, -0.03, y)
+FOLD_K = 0.22                                  # how far the feather fan closes (1 = open)
+FOLD_DIR = np.array((0.04, -0.28, -1.0))       # the folded wing lies back along the body, sloping with the back (near side; x mirrored)
+def fold_morph(P):
+    """the folded wings, as a change of the rest shape (a morph): each wing's feather fan closes about the shoulder towards
+    its span (the long feathers stack over each other, the outer face stays out), and the closed wing is laid back along
+    the side of the body. Returns the points it moves and how far."""
+    idx, dis = [], []
+    for s in 'nf':
+        sg = -1 if s == 'n' else 1; w = wing_w(P, s); m = np.nonzero(w > 0.001)[0]; S = J[s + 'wa']; d = P[m] - S
+        a, b, c = d @ WU[s], d @ WV[s], d @ WN[s]; r = np.hypot(a, b); ph = np.arctan2(b, a)
+        # the fan closes in feather-wide strips, each turned whole (so a feather keeps its width and slides over the next one
+        # instead of being squeezed); the strips further round the fan lie on top
+        BW = 0.11; ctr = (np.floor(ph / BW) + 0.5) * BW; ph2 = ph + (FOLD_K - 1) * ctr
+        a2, b2 = r * np.cos(ph2), r * np.sin(ph2); c2 = c + 0.006 * np.abs(ctr) / BW
+        uf = FOLD_DIR.copy(); uf[0] *= -sg; uf /= np.linalg.norm(uf); nf = np.array([sg, 0.0, 0.0]); nf -= (nf @ uf) * uf; nf /= np.linalg.norm(nf)
+        vf = np.cross(nf, uf); Q = S + a2[:, None] * uf + b2[:, None] * vf + c2[:, None] * nf
+        idx.append(m); dis.append((Q - P[m]) * w[m, None])
+    return np.concatenate(idx), np.concatenate(dis).astype(np.float32)

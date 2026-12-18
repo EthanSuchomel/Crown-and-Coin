@@ -24,7 +24,7 @@ def wing(s, flap=0.0, sweep=0.0, twist=0.0, hand=0.0, fold=None, beat=None):
         Ra = rot(d, -sg * tw) @ vrot(SPAN[s], d)
     else:
         Ra = rot((0, 0, 1), -sg * flap) @ rot((0, 1, 0), sg * sweep) @ rot(SPAN[s], twist)
-    Rh = rot(np.cross(SPAN[s], (0, 0, 1)), sg * hand) if hand else np.eye(3)
+    Rh = rot(WV[s], sg * hand) if hand else np.eye(3)   # bends across the wing at the wrist line, out of the wing's plane
     return {s + 'wa': Ra, s + 'wh': Rh}
 LL = {}
 for l in LEGJ:
@@ -52,7 +52,7 @@ def leg_ik(l, Wp, Tp, target, foot=None):
 REST_FOOT = {l: np.array(LEGJ[l]['c'], float) for l in LEGJ}
 FOOT_ANG = {l: ang(np.array(LEGJ[l]['d'], float) - np.array(LEGJ[l]['c'], float)) for l in LEGJ}
 def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, head=0.0, tail=0.0, tail2=0.0, tail_yaw=0.0,
-          wings=None, legs=None, feet=None, footang=None):
+          wings=None, legs=None, feet=None, footang=None, fold=0.0):
     """pitch + = nose down. wings: {'n': dict(wing kw), 'f': ...}. legs: {leg: (r1, r2, r3) side-plane turns in degrees,
     + = swung back} for legs not placed by IK. feet: {leg: world target for its ankle} placed by IK (footang: side-plane
     angle of the foot piece, radians)"""
@@ -66,15 +66,15 @@ def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, head=0.0, tai
         for l, tgt in feet.items():
             par = PARENT[l + '1']; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))
         W, T = pose(R, O)
-    return W, T
-FOLD_D = np.array((0.08, -0.3, -1.0)); FOLD = {'n': dict(fold=(FOLD_D, 60)), 'f': dict(fold=(FOLD_D, 60))}
+    return W, T, fold
+FOLD = {}   # landed: the wing bones stay put and the fold morph folds the wings
 STAND_Y = {'h': -0.395, 'f': -0.39}
 def stand_feet():
     feet = {l: np.array([LEGJ[l]['c'][0], STAND_Y[l[1]], LEGJ[l]['c'][2] - (0.06 if l[1] == 'f' else 0)]) for l in LEGJ}
     fa = {l: (np.radians(80) if l[1] == 'f' else FOOT_ANG[l]) for l in LEGJ}
     return feet, fa
 def stand():
-    feet, fa = stand_feet(); return frame(wings=FOLD, feet=feet, footang=fa)
+    feet, fa = stand_feet(); return frame(wings=FOLD, feet=feet, footang=fa, fold=1.0)
 WALK = dict(stride=0.24, duty=0.66, lift=0.055, bob=0.01, roll=2.0, yaw=2.0, head=3.0, tail=4.0, toe=25.0)
 PHASE = {'nh': 0.0, 'nf': 0.25, 'fh': 0.5, 'ff': 0.75}
 def walk(t):
@@ -87,14 +87,14 @@ def walk(t):
         feet[l] = feet[l] + np.array([0, lift, zf]); fa[l] = fa[l] + pc
     ph = 2 * np.pi * t
     return frame(dy=-a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph), head=a['head'] * np.sin(2 * ph),
-                 tail_yaw=a['tail'] * np.sin(ph), wings=FOLD, feet=feet, footang=fa)
-HOVER = dict(down=112, pitch=-6, bob=0.03, hand=28, legs=12)
+                 tail_yaw=a['tail'] * np.sin(ph), wings=FOLD, feet=feet, footang=fa, fold=1.0)
+HOVER = dict(down=140, pitch=-6, bob=0.03, hand=22, legs=12)
 def hover(t):
     """one wing beat: the downstroke in the first 45%, the upstroke after (the primaries trail behind each stroke)"""
     h = HOVER; q = t % 1.0
     f = 0.5 - 0.5 * np.cos(np.pi * q / 0.45) if q < 0.45 else 0.5 + 0.5 * np.cos(np.pi * (q - 0.45) / 0.55)
     v = np.sin(np.pi * q / 0.45) if q < 0.45 else -np.sin(np.pi * (q - 0.45) / 0.55)   # stroke speed: + down, - up
-    wk = dict(beat=f, hand=-h['hand'] * v)
+    wk = dict(flap=h['down'] * f, hand=-h['hand'] * v)
     sw = h['legs'] * np.sin(2 * np.pi * (q - 0.2))
     return frame(dy=h['bob'] * (f - 0.5), pitch=h['pitch'] + 4 * (f - 0.5), head=-2 * (f - 0.5), tail=6 * (f - 0.5),
                  wings={'n': wk, 'f': wk}, legs={'nf': (sw, 0, 0), 'ff': (sw * 0.8, 0, 0), 'nh': (-sw * 0.6, 0, 0), 'fh': (-sw * 0.5, 0, 0)})

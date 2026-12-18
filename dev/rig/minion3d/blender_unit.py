@@ -79,11 +79,13 @@ sc.render.resolution_x, sc.render.resolution_y = RES; sc.render.resolution_perce
 sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
 bpy.context.view_layer.update(); probes = []
 fl = FRAMES if FRAMES is not None else range(W.shape[0])
+MORPH = (D['mi'].astype(np.int64), D['md'].astype(np.float32), D['mw']) if 'mi' in D.files else None   # a shape change on the rest pose (e.g. folded wings), weighted per frame
 for f in fl:
-    out = np.zeros_like(G)
+    out = np.zeros_like(G); Gf = G
+    if MORPH is not None and MORPH[2][f] != 0: Gf = G.copy(); Gf[MORPH[0]] += MORPH[2][f] * MORPH[1]
     for slot, w in ((0, w0), (1, 1 - w0)):
         b = idx[:, slot]
-        out += w * (np.einsum('nij,nj->ni', W[f][b], G - J[b]) + T[f][b])
+        out += w * (np.einsum('nij,nj->ni', W[f][b], Gf - J[b]) + T[f][b])
     B = np.stack([out[:, 0], -out[:, 2], out[:, 1]], 1).astype(np.float32)
     me.vertices.foreach_set('co', B.ravel())
     if HIDE is not None: me.polygons.foreach_set('material_index', np.unpackbits(HIDE[f])[:NF].astype(np.int32))
