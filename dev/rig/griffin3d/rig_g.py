@@ -12,7 +12,7 @@ LEGJ = {  # hind (lion): hip, knee, ankle, paw; front (eagle): shoulder, knee, a
     'ff': {'a': (0.10, -0.12, 0.24), 'b': (0.11, -0.28, 0.30), 'c': (0.11, -0.325, 0.41), 'd': (0.11, -0.37, 0.47)}}
 WINGJ = {'n': {'sh': (-0.10, 0.0, 0.17), 'tip': (-0.279, 0.323, -0.179)},
          'f': {'sh': (0.10, 0.0, 0.20), 'tip': (0.267, 0.436, -0.016)}}
-HANDF = 0.20   # the wrist (where the wing bends in flight) sits this far out along shoulder -> tip
+HANDF = 0.0    # where the wing bends in flight, along shoulder -> tip: 0 = right where the wing meets the body (Ethan, v4)
 J = {'body': (0.0, -0.12, 0.02), 'chest': (0.0, -0.06, 0.16), 'head': (0.0, 0.02, 0.29), 'tail': (0.0, -0.2, -0.17), 'tail2': (0.0, -0.22, -0.3)}
 for s in 'nf':
     S = np.array(WINGJ[s]['sh']); T_ = np.array(WINGJ[s]['tip']); J[s + 'wa'] = tuple(S); J[s + 'wh'] = tuple(S + HANDF * (T_ - S))
@@ -43,7 +43,7 @@ def weights(P):
         S = J[s + 'wa']; T_ = np.array(WINGJ[s]['tip']); d = T_ - S; L = np.linalg.norm(d); u = d / L
         t = ((P - S) @ u) / L
         wing = ss(0.085, 0.11, sg * x) * ss(-0.07, -0.03, y)
-        put(s + 'wa', wing); put(s + 'wh', wing * ss(HANDF - 0.04, HANDF + 0.04, t))   # a narrow band, so it bends at one line
+        put(s + 'wa', wing); put(s + 'wh', wing * (ss(HANDF - 0.04, HANDF + 0.04, t) if HANDF > 0 else 1.0))   # a narrow band, so it bends at one line
     for l in LEGJ:
         A = [np.array(LEGJ[l][k]) for k in 'abcd']; front = l[1] == 'f'
         d1, t1 = seg(P, A[0], A[1]); d2, t2 = seg(P, A[1], A[2]); d3, _ = seg(P, A[2], A[3])
