@@ -49,13 +49,16 @@ def weights(P, col=None):
         Lj = {k: np.array(v, float) for k, v in LEGJ[s].items()}
         d1, t1 = seg(P, Lj['hip'], Lj['knee']); d2, _ = seg(P, Lj['knee'], Lj['hock']); d3, _ = seg(P, Lj['hock'], Lj['hoof'])
         D[s] = (d1, t1, d2, d3)
-    for s, o in (('n', 'f'), ('f', 'n')):
-        d1, t1, d2, d3 = D[s]; dm = np.minimum(np.minimum(d1, d2), d3); do = np.minimum(np.minimum(D[o][0], D[o][2]), D[o][3])
-        mine = ss(0.01, -0.01, dm - do) * (1 - arm) * (1 - ss(-0.13, -0.06, y))   # below the belt
+    # each leg owns its side below the hips (near leg -x, far leg +x, a soft seam between them through the loincloth);
+    # the thick thigh muscle all goes with the thigh, fading into the hips only over the top of the leg
+    side = {'n': 1 - ss(-0.15, -0.07, x)}; side['f'] = 1 - side['n']
+    thigh = ss(-0.06, -0.16, y)
+    for s in 'nf':
+        d1, t1, d2, d3 = D[s]
         k = np.argmin(np.stack([d1, d2, d3]), 0)
-        wu = np.where(k == 0, ss(0.0, 0.35, t1), 0.0) * (1 - ss(0.09, 0.13, d1))
         wl = (k == 1) * (1 - ss(0.08, 0.11, d2)); wf = (k == 2) * (1 - ss(0.08, 0.11, d3))
-        # the thigh fades into the hips at its top
+        wu = thigh * (1 - np.maximum(wl, wf))
+        mine = side[s] * (1 - arm)
         for nm, w in (('up', wu), ('lo', wl), ('ft', wf)):
             w = w * mine; Wt *= (1 - w[:, None]); Wt[:, BI[s + nm]] += w
     o = np.argsort(-Wt, 1)[:, :2]; w2 = np.take_along_axis(Wt, o, 1); s_ = w2.sum(1, keepdims=True); s_[s_ == 0] = 1; w2 /= s_

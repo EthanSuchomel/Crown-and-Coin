@@ -47,9 +47,9 @@ def walk(t):
     ph = 2 * np.pi * t
     return frame(feet, pit, dy=-0.005 - a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph),
                  chest_yaw=a['cyaw'] * np.cos(ph), arms=a['arms'] * np.sin(ph), pitch=2.0, head=-2.0)
-SLAM = [  # arms (- = hammer up and back), chest lean (+ forward), hips down, hip pitch, head (+ down): the whole upper body
-    # rears back and throws itself forward, so the arms turn less against it (the hands and handle are fused to the belly fur)
-    (-22, -12, -0.01, -4, -8), (-40, -26, 0.0, -8, -16), (-15, 12, -0.03, 4, 0), (34, 27, -0.10, 11, -24), (32, 25, -0.095, 10, -22), (-5, 8, -0.02, 2, 0)]
+SLAM = [  # arms (- = hammer up and back), chest lean (+ forward), hips down, hip pitch, head (+ down): a real overhead
+    # swing: the hammer goes up and back over the head, then the arms whip it down in an arc into the ground in front
+    (-55, -10, 0.0, -3, -12), (-92, -24, 0.01, -8, -16), (-35, 6, -0.04, 4, -8), (34, 27, -0.10, 11, -24), (32, 25, -0.095, 10, -22), (0, 6, -0.02, 2, -4)]
 def slam(i):
     ar, ch, dy, pt, hd = SLAM[i]
     return frame(dy=dy, pitch=pt, chest=ch, arms=ar, head=hd)
