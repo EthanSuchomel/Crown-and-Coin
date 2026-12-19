@@ -65,6 +65,14 @@ for s, side in (('n', 'Near'), ('f', 'Far')):
     # two bones a point: the nearest feather and the arm/hand under it (the neighbour feather's share goes to the base)
     idx[m, 0] = fbA; idx[m, 1] = base_b; w0[m] = wf
     print(side, 'feathers', len(fb), 'hand/arm split points', (wh > 0.5).sum(), (wh <= 0.5).sum())
+# the wing's root pieces (coverts at the base of each wing, mostly over the back) go with the wing arm too, easing to the
+# chest right at the hinge (Ethan saw them left behind when he moved the wing)
+ROOTP = {'n': [54, 62, 67, 68, 71, 72], 'f': [103, 104, 105, 106, 109, 113, 114]}
+chest_b = names.index('Chest')
+for s in 'nf':
+    sel = np.nonzero(np.isin(lab, ROOTP[s]))[0]; dpv = np.linalg.norm(P[sel] - np.array(PIVOT[s]), axis=1)
+    idx[sel, 0] = WING[s]['arm']; idx[sel, 1] = chest_b; w0[sel] = ss(0.01, 0.05, dpv)
+    print(s, 'root pieces', len(sel), 'points; mean weight', round(float(w0[sel].mean()), 2))
 names = np.array(names); parent = np.array(parent); head = np.stack(head); tail = np.stack(tail)
 # key poses from the current animation: each bone's world affine (3x4), x -> A[:, :3] x + A[:, 3]
 def from_frame(fr):
