@@ -88,7 +88,7 @@ def walk(t):
     ph = 2 * np.pi * t
     return frame(dy=-a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph), head=a['head'] * np.sin(2 * ph),
                  tail_yaw=a['tail'] * np.sin(ph), wings=FOLD, feet=feet, footang=fa, fold=1.0)
-HOVER = dict(down=110, pitch=-6, bob=0.03, hand=22, legs=12)
+HOVER = dict(down=110, pitch=-6, bob=0.03, hand=22, legs=4)
 def hover(t):
     """one wing beat: the downstroke in the first 45%, the upstroke after (the primaries trail behind each stroke)"""
     h = HOVER; q = t % 1.0
