@@ -38,6 +38,10 @@ def weights(P):
         gate = gate * (ss(-0.16, -0.2, z) * 0 + 1) * (1 - ss(-0.02, 0.03, y)) if True else gate
         for nm, w in (('1', w1 * (k == 0)), ('2', w2 * (k == 1)), ('3', w3 * (k == 2))):
             put(l + nm, w * side * (1 - ss(-0.02, 0.03, y)) * (ss(-0.2, -0.15, z) if hind else 1))
+        # the whole foot, talons and back toe included, moves with the foot bone: everything below the ankle near this foot
+        # (talon tips past the foot piece's radius were left on the shin and stretched when the foot turned)
+        m = (A[2] + A[3]) / 2; near = np.hypot(x - m[0], z - m[2]) < 0.1
+        put(l + '3', (near & (y < A[2][1] + 0.01) & ((x < 0) if l[0] == 'n' else (x > 0))).astype(float))
     o = np.argsort(-Wt, 1)[:, :2]; w2_ = np.take_along_axis(Wt, o, 1); s_ = w2_.sum(1, keepdims=True); s_[s_ == 0] = 1; w2_ /= s_
     return o.astype(np.uint8), w2_[:, 0].astype(np.float32)
 def rot(axis, deg):
@@ -76,13 +80,14 @@ def leg_ik(l, Wp, Tp, target, foot=None):
     R3 = np.eye(3) if foot is None else (Wp @ R1 @ R2).T @ rx(-(np.degrees(foot) - np.degrees(ang(D - C))))
     return {l + '1': R1, l + '2': R2, l + '3': R3}
 FOOT_ANG = {l: ang(np.array(LEGJ[l]['d'], float) - np.array(LEGJ[l]['c'], float)) for l in LEGJ}
-def frame(dy=0.0, pitch=0.0, roll=0.0, yaw=0.0, head=0.0, tail=0.0, tail_yaw=0.0, feet=None, footang=None, chest=0.0, jaw=0.0, dz=0.0, tail2=0.0, abd=None):
+def frame(dy=0.0, pitch=0.0, roll=0.0, yaw=0.0, head=0.0, tail=0.0, tail_yaw=0.0, feet=None, footang=None, chest=0.0, jaw=0.0, dz=0.0, tail2=0.0, abd=None, footrel=None):
     Rb = rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch)
     R = {'body': Rb, 'chest': rx(chest), 'head': rx(head), 'jaw': rx(jaw), 'tail': rx(tail) @ rot((0, 1, 0), tail_yaw), 'tail2': rot((0, 1, 0), tail_yaw * 0.6) @ rx(tail2)}
     O = {'body': np.array([0, dy, dz])}; W, T = pose(R, O)
     if feet:
         for l, tgt in feet.items(): par = PARENT[l + '1']; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))
         for l, a in (abd or {}).items(): R[l + '1'] = rot((0, 0, 1), a) @ R[l + '1']   # swing the leg sideways at the shoulder
+        for l, a in (footrel or {}).items(): R[l + '3'] = rx(a)   # the foot's angle to its shin (not to the ground)
         W, T = pose(R, O)
     return W, T
 def stand_feet():
@@ -118,15 +123,19 @@ def bite(t):
 # twisting into it, then pulls back. fz/fy: foot offset forward/up; fa: foot angle; abd: sideways swing at the shoulder
 # (- = out to the near side, + = across to the far side); yaw/roll: the body twists into the swing
 CLAW = [(0.0, dict(abd=0.0)),
-        (0.28, dict(pitch=-14, chest=-8, head=-4, dy=0.03, dz=-0.01, roll=-4, yaw=-6, fz=0.12, fy=0.30, fa=-60, abd=-20, tail=-6)),
-        (0.42, dict(pitch=-16, chest=-9, head=-5, dy=0.035, dz=-0.012, roll=-5, yaw=-8, fz=0.13, fy=0.33, fa=-70, abd=-22, tail=-7)),
-        (0.50, dict(pitch=-8, chest=-3, head=-6, dy=0.025, dz=0.02, roll=-1, yaw=-2, fz=0.27, fy=0.24, fa=-30, abd=-8, tail=-2)),
-        (0.58, dict(pitch=2, chest=3, head=-7, dy=0.008, dz=0.035, roll=3, yaw=6, fz=0.20, fy=0.10, fa=20, abd=15, tail=3)),
-        (0.66, dict(pitch=6, chest=5, head=-7, dy=-0.004, dz=0.035, roll=5, yaw=10, fz=0.06, fy=0.02, fa=45, abd=26, tail=5)),
-        (0.78, dict(pitch=4, chest=3, head=-5, dy=-0.003, dz=0.025, roll=3, yaw=7, fz=0.02, fy=0.0, fa=30, abd=18, tail=3)),
+        (0.28, dict(pitch=-6, chest=-6, head=-4, dy=0.014, dz=-0.008, roll=-4, yaw=-6, fz=0.12, fy=0.30, fr=-25, abd=-20, tail=-5)),
+        (0.42, dict(pitch=-7, chest=-7, head=-5, dy=0.016, dz=-0.01, roll=-5, yaw=-8, fz=0.13, fy=0.33, fr=-30, abd=-22, tail=-6)),
+        (0.50, dict(pitch=-3, chest=-2, head=-6, dy=0.012, dz=0.015, roll=-1, yaw=-2, fz=0.27, fy=0.24, fr=-5, abd=-8, tail=-2)),
+        (0.58, dict(pitch=1, chest=3, head=-7, dy=0.004, dz=0.028, roll=3, yaw=6, fz=0.20, fy=0.10, fr=0, abd=15, tail=3)),
+        (0.66, dict(pitch=3, chest=4, head=-7, dy=0.0, dz=0.028, roll=5, yaw=10, fz=0.08, fy=0.03, fr=0, abd=26, tail=5)),
+        (0.78, dict(pitch=2, chest=3, head=-5, dy=0.0, dz=0.02, roll=3, yaw=7, fz=0.03, fy=0.01, fr=10, abd=18, tail=3)),
         (1.0, dict(abd=0.0))]
+# the claw swipe: talons held out straight along the leg (fr: the foot's angle to the shin) for the whole swat; at the end
+# the foot eases back to the ground. The body hardly pitches, so the planted feet don't have to twist (that pulled them)
 def claw(t):
-    k = keyed(CLAW, t); feet, fa = stand_feet(); fz, fy, fan = k.pop('fz', 0.0), k.pop('fy', 0.0), k.pop('fa', 0.0); ab = float(k.pop('abd'))
-    feet['nf'] = feet['nf'] + np.array([0, fy, fz]); fa['nf'] = fa['nf'] + np.radians(fan)
-    return frame(feet=feet, footang=fa, abd={'nf': ab}, **k)
+    k = keyed(CLAW, t); feet, fa = stand_feet(); fz, fy = k.pop('fz', 0.0), k.pop('fy', 0.0); fr = float(k.pop('fr', 0.0)); ab = float(k.pop('abd'))
+    feet['nf'] = feet['nf'] + np.array([0, fy, fz]); u = min(1.0, max(0.0, (t - 0.0) / 0.12), max(0.0, (1.0 - t) / 0.2))
+    rel = None
+    if u >= 1.0: fa.pop('nf'); rel = {'nf': fr}
+    return frame(feet=feet, footang=fa, abd={'nf': ab}, footrel=rel, **k)
 def frames(): return [stand()] + [walk(i / 16) for i in range(16)] + [bite(i / 16) for i in range(16)] + [claw(i / 16) for i in range(16)]
