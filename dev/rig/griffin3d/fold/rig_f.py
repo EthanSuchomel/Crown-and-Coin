@@ -3,11 +3,11 @@
 # The folded wings ride on the chest and body; nothing flaps here.
 import numpy as np
 GROUND = -0.28
-LEGJ = {  # hind: hip, heel (the hock at the back), ankle, toes; front: shoulder, elbow, ankle, toes
-    'nh': {'a': (-0.11, 0.0, -0.03), 'b': (-0.13, -0.14, -0.12), 'c': (-0.14, -0.215, -0.09), 'd': (-0.16, -0.255, -0.05)},
-    'fh': {'a': (0.10, 0.0, -0.03), 'b': (0.12, -0.14, -0.115), 'c': (0.13, -0.215, -0.085), 'd': (0.15, -0.255, -0.045)},
-    'nf': {'a': (-0.10, 0.0, 0.22), 'b': (-0.115, -0.13, 0.225), 'c': (-0.13, -0.21, 0.28), 'd': (-0.14, -0.255, 0.335)},
-    'ff': {'a': (0.09, 0.0, 0.225), 'b': (0.105, -0.13, 0.23), 'c': (0.115, -0.21, 0.285), 'd': (0.125, -0.255, 0.34)}}
+LEGJ = {  # Ethan's joints, placed in Blender (griffin_legs.blend): hind hip, knee, ankle, toes; front shoulder, elbow, wrist, toes
+    'nh': {'a': (-0.0677, -0.0372, -0.0019), 'b': (-0.1105, -0.1437, -0.1038), 'c': (-0.1409, -0.2223, -0.0903), 'd': (-0.16, -0.255, -0.05)},
+    'fh': {'a': (0.0751, -0.0214, -0.0131), 'b': (0.1243, -0.1551, -0.1004), 'c': (0.143, -0.2155, -0.0867), 'd': (0.15, -0.255, -0.045)},
+    'nf': {'a': (-0.0898, -0.0087, 0.2964), 'b': (-0.1108, -0.0967, 0.2262), 'c': (-0.1284, -0.2105, 0.2914), 'd': (-0.14, -0.255, 0.335)},
+    'ff': {'a': (0.0814, -0.0124, 0.2882), 'b': (0.0967, -0.0961, 0.2225), 'c': (0.113, -0.2122, 0.2945), 'd': (0.125, -0.255, 0.34)}}
 J = {'body': (0.0, -0.02, 0.0), 'chest': (0.0, 0.0, 0.18), 'head': (0.0, 0.08, 0.31), 'jaw': (0.0, 0.128, 0.425), 'tail': (0.0, 0.0, -0.17), 'tail2': (0.0, 0.0, -0.3)}
 PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'jaw': 'head', 'tail': 'body', 'tail2': 'tail'}
 for l in LEGJ:
@@ -42,6 +42,16 @@ def weights(P):
         # (talon tips past the foot piece's radius were left on the shin and stretched when the foot turned)
         m = (A[2] + A[3]) / 2; near = np.hypot(x - m[0], z - m[2]) < 0.1
         put(l + '3', (near & (y < A[2][1] + 0.01) & ((x < 0) if l[0] == 'n' else (x > 0))).astype(float))
+    import os
+    pp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'legpaint', 'legs_painted.npz')
+    if os.path.exists(pp) and len(P) == 1014884:   # Ethan's painting in Blender, bone by bone (thigh, then shin, then foot)
+        Wt[:] = 0; Wt[:, BI['body']] = 1 - up; Wt[:, BI['chest']] = up
+        put('head', ss(0.27, 0.33, z) * ss(-0.02, 0.06, y)); put('tail', ss(-0.12, -0.2, z)); put('tail2', ss(-0.25, -0.34, z))
+        put('jaw', ((z > 0.418) & (z < 0.475) & (y < 0.131 - (z - 0.43) * 0.27) & (y > 0.098) & (np.abs(x) < 0.05)).astype(float))
+        D = np.load(pp); nm = {'nf': 'Near front', 'ff': 'Far front', 'nh': 'Near back', 'fh': 'Far back'}
+        pt = {'f': ('upper leg', 'lower leg', 'foot'), 'h': ('thigh', 'shin', 'foot')}
+        for l in LEGJ:
+            for s_, part in zip('123', pt[l[1]]): put(l + s_, D[f'{nm[l]} {part}'].astype(np.float32) / 255)
     o = np.argsort(-Wt, 1)[:, :2]; w2_ = np.take_along_axis(Wt, o, 1); s_ = w2_.sum(1, keepdims=True); s_[s_ == 0] = 1; w2_ /= s_
     return o.astype(np.uint8), w2_[:, 0].astype(np.float32)
 def rot(axis, deg):
