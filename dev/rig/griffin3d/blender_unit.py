@@ -70,7 +70,7 @@ if HIDE is not None:   # the triangles must be in the glTF's order
 co = np.zeros(n * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
 G = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)                       # Blender -> GLB
 cd = bpy.data.cameras.new('BatCam'); cam = bpy.data.objects.new('BatCam', cd); sc.collection.objects.link(cam); sc.camera = cam
-cd.type = 'ORTHO'; cd.ortho_scale = ORTHO
+cd.type = 'ORTHO'; cd.ortho_scale = ORTHO; cd.shift_x = globals().get('SHIFTX', 0.0)
 y, p = np.radians(YAW), np.radians(PITCH)
 cam.location = TARGET + Vector((-np.cos(y) * np.cos(p), -np.sin(y) * np.cos(p), np.sin(p))) * 10
 cam.rotation_euler = (TARGET - cam.location).to_track_quat('-Z', 'Y').to_euler()

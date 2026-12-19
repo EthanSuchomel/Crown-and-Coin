@@ -11,7 +11,8 @@ for c in range(3):
     LUT.append(np.clip(np.interp(np.arange(256), xs, ys[i]), 0, 255).astype(np.uint8))
 for i in range(48):
     for t in ('blue', 'red'): shutil.copy(f'{FLY}{t}_{i:02d}.png', f'{OUT}{t}_{i:02d}.png')
-for i in range(17):
+NL = len(json.load(open(f'{LAND}probes.json'))); NF = len(json.load(open(f'{FLY}probes.json')))
+for i in range(NL):
     bl, rd = rd_(f'{LAND}blue_{i:02d}.png'), rd_(f'{LAND}red_{i:02d}.png')
     keep = (1 - np.clip((np.abs(bl[..., :3].astype(int) - rd[..., :3].astype(int)).max(2) - 4) / 10.0, 0, 1))[..., None]
     for t, im in (('blue', bl), ('red', rd)):
@@ -19,4 +20,6 @@ for i in range(17):
         for c in range(3): lab[..., c] = cv2.LUT(lab[..., c], LUT[c])
         out = im.copy(); out[..., :3] = np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2BGR) * keep + im[..., :3] * (1 - keep), 0, 255).astype(np.uint8)
         cv2.imwrite(f'{OUT}{t}_{48 + i:02d}.png', out)
-json.dump(json.load(open(f'{FLY}probes.json'))[:48] + json.load(open(f'{LAND}probes.json')), open(f'{OUT}probes.json', 'w')); print('composed', OUT)
+for j, i in enumerate(range(65, NF)):   # flying extras (air claw) go after the landed frames
+    for t in ('blue', 'red'): shutil.copy(f'{FLY}{t}_{i:02d}.png', f'{OUT}{t}_{48 + NL + j:02d}.png')
+json.dump(json.load(open(f'{FLY}probes.json'))[:48] + json.load(open(f'{LAND}probes.json')) + json.load(open(f'{FLY}probes.json'))[65:], open(f'{OUT}probes.json', 'w')); print('composed', OUT)

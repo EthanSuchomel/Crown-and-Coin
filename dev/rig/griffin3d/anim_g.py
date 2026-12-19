@@ -104,5 +104,20 @@ def soar(t):
     wk = dict(flap=f, sweep=s['sweep'], hand=-4 * np.cos(q)); wf = dict(wk, flap=f + s['far'])   # the far wing is modelled more upright
     return frame(dy=0.006 * np.sin(q), pitch=s['pitch'], head=-s['pitch'], tail=-3 + 2 * np.sin(q),
                  wings={'n': wk, 'f': wf}, legs={'nf': (70, -30, 35), 'ff': (70, -30, 35), 'nh': (22, 15, 15), 'fh': (22, 15, 15)})
+def keyed(K, t):
+    ts = [k[0] for k in K]; i = max(0, min(len(K) - 2, int(np.searchsorted(ts, t, 'right')) - 1)); a, b = K[i], K[i + 1]
+    u = float(np.clip((t - a[0]) / (b[0] - a[0]), 0, 1)); u = u * u * (3 - 2 * u)
+    return {k: np.add(a[1].get(k, 0.0), np.multiply(np.subtract(b[1].get(k, 0.0), a[1].get(k, 0.0)), u)) for k in set(a[1]) | set(b[1])}
+# the air claw: over one wing beat the forelegs reach forward and up, talons open, then rake down and back, talons closed
+AIRCLAW = [(0.0, dict(l=(0, 0, 0), p=0.0, hd=0.0)), (0.3, dict(l=(-45, 15, -30), p=-12.0, hd=6.0)), (0.45, dict(l=(-55, 20, -40), p=-14.0, hd=8.0)),
+           (0.62, dict(l=(45, -10, 40), p=6.0, hd=-6.0)), (0.75, dict(l=(50, -10, 45), p=6.0, hd=-6.0)), (1.0, dict(l=(0, 0, 0), p=0.0, hd=0.0))]
+def airclaw(t):
+    h = HOVER; q = t % 1.0
+    f = 0.5 - 0.5 * np.cos(np.pi * q / 0.45) if q < 0.45 else 0.5 + 0.5 * np.cos(np.pi * (q - 0.45) / 0.55)
+    v = np.sin(np.pi * q / 0.45) if q < 0.45 else -np.sin(np.pi * (q - 0.45) / 0.55)
+    wk = dict(flap=h['down'] * f, hand=-h['hand'] * v)
+    kn, kf = keyed(AIRCLAW, t), keyed(AIRCLAW, max(0.0, t - 0.06))
+    return frame(dy=h['bob'] * (f - 0.5), pitch=h['pitch'] + 4 * (f - 0.5) + kn['p'], head=-2 * (f - 0.5) + kn['hd'], tail=6 * (f - 0.5),
+                 wings={'n': wk, 'f': wk}, legs={'nf': tuple(kn['l']), 'ff': tuple(np.multiply(kf['l'], 0.9)), 'nh': (0, 0, 0), 'fh': (0, 0, 0)})
 def frames():
-    return [hover(i / 24) for i in range(24)] + [soar(i / 24) for i in range(24)] + [stand()] + [walk(i / 16) for i in range(16)]
+    return [hover(i / 24) for i in range(24)] + [soar(i / 24) for i in range(24)] + [stand()] + [walk(i / 16) for i in range(16)] + [airclaw(i / 16) for i in range(16)]

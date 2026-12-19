@@ -8,12 +8,12 @@ LEGJ = {  # hind: hip, heel (the hock at the back), ankle, toes; front: shoulder
     'fh': {'a': (0.10, 0.0, -0.03), 'b': (0.12, -0.14, -0.115), 'c': (0.13, -0.215, -0.085), 'd': (0.15, -0.255, -0.045)},
     'nf': {'a': (-0.10, 0.0, 0.22), 'b': (-0.115, -0.13, 0.225), 'c': (-0.13, -0.21, 0.28), 'd': (-0.14, -0.255, 0.335)},
     'ff': {'a': (0.09, 0.0, 0.225), 'b': (0.105, -0.13, 0.23), 'c': (0.115, -0.21, 0.285), 'd': (0.125, -0.255, 0.34)}}
-J = {'body': (0.0, -0.02, 0.0), 'chest': (0.0, 0.0, 0.18), 'head': (0.0, 0.08, 0.31), 'tail': (0.0, 0.0, -0.17), 'tail2': (0.0, 0.0, -0.3)}
-PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'tail': 'body', 'tail2': 'tail'}
+J = {'body': (0.0, -0.02, 0.0), 'chest': (0.0, 0.0, 0.18), 'head': (0.0, 0.08, 0.31), 'jaw': (0.0, 0.128, 0.425), 'tail': (0.0, 0.0, -0.17), 'tail2': (0.0, 0.0, -0.3)}
+PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'jaw': 'head', 'tail': 'body', 'tail2': 'tail'}
 for l in LEGJ:
     for i, k in enumerate('abc'):
         J[l + str(i + 1)] = LEGJ[l][k]; PARENT[l + str(i + 1)] = ('body' if l[1] == 'h' else 'chest') if i == 0 else l + str(i)
-ORDER = ['body', 'chest', 'head', 'tail', 'tail2'] + [l + str(i) for l in LEGJ for i in (1, 2, 3)]
+ORDER = ['body', 'chest', 'head', 'jaw', 'tail', 'tail2'] + [l + str(i) for l in LEGJ for i in (1, 2, 3)]
 BI = {k: i for i, k in enumerate(ORDER)}
 def ss(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def seg(P, a, b):
@@ -26,6 +26,7 @@ def weights(P):
     def put(k, w): Wt[:] *= (1 - w[:, None]); Wt[:, BI[k]] += w
     put('head', ss(0.27, 0.33, z) * ss(-0.02, 0.06, y))
     put('tail', ss(-0.12, -0.2, z)); put('tail2', ss(-0.25, -0.34, z))
+    put('jaw', ((z > 0.418) & (z < 0.475) & (y < 0.131 - (z - 0.43) * 0.27) & (y > 0.098) & (np.abs(x) < 0.05)).astype(float))   # the lower beak
     for l in LEGJ:
         A = [np.array(LEGJ[l][k]) for k in 'abcd']; hind = l[1] == 'h'; r = LEGR[l[1]]
         d1, t1 = seg(P, A[0], A[1]); d2, _ = seg(P, A[1], A[2]); d3, _ = seg(P, A[2], A[3])
@@ -75,10 +76,10 @@ def leg_ik(l, Wp, Tp, target, foot=None):
     R3 = np.eye(3) if foot is None else (Wp @ R1 @ R2).T @ rx(-(np.degrees(foot) - np.degrees(ang(D - C))))
     return {l + '1': R1, l + '2': R2, l + '3': R3}
 FOOT_ANG = {l: ang(np.array(LEGJ[l]['d'], float) - np.array(LEGJ[l]['c'], float)) for l in LEGJ}
-def frame(dy=0.0, pitch=0.0, roll=0.0, yaw=0.0, head=0.0, tail=0.0, tail_yaw=0.0, feet=None, footang=None):
+def frame(dy=0.0, pitch=0.0, roll=0.0, yaw=0.0, head=0.0, tail=0.0, tail_yaw=0.0, feet=None, footang=None, chest=0.0, jaw=0.0, dz=0.0, tail2=0.0):
     Rb = rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch)
-    R = {'body': Rb, 'head': rx(head), 'tail': rx(tail) @ rot((0, 1, 0), tail_yaw), 'tail2': rot((0, 1, 0), tail_yaw * 0.6)}
-    O = {'body': np.array([0, dy, 0])}; W, T = pose(R, O)
+    R = {'body': Rb, 'chest': rx(chest), 'head': rx(head), 'jaw': rx(jaw), 'tail': rx(tail) @ rot((0, 1, 0), tail_yaw), 'tail2': rot((0, 1, 0), tail_yaw * 0.6) @ rx(tail2)}
+    O = {'body': np.array([0, dy, dz])}; W, T = pose(R, O)
     if feet:
         for l, tgt in feet.items(): par = PARENT[l + '1']; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))
         W, T = pose(R, O)
@@ -98,4 +99,26 @@ def walk(t):
         feet[l] = feet[l] + np.array([0, lift, zf]); fa[l] = fa[l] + pc
     ph = 2 * np.pi * t
     return frame(dy=-a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph), head=a['head'] * np.sin(2 * ph), tail_yaw=a['tail'] * np.sin(ph), feet=feet, footang=fa)
-def frames(): return [stand()] + [walk(i / 16) for i in range(16)]
+# ---- attacks (16 frames each): keyed poses, eased between
+def keyed(K, t):
+    ts = [k[0] for k in K]; i = max(0, min(len(K) - 2, np.searchsorted(ts, t, 'right') - 1)); a, b = K[i], K[i + 1]
+    u = np.clip((t - a[0]) / (b[0] - a[0]), 0, 1); u = u * u * (3 - 2 * u)
+    return {k: a[1].get(k, 0.0) + (b[1].get(k, 0.0) - a[1].get(k, 0.0)) * u for k in set(a[1]) | set(b[1])}
+BITE = [(0.0, {}), (0.3, dict(pitch=-8, chest=-7, head=-6, jaw=14, dy=0.012, dz=-0.025, tail=-6)),
+        (0.46, dict(pitch=-10, chest=-9, head=-8, jaw=38, dy=0.016, dz=-0.035, tail=-8)),
+        (0.58, dict(pitch=7, chest=6, head=-11, jaw=40, dy=-0.01, dz=0.07, tail=6)),
+        (0.66, dict(pitch=8, chest=7, head=-11, jaw=0, dy=-0.012, dz=0.075, tail=6)),
+        (0.8, dict(pitch=6, chest=5, head=-8, jaw=0, dy=-0.008, dz=0.055, tail=4)), (1.0, {})]
+def bite(t):
+    k = keyed(BITE, t); feet, fa = stand_feet()
+    return frame(feet=feet, footang=fa, **k)
+CLAW = [(0.0, {}), (0.3, dict(pitch=-10, chest=-6, head=-6, dy=0.015, dz=-0.01, roll=-4, fz=0.13, fy=0.17, fa=-40, tail=-5)),
+        (0.45, dict(pitch=-12, chest=-8, head=-8, dy=0.02, dz=-0.015, roll=-5, fz=0.16, fy=0.19, fa=-55, tail=-6)),
+        (0.58, dict(pitch=7, chest=5, head=-8, dy=-0.008, dz=0.03, roll=2, fz=0.02, fy=0.025, fa=30, tail=4)),
+        (0.7, dict(pitch=6, chest=4, head=-7, dy=-0.006, dz=0.025, roll=2, fz=-0.03, fy=0.005, fa=35, tail=3)),
+        (1.0, {})]
+def claw(t):
+    k = keyed(CLAW, t); feet, fa = stand_feet(); fz, fy, fan = k.pop('fz'), k.pop('fy'), k.pop('fa')
+    feet['nf'] = feet['nf'] + np.array([0, fy, fz]); fa['nf'] = fa['nf'] + np.radians(fan)
+    return frame(feet=feet, footang=fa, **k)
+def frames(): return [stand()] + [walk(i / 16) for i in range(16)] + [bite(i / 16) for i in range(16)] + [claw(i / 16) for i in range(16)]

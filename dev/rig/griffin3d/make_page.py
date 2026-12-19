@@ -16,7 +16,7 @@ oh, of, oc, ow = box(f'{OLDD}/griffin_walk_blue.png', 196); nh, nf, nc, nw = box
 OLD = {s: {t: url(f'{OLDD}/griffin_{s}_{t}.png') for t in ('blue', 'red')} for s in ('hover', 'soar', 'walk')}
 OLD.update({'fw': 196, 'fh': 192, 'ratio': 192 / 196, 'bodyH': oh, 'ground': of, 'cx': oc, 'bodyWfrac': ow, 'runN': 8})
 SC = 0.6   # the page shows the new frames at about the game's size (the sheets themselves stay full size)
-NEW = {s: {t: url(f'{PX}/griffin3d_{s}_{t}.png', SC) for t in ('blue', 'red')} for s in ('hover', 'soar', 'walk')}
+NEW = {s: {t: url(f'{PX}/griffin3d_{s}_{t}.png', SC) for t in ('blue', 'red')} for s in ('hover', 'soar', 'walk', 'bite', 'claw', 'airclaw')}
 fw, fh = round(fw * SC), round(fh * SC)
 NEW.update({'fw': fw, 'fh': fh, 'ratio': fh / fw, 'bodyH': nh, 'ground': nf, 'cx': nc, 'bodyWfrac': nw, 'strideFrac': M['strideFrac'], 'runN': M['walkN']})
 page = open(os.path.join(HERE, 'page_gr.html')).read().replace('__OLD__', json.dumps(OLD)).replace('__NEW__', json.dumps(NEW))
