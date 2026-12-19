@@ -148,3 +148,69 @@ def fold_morph(P):
         idx.append(k); dis.append(dd)
     full = np.zeros((len(P), 3)); np.add.at(full, np.concatenate(idx), np.concatenate(dis))   # (one entry per point)
     k = np.nonzero(np.abs(full).sum(1) > 0)[0]; return k, full[k].astype(np.float32)
+
+# ---- the folded wing by Ethan's joints (marked in Blender 2026-12-18): each wing folds at its shoulder (FOLD 1) and at
+# its wrist on the leading edge (FOLD 2), like a bird's. The arm (shoulder to wrist, with the coverts and secondaries)
+# turns down and forward from the shoulder so its feathers trail back along the side; the hand (the primaries) folds back
+# from the wrist along the lower side towards the tail, its feather fan closed. The upper (dorsal) face ends up outward.
+FOLD1 = {'n': (-0.061, -0.070, 0.263), 'f': (0.121, -0.064, 0.276)}
+WRIST = {'n': (-0.143, 0.120, 0.237), 'f': (0.202, 0.137, 0.280)}
+JF = dict(s=0.72, arm_rot=0.0, hand_rot=4.0, K=0.35, out=0.014, arm_out=0.010, dy=-0.03)
+def _side_depth(P):
+    """near-side body surface depth over the side plane: x(z, y) of the body's nearest side, smoothed"""
+    from scipy import ndimage
+    m = (wing_w(P, 'n') < 0.02) & (wing_w(P, 'f') < 0.02) & (P[:, 0] < 0.0) & (P[:, 1] > -0.30) & (P[:, 1] < 0.06)
+    B = 0.005; zz = np.arange(-0.45, 0.50, B); yy = np.arange(-0.32, 0.08, B); D = np.full((len(yy), len(zz)), np.nan)
+    iz = ((P[m, 2] - zz[0]) / B).astype(int); iy = ((P[m, 1] - yy[0]) / B).astype(int); x = P[m, 0]
+    ok = (iz >= 0) & (iz < len(zz)) & (iy >= 0) & (iy < len(yy))
+    np.fmin.at(D, (iy[ok], iz[ok]), x[ok]) if False else None
+    for a, b, v in zip(iy[ok], iz[ok], x[ok]):
+        if not v >= D[a, b]: D[a, b] = v
+    known = ~np.isnan(D); _, (ia, ib) = ndimage.distance_transform_edt(~known, return_indices=True); D = D[ia, ib]
+    D = ndimage.gaussian_filter(ndimage.median_filter(D, 7), 3)
+    return lambda z, y: ndimage.map_coordinates(D, [(y - yy[0]) / B, (z - zz[0]) / B], order=1, mode='nearest')
+def fold_morph_joints(P):
+    D = _side_depth(P); lab = np.load('grif_comp.npy'); cnt = np.bincount(lab); idx, dis = [], []
+    def r2(v, deg): t = np.radians(deg); c, s_ = np.cos(t), np.sin(t); return np.stack([c * v[..., 0] - s_ * v[..., 1], s_ * v[..., 0] + c * v[..., 1]], -1)
+    def ang(v): return np.degrees(np.arctan2(v[1], v[0]))
+    for s in 'nf':
+        sg = -1 if s == 'n' else 1; w = wing_w(P, s); S = SH[s]
+        # a wing point belongs to the fold if its mesh piece is a wing piece (as for the flap)
+        piece = (np.bincount(lab, weights=w, minlength=len(cnt)) / np.maximum(cnt, 1)) >= 0.5
+        m = np.nonzero(piece[lab])[0]; d = P[m] - S; a, b, c = d @ WU[s], d @ WV[s], d @ WN[s]
+        # q: the wing's plane seen from its upper (inner, dorsal) face: q = (-a, b), so laid on the side it reads right way round
+        q = np.stack([-a, b], 1)
+        f1 = np.array([-(np.array(FOLD1[s]) - S) @ WU[s], (np.array(FOLD1[s]) - S) @ WV[s]])
+        wr = np.array([-(np.array(WRIST[s]) - S) @ WU[s], (np.array(WRIST[s]) - S) @ WV[s]])
+        tip = np.array([-(np.array(WINGJ[s]['tip']) - S) @ WU[s], (np.array(WINGJ[s]['tip']) - S) @ WV[s]])
+        # hand = the pieces beyond the wrist (across the line through the wrist, square to the arm)
+        armd = wr - f1; na = armd / np.linalg.norm(armd)
+        beyond = (q - wr) @ na
+        hp = (np.bincount(lab[m], weights=beyond, minlength=len(cnt)) / np.maximum(np.bincount(lab[m], minlength=len(cnt)), 1)) > 0
+        hand = hp[lab[m]]
+        # laid on the side plane (z, y): seen from its upper face the open wing already reads as a folded one (shoulder at
+        # the front, leading edge below, the primaries trailing back), so the arm keeps its place about the shoulder (turned
+        # by arm_rot), and the hand closes its feather fan about the wrist (turned by hand_rot); all scaled by s
+        F1t = np.array([FOLD1['n'][2], FOLD1['n'][1] + JF['dy']]); sc_ = JF['s']
+        out = np.zeros((len(m), 2)); lay = np.zeros(len(m))
+        A = ~hand; out[A] = F1t + sc_ * r2(q[A] - f1, JF['arm_rot']); lay[A] = JF['arm_out']
+        Wt = F1t + sc_ * r2((wr - f1)[None], JF['arm_rot'])[0]
+        H = hand; hd = tip - wr; v = q[H] - wr; rr = np.hypot(v[:, 0], v[:, 1]); h0 = np.arctan2(hd[1], hd[0])
+        ph = (np.arctan2(v[:, 1], v[:, 0]) - h0 + np.pi) % (2 * np.pi) - np.pi
+        BW = 0.11; ctr = (np.floor(ph / BW) + 0.5) * BW; ph2 = ph + (JF['K'] - 1) * ctr
+        th = h0 + np.radians(JF['arm_rot'] + JF['hand_rot']) + ph2
+        out[H] = Wt + sc_ * rr[:, None] * np.stack([np.cos(th), np.sin(th)], 1)
+        lay[H] = 0.004 * np.abs(ctr) / BW
+        # onto the side of the body: x from the body's surface there, out by a little, the arm over the hand,
+        # each point keeping its own small offset through the wing's thickness (the upper face outward)
+        z, y = out[:, 0], out[:, 1]
+        x = D(z, y) - JF['out'] - lay + 0.6 * np.clip(-(c - np.median(c)), -0.01, 0.01) * 0  # (thickness kept below)
+        x = x - 0.5 * np.clip(-(c - np.median(c)), -0.012, 0.012)
+        Q = np.stack([x, y, z], 1)
+        if s == 'f': Q[:, 0] *= -1; Q[:, 1] -= FAR_DROP
+        idx.append(m); dis.append(Q - P[m])
+    full = np.zeros((len(P), 3)); np.add.at(full, np.concatenate(idx), np.concatenate(dis))
+    k = np.nonzero(np.abs(full).sum(1) > 0)[0]; return k, full[k].astype(np.float32)
+FOLD_MODE = 'joints'
+_fold_traced = fold_morph
+def fold_morph(P): return fold_morph_joints(P) if FOLD_MODE == 'joints' else _fold_traced(P)
