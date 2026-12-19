@@ -53,7 +53,10 @@ def weights(P):
     for s, sg in (('n', -1), ('f', 1)):
         S = SH[s]; T_ = np.array(WINGJ[s]['tip']); d = T_ - S; L = np.linalg.norm(d); u = d / L
         t = ((P - S) @ u) / L
-        wing = ss(SKIN_X0, 0.11, sg * x) * ss(-0.07, -0.03, y)   # (a wider blend at the root, so the base of the wing turns with it smoothly)
+        # the wing is whole mesh pieces (each feather is its own piece): a piece flaps with the wing if most of it lies in the
+        # wing's region, and then all of it does; any other piece (the ruff, the neck, the back) stays with the body
+        lab = np.load('grif_comp.npy'); cnt = np.bincount(lab); wr = wing_w(P, s)
+        wing = ((np.bincount(lab, weights=wr, minlength=len(cnt)) / np.maximum(cnt, 1)) >= 0.5).astype(float)[lab]
         put(s + 'wa', wing); put(s + 'wh', wing * (ss(HANDF - 0.04, HANDF + 0.04, t) if HANDF > 0 else 1.0))   # a narrow band, so it bends at one line
     for l in LEGJ:
         A = [np.array(LEGJ[l][k]) for k in 'abcd']; front = l[1] == 'f'
