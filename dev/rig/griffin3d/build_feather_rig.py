@@ -25,6 +25,7 @@ for k, nm in enumerate(ORDER):
     if nm in old2new:
         for c in (0, 1): idx[idx_old[:, c] == k, c] = old2new[nm]
 WING = {}
+HARD = -np.ones(N, np.int64)
 for s, side in (('n', 'Near'), ('f', 'Far')):
     m, q, f1, wr, fl, tp, dv, *_ = feathers.tips(s)
     # the arm: from the wing's hinge to the wrist; the hand: from the wrist out to the farthest point
@@ -69,6 +70,8 @@ for s, side in (('n', 'Near'), ('f', 'Far')):
     fbA = np.array(fb)[j1]
     # two bones a point: the nearest feather and the arm/hand under it (the neighbour feather's share goes to the base)
     idx[m, 0] = fbA; idx[m, 1] = base_b; w0[m] = wf
+    # one bone per point, for the no-stretch rig: the whole feather (from a little past its base) on its feather bone
+    HARD[m] = np.where(Um[r, j1] > 0.12, fbA, base_b)
     print(side, 'feathers', len(fb), 'hand/arm split points', (wh > 0.5).sum(), (wh <= 0.5).sum())
 # the wing's root pieces (coverts at the base of each wing, mostly over the back) go with the wing arm too, easing to the
 # chest right at the hinge (Ethan saw them left behind when he moved the wing)
@@ -111,6 +114,6 @@ for s in 'nf':
     for b in [WING[s]['arm'], WING[s]['hand']] + WING[s]['fb']:
         sel = m[(idx[m, 0] == b) & (w0[m] > 0.6)] if b in WING[s]['fb'] else m[(idx[m, 1] == b) & (w0[m] < 0.3)]
         if len(sel) > 30: KEY['stand'][b] = simfit(P[sel], P2[sel])
-np.savez_compressed('frig.npz', names=names, parent=parent, head=head, tail=tail, idx=idx.astype(np.uint8), w0=w0.astype(np.float32),
+np.savez_compressed('frig.npz', names=names, parent=parent, head=head, tail=tail, idx=idx.astype(np.uint8), w0=w0.astype(np.float32), hard=HARD.astype(np.int16),
                     **{'key_' + k: v for k, v in KEY.items()})
 print(len(names), 'bones:', ', '.join(names))
