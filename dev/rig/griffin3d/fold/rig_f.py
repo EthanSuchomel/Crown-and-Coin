@@ -76,12 +76,13 @@ def leg_ik(l, Wp, Tp, target, foot=None):
     R3 = np.eye(3) if foot is None else (Wp @ R1 @ R2).T @ rx(-(np.degrees(foot) - np.degrees(ang(D - C))))
     return {l + '1': R1, l + '2': R2, l + '3': R3}
 FOOT_ANG = {l: ang(np.array(LEGJ[l]['d'], float) - np.array(LEGJ[l]['c'], float)) for l in LEGJ}
-def frame(dy=0.0, pitch=0.0, roll=0.0, yaw=0.0, head=0.0, tail=0.0, tail_yaw=0.0, feet=None, footang=None, chest=0.0, jaw=0.0, dz=0.0, tail2=0.0):
+def frame(dy=0.0, pitch=0.0, roll=0.0, yaw=0.0, head=0.0, tail=0.0, tail_yaw=0.0, feet=None, footang=None, chest=0.0, jaw=0.0, dz=0.0, tail2=0.0, abd=None):
     Rb = rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch)
     R = {'body': Rb, 'chest': rx(chest), 'head': rx(head), 'jaw': rx(jaw), 'tail': rx(tail) @ rot((0, 1, 0), tail_yaw), 'tail2': rot((0, 1, 0), tail_yaw * 0.6) @ rx(tail2)}
     O = {'body': np.array([0, dy, dz])}; W, T = pose(R, O)
     if feet:
         for l, tgt in feet.items(): par = PARENT[l + '1']; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))
+        for l, a in (abd or {}).items(): R[l + '1'] = rot((0, 0, 1), a) @ R[l + '1']   # swing the leg sideways at the shoulder
         W, T = pose(R, O)
     return W, T
 def stand_feet():
@@ -104,21 +105,28 @@ def keyed(K, t):
     ts = [k[0] for k in K]; i = max(0, min(len(K) - 2, np.searchsorted(ts, t, 'right') - 1)); a, b = K[i], K[i + 1]
     u = np.clip((t - a[0]) / (b[0] - a[0]), 0, 1); u = u * u * (3 - 2 * u)
     return {k: a[1].get(k, 0.0) + (b[1].get(k, 0.0) - a[1].get(k, 0.0)) * u for k in set(a[1]) | set(b[1])}
-BITE = [(0.0, {}), (0.3, dict(pitch=-8, chest=-7, head=-6, jaw=14, dy=0.012, dz=-0.025, tail=-6)),
-        (0.46, dict(pitch=-10, chest=-9, head=-8, jaw=38, dy=0.016, dz=-0.035, tail=-8)),
-        (0.58, dict(pitch=7, chest=6, head=-11, jaw=40, dy=-0.01, dz=0.07, tail=6)),
-        (0.66, dict(pitch=8, chest=7, head=-11, jaw=0, dy=-0.012, dz=0.075, tail=6)),
-        (0.8, dict(pitch=6, chest=5, head=-8, jaw=0, dy=-0.008, dz=0.055, tail=4)), (1.0, {})]
+# the bite: a head dip and snap only; the body stays planted (Ethan: "more of just a head dip and bite not a full body pullback")
+BITE = [(0.0, {}), (0.25, dict(head=-7, chest=-2, jaw=10)),
+        (0.45, dict(head=16, chest=5, jaw=38, pitch=1.5)),
+        (0.55, dict(head=19, chest=6, jaw=0, pitch=1.5)),
+        (0.75, dict(head=10, chest=3, jaw=0, pitch=0.5)), (1.0, {})]
 def bite(t):
     k = keyed(BITE, t); feet, fa = stand_feet()
     return frame(feet=feet, footang=fa, **k)
-CLAW = [(0.0, {}), (0.3, dict(pitch=-10, chest=-6, head=-6, dy=0.015, dz=-0.01, roll=-4, fz=0.13, fy=0.17, fa=-40, tail=-5)),
-        (0.45, dict(pitch=-12, chest=-8, head=-8, dy=0.02, dz=-0.015, roll=-5, fz=0.16, fy=0.19, fa=-55, tail=-6)),
-        (0.58, dict(pitch=7, chest=5, head=-8, dy=-0.008, dz=0.03, roll=2, fz=0.02, fy=0.025, fa=30, tail=4)),
-        (0.7, dict(pitch=6, chest=4, head=-7, dy=-0.006, dz=0.025, roll=2, fz=-0.03, fy=0.005, fa=35, tail=3)),
-        (1.0, {})]
+# the claw swipe: a big cat-like swat across the front of the chest. The near eagle foot cocks up high beside the head and
+# out to the side, talons spread, then sweeps forward, down and in across the front of the chest to the far side, the body
+# twisting into it, then pulls back. fz/fy: foot offset forward/up; fa: foot angle; abd: sideways swing at the shoulder
+# (- = out to the near side, + = across to the far side); yaw/roll: the body twists into the swing
+CLAW = [(0.0, dict(abd=0.0)),
+        (0.28, dict(pitch=-14, chest=-8, head=-4, dy=0.03, dz=-0.01, roll=-4, yaw=-6, fz=0.12, fy=0.30, fa=-60, abd=-20, tail=-6)),
+        (0.42, dict(pitch=-16, chest=-9, head=-5, dy=0.035, dz=-0.012, roll=-5, yaw=-8, fz=0.13, fy=0.33, fa=-70, abd=-22, tail=-7)),
+        (0.50, dict(pitch=-8, chest=-3, head=-6, dy=0.025, dz=0.02, roll=-1, yaw=-2, fz=0.27, fy=0.24, fa=-30, abd=-8, tail=-2)),
+        (0.58, dict(pitch=2, chest=3, head=-7, dy=0.008, dz=0.035, roll=3, yaw=6, fz=0.20, fy=0.10, fa=20, abd=15, tail=3)),
+        (0.66, dict(pitch=6, chest=5, head=-7, dy=-0.004, dz=0.035, roll=5, yaw=10, fz=0.06, fy=0.02, fa=45, abd=26, tail=5)),
+        (0.78, dict(pitch=4, chest=3, head=-5, dy=-0.003, dz=0.025, roll=3, yaw=7, fz=0.02, fy=0.0, fa=30, abd=18, tail=3)),
+        (1.0, dict(abd=0.0))]
 def claw(t):
-    k = keyed(CLAW, t); feet, fa = stand_feet(); fz, fy, fan = k.pop('fz'), k.pop('fy'), k.pop('fa')
+    k = keyed(CLAW, t); feet, fa = stand_feet(); fz, fy, fan = k.pop('fz', 0.0), k.pop('fy', 0.0), k.pop('fa', 0.0); ab = float(k.pop('abd'))
     feet['nf'] = feet['nf'] + np.array([0, fy, fz]); fa['nf'] = fa['nf'] + np.radians(fan)
-    return frame(feet=feet, footang=fa, **k)
+    return frame(feet=feet, footang=fa, abd={'nf': ab}, **k)
 def frames(): return [stand()] + [walk(i / 16) for i in range(16)] + [bite(i / 16) for i in range(16)] + [claw(i / 16) for i in range(16)]
