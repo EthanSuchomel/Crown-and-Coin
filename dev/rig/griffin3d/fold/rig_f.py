@@ -103,7 +103,7 @@ def frame(dy=0.0, pitch=0.0, roll=0.0, yaw=0.0, head=0.0, tail=0.0, tail_yaw=0.0
 def stand_feet():
     return {l: np.array(LEGJ[l]['c'], float) for l in LEGJ}, dict(FOOT_ANG)
 def stand(): f, fa = stand_feet(); return frame(feet=f, footang=fa)
-WALK = dict(stride=0.2, duty=0.66, lift=0.045, bob=0.008, roll=2.0, yaw=2.0, head=3.0, tail=4.0, toe=25.0)
+WALK = dict(stride=0.26, duty=0.66, lift=0.05, bob=0.008, roll=2.0, yaw=2.0, head=3.0, tail=4.0, toe=25.0)
 PHASE = {'nh': 0.0, 'nf': 0.25, 'fh': 0.5, 'ff': 0.75}
 def walk(t):
     a = WALK; feet, fa = stand_feet(); E = a['stride'] * a['duty'] / 2
