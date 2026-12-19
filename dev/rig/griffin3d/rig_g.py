@@ -155,7 +155,7 @@ def fold_morph(P):
 # from the wrist along the lower side towards the tail, its feather fan closed. The upper (dorsal) face ends up outward.
 FOLD1 = {'n': (-0.061, -0.070, 0.263), 'f': (0.121, -0.064, 0.276)}
 WRIST = {'n': (-0.143, 0.120, 0.237), 'f': (0.202, 0.137, 0.280)}
-JF = dict(s=0.72, arm_rot=0.0, hand_rot=4.0, K=0.35, out=0.014, arm_out=0.010, dy=-0.03)
+JF = dict(s=0.8782, arm_rot=11.096, hand_rot=-15.68, K=0.4285, out=0.014, arm_out=0.010, dy=0.0113, dz=0.0006, hand_s=0.8761)   # fitted to Ethan's dots (fit_fold.py)
 def _side_depth(P):
     """near-side body surface depth over the side plane: x(z, y) of the body's nearest side, smoothed"""
     from scipy import ndimage
@@ -191,7 +191,7 @@ def fold_morph_joints(P):
         # laid on the side plane (z, y): seen from its upper face the open wing already reads as a folded one (shoulder at
         # the front, leading edge below, the primaries trailing back), so the arm keeps its place about the shoulder (turned
         # by arm_rot), and the hand closes its feather fan about the wrist (turned by hand_rot); all scaled by s
-        F1t = np.array([FOLD1['n'][2], FOLD1['n'][1] + JF['dy']]); sc_ = JF['s']
+        F1t = np.array([FOLD1['n'][2] + JF.get('dz', 0.0), FOLD1['n'][1] + JF['dy']]); sc_ = JF['s']
         out = np.zeros((len(m), 2)); lay = np.zeros(len(m))
         A = ~hand; out[A] = F1t + sc_ * r2(q[A] - f1, JF['arm_rot']); lay[A] = JF['arm_out']
         Wt = F1t + sc_ * r2((wr - f1)[None], JF['arm_rot'])[0]
@@ -199,7 +199,7 @@ def fold_morph_joints(P):
         ph = (np.arctan2(v[:, 1], v[:, 0]) - h0 + np.pi) % (2 * np.pi) - np.pi
         BW = 0.11; ctr = (np.floor(ph / BW) + 0.5) * BW; ph2 = ph + (JF['K'] - 1) * ctr
         th = h0 + np.radians(JF['arm_rot'] + JF['hand_rot']) + ph2
-        out[H] = Wt + sc_ * rr[:, None] * np.stack([np.cos(th), np.sin(th)], 1)
+        out[H] = Wt + sc_ * JF.get('hand_s', 1.0) * rr[:, None] * np.stack([np.cos(th), np.sin(th)], 1)
         lay[H] = 0.004 * np.abs(ctr) / BW
         # onto the side of the body: x from the body's surface there, out by a little, the arm over the hand,
         # each point keeping its own small offset through the wing's thickness (the upper face outward)
