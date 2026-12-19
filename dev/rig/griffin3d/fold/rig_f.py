@@ -1,0 +1,101 @@
+# The landed Griffin: Ethan's second Hi3D model (wings folded along the back, tail fanned up). GLB coords: x across (near
+# side -x), y up (talons about y -0.28), z forward (beak +z). Bones: body, chest, head, tail (two pieces), each leg in three.
+# The folded wings ride on the chest and body; nothing flaps here.
+import numpy as np
+GROUND = -0.28
+LEGJ = {  # hind: hip, heel (the hock at the back), ankle, toes; front: shoulder, elbow, ankle, toes
+    'nh': {'a': (-0.11, 0.0, -0.03), 'b': (-0.13, -0.14, -0.12), 'c': (-0.14, -0.215, -0.09), 'd': (-0.16, -0.255, -0.05)},
+    'fh': {'a': (0.10, 0.0, -0.03), 'b': (0.12, -0.14, -0.115), 'c': (0.13, -0.215, -0.085), 'd': (0.15, -0.255, -0.045)},
+    'nf': {'a': (-0.10, 0.0, 0.22), 'b': (-0.115, -0.13, 0.225), 'c': (-0.13, -0.21, 0.28), 'd': (-0.14, -0.255, 0.335)},
+    'ff': {'a': (0.09, 0.0, 0.225), 'b': (0.105, -0.13, 0.23), 'c': (0.115, -0.21, 0.285), 'd': (0.125, -0.255, 0.34)}}
+J = {'body': (0.0, -0.02, 0.0), 'chest': (0.0, 0.0, 0.18), 'head': (0.0, 0.08, 0.31), 'tail': (0.0, 0.0, -0.17), 'tail2': (0.0, 0.0, -0.3)}
+PARENT = {'body': None, 'chest': 'body', 'head': 'chest', 'tail': 'body', 'tail2': 'tail'}
+for l in LEGJ:
+    for i, k in enumerate('abc'):
+        J[l + str(i + 1)] = LEGJ[l][k]; PARENT[l + str(i + 1)] = ('body' if l[1] == 'h' else 'chest') if i == 0 else l + str(i)
+ORDER = ['body', 'chest', 'head', 'tail', 'tail2'] + [l + str(i) for l in LEGJ for i in (1, 2, 3)]
+BI = {k: i for i, k in enumerate(ORDER)}
+def ss(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def seg(P, a, b):
+    a = np.asarray(a, float); b = np.asarray(b, float); ab = b - a; t = np.clip(((P - a) @ ab) / (ab @ ab), 0, 1)
+    return np.linalg.norm(P - (a + t[:, None] * ab), axis=1), t
+LEGR = {'h': (0.075, 0.045, 0.06), 'f': (0.06, 0.045, 0.06)}   # radius around each leg piece
+def weights(P):
+    x, y, z = P.T; n = len(P); Wt = np.zeros((n, len(ORDER)), np.float32)
+    up = ss(0.06, 0.2, z); Wt[:, BI['body']] = 1 - up; Wt[:, BI['chest']] = up
+    def put(k, w): Wt[:] *= (1 - w[:, None]); Wt[:, BI[k]] += w
+    put('head', ss(0.27, 0.33, z) * ss(-0.02, 0.06, y))
+    put('tail', ss(-0.12, -0.2, z)); put('tail2', ss(-0.25, -0.34, z))
+    for l in LEGJ:
+        A = [np.array(LEGJ[l][k]) for k in 'abcd']; hind = l[1] == 'h'; r = LEGR[l[1]]
+        d1, t1 = seg(P, A[0], A[1]); d2, _ = seg(P, A[1], A[2]); d3, _ = seg(P, A[2], A[3])
+        side = (1 - ss(-0.03, 0.0, x)) if l[0] == 'n' else ss(0.0, 0.03, x)
+        w1 = (1 - ss(r[0], r[0] + 0.02, d1)) * ss(0.0, 0.4, t1) * (1 - ss(-0.06, -0.01, y))
+        w2 = 1 - ss(r[1], r[1] + 0.015, d2); w3 = 1 - ss(r[2], r[2] + 0.015, d3)
+        k = np.argmin(np.stack([d1, d2, d3]), 0)
+        gate = (1 - ss(-0.18, -0.12, z)) if hind else 1.0   # (not the tail feathers behind the hind legs)
+        gate = gate * (ss(-0.16, -0.2, z) * 0 + 1) * (1 - ss(-0.02, 0.03, y)) if True else gate
+        for nm, w in (('1', w1 * (k == 0)), ('2', w2 * (k == 1)), ('3', w3 * (k == 2))):
+            put(l + nm, w * side * (1 - ss(-0.02, 0.03, y)) * (ss(-0.2, -0.15, z) if hind else 1))
+    o = np.argsort(-Wt, 1)[:, :2]; w2_ = np.take_along_axis(Wt, o, 1); s_ = w2_.sum(1, keepdims=True); s_[s_ == 0] = 1; w2_ /= s_
+    return o.astype(np.uint8), w2_[:, 0].astype(np.float32)
+def rot(axis, deg):
+    a = np.asarray(axis, float); a = a / np.linalg.norm(a); t = np.radians(deg); K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
+def rx(d): return rot((1, 0, 0), d)
+def pose(R, O=None):
+    W = {}; T = {}; O = O or {}
+    for k in ORDER:
+        p = PARENT[k]; Rl = R.get(k, np.eye(3))
+        if p is None: W[k] = Rl; T[k] = np.array(J[k], float) + O.get(k, 0)
+        else: W[k] = W[p] @ Rl; T[k] = T[p] + W[p] @ (np.array(J[k]) - np.array(J[p]) + O.get(k, 0))
+    return W, T
+def skin(P, idx, w0, W, T):
+    Wm = np.stack([W[k] for k in ORDER]); Tm = np.stack([T[k] for k in ORDER]); Jm = np.stack([np.array(J[k], float) for k in ORDER])
+    out = np.zeros_like(P)
+    for slot, w in ((0, w0), (1, 1 - w0)):
+        b = idx[:, slot]
+        for k in np.unique(b):
+            m = b == k; out[m] += w[m, None] * ((P[m] - Jm[k]) @ Wm[k].T + Tm[k])
+    return out
+# ---- animation (the same walk as the flying model's landed frames)
+LL = {l: (np.hypot(*(np.subtract(LEGJ[l]['b'], LEGJ[l]['a']))[1:]), np.hypot(*(np.subtract(LEGJ[l]['c'], LEGJ[l]['b']))[1:])) for l in LEGJ}
+def ang(v): return np.arctan2(v[2], -v[1])
+def leg_ik(l, Wp, Tp, target, foot=None):
+    A, B, C, D = (np.array(LEGJ[l][k], float) for k in 'abcd'); l1, l2 = LL[l]; par = PARENT[l + '1']
+    Aw = Tp + Wp @ (A - np.array(J[par])); t = Wp.T @ (np.asarray(target, float) - Aw)
+    Dd = np.clip(np.hypot(t[1], t[2]), abs(l1 - l2) + 1e-6, l1 + l2 - 1e-6); a_t = np.arctan2(t[2], -t[1])
+    a1 = np.arccos(np.clip((l1 * l1 + Dd * Dd - l2 * l2) / (2 * l1 * Dd), -1, 1))
+    r1, r2 = ang(B - A), ang(C - B); restbend = np.sign(((B - A)[2] * (C - B)[1] - (B - A)[1] * (C - B)[2]) or 1)
+    th1 = a_t - restbend * a1
+    kn = np.array([-np.cos(th1) * l1, np.sin(th1) * l1]); an = np.array([-np.cos(a_t) * Dd, np.sin(a_t) * Dd])
+    th2 = np.arctan2(an[1] - kn[1], -(an[0] - kn[0]))
+    d1 = np.degrees(th1 - r1); d2 = np.degrees(th2 - r2)
+    R1 = rx(-d1); R2 = rx(-(d2 - d1))
+    R3 = np.eye(3) if foot is None else (Wp @ R1 @ R2).T @ rx(-(np.degrees(foot) - np.degrees(ang(D - C))))
+    return {l + '1': R1, l + '2': R2, l + '3': R3}
+FOOT_ANG = {l: ang(np.array(LEGJ[l]['d'], float) - np.array(LEGJ[l]['c'], float)) for l in LEGJ}
+def frame(dy=0.0, pitch=0.0, roll=0.0, yaw=0.0, head=0.0, tail=0.0, tail_yaw=0.0, feet=None, footang=None):
+    Rb = rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch)
+    R = {'body': Rb, 'head': rx(head), 'tail': rx(tail) @ rot((0, 1, 0), tail_yaw), 'tail2': rot((0, 1, 0), tail_yaw * 0.6)}
+    O = {'body': np.array([0, dy, 0])}; W, T = pose(R, O)
+    if feet:
+        for l, tgt in feet.items(): par = PARENT[l + '1']; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))
+        W, T = pose(R, O)
+    return W, T
+def stand_feet():
+    return {l: np.array(LEGJ[l]['c'], float) for l in LEGJ}, dict(FOOT_ANG)
+def stand(): f, fa = stand_feet(); return frame(feet=f, footang=fa)
+WALK = dict(stride=0.2, duty=0.66, lift=0.045, bob=0.008, roll=2.0, yaw=2.0, head=3.0, tail=4.0, toe=25.0)
+PHASE = {'nh': 0.0, 'nf': 0.25, 'fh': 0.5, 'ff': 0.75}
+def walk(t):
+    a = WALK; feet, fa = stand_feet(); E = a['stride'] * a['duty'] / 2
+    for l, off in PHASE.items():
+        p = (t - off) % 1.0
+        if p < a['duty']: u = p / a['duty']; zf = E - 2 * E * u; lift = 0.0; pc = np.radians(a['toe']) * max(0, (u - 0.8) / 0.2)
+        else:
+            u = (p - a['duty']) / (1 - a['duty']); e = u * u * (3 - 2 * u); zf = -E + 2 * E * e; lift = a['lift'] * np.sin(np.pi * u); pc = np.radians(a['toe']) * (1 - u) * 0.6
+        feet[l] = feet[l] + np.array([0, lift, zf]); fa[l] = fa[l] + pc
+    ph = 2 * np.pi * t
+    return frame(dy=-a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph), head=a['head'] * np.sin(2 * ph), tail_yaw=a['tail'] * np.sin(ph), feet=feet, footang=fa)
+def frames(): return [stand()] + [walk(i / 16) for i in range(16)]
