@@ -45,6 +45,11 @@ for s, side in (('n', 'Near'), ('f', 'Far')):
             ab = wr - f1; u = np.clip(((t2 - f1) @ ab) / (ab @ ab), 0.05, 1.0); base = f1 + u * ab; par = f'{side} wing arm'
         fb.append(add(f'{side} feather {k + 1}', par, to3(base), to3(t2)))
     WING[s] = dict(m=m, q=q, f1=f1, wr=wr, arm=ia, hand=ih, fb=fb, tips=tp, fl=fl)
+    # the wing's points: the area Ethan painted in Blender (wing_paint.npz), if there is one
+    import os
+    if os.path.exists('wing_paint.npz'):
+        WP = np.load('wing_paint.npz'); m = np.nonzero(WP['near' if s == 'n' else 'far'] >= 0.5)[0]
+        dd = P[m] - S; q = np.stack([-(dd @ WU[s]), fl * (dd @ WV[s])], 1); WING[s]['m'] = m; WING[s]['q'] = q
     # weights for the wing's points: hand vs arm by the line through the wrist, softly
     along = (q - wr) @ arm_d; wh = ss(-0.015, 0.015, along)
     base_b = np.where(wh > 0.5, ih, ia)
@@ -69,7 +74,16 @@ for s, side in (('n', 'Near'), ('f', 'Far')):
 # chest right at the hinge (Ethan saw them left behind when he moved the wing)
 ROOTP = {'n': [54, 62, 67, 68, 71, 72], 'f': [103, 104, 105, 106, 109, 113, 114]}
 chest_b = names.index('Chest')
-for s in 'nf':
+import os
+PAINTED = os.path.exists('wing_paint.npz')
+if PAINTED:
+    # anything not painted as wing on either side but left on a wing bone goes to the chest
+    WP = np.load('wing_paint.npz'); wing_any = (WP['near'] >= 0.5) | (WP['far'] >= 0.5)
+    wingb = np.array([i for i, n in enumerate(names) if ' wing ' in n or ' feather ' in n])
+    bad = ~wing_any & (np.isin(idx[:, 0], wingb) | np.isin(idx[:, 1], wingb))
+    idx[bad, 0] = chest_b; idx[bad, 1] = chest_b; w0[bad] = 1.0
+    print('unpainted points moved to the chest', int(bad.sum()))
+for s in ([] if PAINTED else 'nf'):
     sel = np.nonzero(np.isin(lab, ROOTP[s]))[0]; dpv = np.linalg.norm(P[sel] - np.array(PIVOT[s]), axis=1)
     idx[sel, 0] = WING[s]['arm']; idx[sel, 1] = chest_b; w0[sel] = ss(0.01, 0.05, dpv)
     print(s, 'root pieces', len(sel), 'points; mean weight', round(float(w0[sel].mean()), 2))
