@@ -11,11 +11,11 @@ YAW, PITCH, ORTHO = globals().get('YAW', 20), globals().get('PITCH', 8), globals
 TARGET = Vector(globals().get('TARGET', (0.0, 0.0, 0.0))); RES = globals().get('RES', (960, 720)); PFX = globals().get('PFX', 'v1_')
 TEAMS = globals().get('TEAMS', ('blue', 'red')); FRAMES = globals().get('FRAMES', None)
 UNIT = globals().get('UNIT', 'batA'); sc = bpy.data.scenes.get('Bat3D') or bpy.data.scenes.new('Bat3D'); bpy.context.window.scene = sc
-for s_ in list(bpy.data.scenes):
-    if s_ is not sc: bpy.data.scenes.remove(s_)
-for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+# clear only this render scene (other scenes, such as a rig Ethan is posing, are left alone), then drop unused data
+for o in list(sc.objects): bpy.data.objects.remove(o)
 for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.cameras):
-    for d in list(coll): coll.remove(d)
+    for d in list(coll):
+        if d.users == 0: coll.remove(d)
 bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, UNIT + '_hi3d.glb'))
 ob = [o for o in sc.objects if o.type == 'MESH'][0]; me = ob.data; ob.name = UNIT + 'Mesh'
 mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
