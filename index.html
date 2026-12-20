@@ -5747,6 +5747,7 @@ setInterval(arenaWarm,5000);
 let _arHide=0;
 function showArena(on){ const ov=$('#arenaOv'); clearTimeout(_arHide);
   if(on){ ov.classList.remove('arfade-out'); ov.hidden=false; ov.classList.add('arfade-in'); $('#arenaLoad').hidden=AR.ready; return; }
+  ov.classList.remove('arprep'); ov.style.opacity=''; ov.style.transform=''; ov.style.clipPath=''; ov.style.transition='';
   if(ov.hidden) return; ov.classList.remove('arfade-in'); ov.classList.add('arfade-out'); $('#arenaLoad').hidden=true;
   _arHide=setTimeout(()=>{ ov.hidden=true; ov.classList.remove('arfade-out'); },reducedMotion()?0:420); }
 const reducedMotion=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -5754,7 +5755,7 @@ const reducedMotion=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motio
 // redrawing the whole map every frame stutters), always holding the wider of the two views and swapping the view at the
 // zoomed-in end: zooming in it scales the wide map up and then switches to the close view; zooming out it switches to the
 // wide view first, shown scaled up, and lets it shrink back.
-function animVB(to,D){ return new Promise(res=>{ cancelAnimationFrame(_vbAnim); const m=$('#map'), from=_vb||vbFor(null);
+function animVB(to,D,ease){ return new Promise(res=>{ cancelAnimationFrame(_vbAnim); const m=$('#map'), from=_vb||vbFor(null);
   if(reducedMotion()||!m||!m.clientWidth){ setVB(to); res(); return; }
   const W=m.clientWidth, H=m.clientHeight, fit=v=>{ const k=Math.min(W/v[2],H/v[3]); return {k,ox:(W-v[2]*k)/2-v[0]*k,oy:(H-v[3]*k)/2-v[1]*k}; };
   const T=(a,b)=>{ const A=fit(a), B=fit(b), sc=B.k/A.k; return `translate(${(B.ox-sc*A.ox).toFixed(1)}px,${(B.oy-sc*A.oy).toFixed(1)}px) scale(${sc.toFixed(4)})`; };
@@ -5762,15 +5763,71 @@ function animVB(to,D){ return new Promise(res=>{ cancelAnimationFrame(_vbAnim); 
   m.style.transformOrigin='0 0'; m.style.willChange='transform'; m.style.transition='none';
   if(zoomIn){ setVB(from); m.style.transform='none'; } else { setVB(to); m.style.transform=T(to,from); }
   m.getBoundingClientRect();
-  m.style.transition=`transform ${D}ms cubic-bezier(.62,0,.32,1)`; m.style.transform=zoomIn?T(from,to):'none';
+  m.style.transition=`transform ${D}ms ${ease||'cubic-bezier(.62,0,.32,1)'}`; m.style.transform=zoomIn?T(from,to):'none';
   setTimeout(()=>{ m.style.transition='none'; if(zoomIn) setVB(to); m.style.transform=''; m.getBoundingClientRect(); m.style.transition=''; m.style.willChange=''; res(); },D+30); }); }
+
+// ----- the hex opening into the arena (2026-12-20) -----
+const WAR_T={in:2000, dive:1900, open:1050, close:800, out:1700};
+let WAR_Z=Promise.resolve();
+// the two zooms run as one move: the first ends still moving, the second starts at that speed
+const WAR_EASE1='cubic-bezier(.5,0,.75,.6)', WAR_EASE2='cubic-bezier(.25,.4,.35,1)';
+let WAR_OPEN=null;   // the arena opened from a hex: {f, ...} so it can close back into it
+// the arena laid out but not shown yet (it's set up behind the board while the board zooms)
+function arPrep(f){ const ov=$('#arenaOv'); clearTimeout(_arHide); ov.classList.remove('arfade-in','arfade-out');
+  if(reducedMotion()||!f||f.to==null||!$('#map')){ showArena(true); return; }
+  ov.hidden=false; ov.classList.add('arprep'); ov.style.opacity='0'; $('#arenaLoad').hidden=true; }
+// where the board's hex id is on the screen now: its centre and height in pixels
+function hexOnScreen(id,v){ const m=$('#map'), r=m.getBoundingClientRect(), W=m.clientWidth, H=m.clientHeight, k=Math.min(W/v[2],H/v[3]),
+    ox=(W-v[2]*k)/2-v[0]*k, oy=(H-v[3]*k)/2-v[1]*k, [hx,hy]=hexCenter(id);
+  return {x:r.left+ox+hx*k, y:r.top+oy+hy*k, h:2*HR*k, k}; }
+const hexClip=(cx,cy,R)=>'polygon('+[0,1,2,3,4,5].map(i=>{ const a=Math.PI/3*i; return `${(cx-R*Math.sin(a)).toFixed(1)}px ${(cy-R*Math.cos(a)).toFixed(1)}px`; }).join(',')+')';
+// the overlay drawn small, over the hex: its middle on the hex's middle, its height the hex's height
+function ovOnHex(ov,hs){ const o=ov.getBoundingClientRect(), W=ov.clientWidth, H=ov.clientHeight, sc=hs.h/H;
+  return `translate(${(hs.x-o.left-sc*W/2).toFixed(1)}px,${(hs.y-o.top-sc*H/2).toFixed(1)}px) scale(${sc.toFixed(5)})`; }
+const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+async function warOpen(f){
+  const ov=$('#arenaOv'), m=$('#map');
+  await WAR_Z;   // the first zoom, onto the two hexes, finishes first; then straight on into the defending one
+  if(!ov.classList.contains('arprep')){ return; }
+  const W=ov.clientWidth, H=ov.clientHeight, id=f.to, from=_vb||vbFor(null);
+  // the close-up: the defending hex as tall as the arena, in the arena's middle
+  const o=ov.getBoundingClientRect(), mr=m.getBoundingClientRect(), k=H/(2*HR), [hx,hy]=hexCenter(id);
+  const cxm=o.left+W/2-mr.left, cym=o.top+H/2-mr.top, to=[hx-cxm/k, hy-cym/k, m.clientWidth/k, m.clientHeight/k];
+  const hs0=hexOnScreen(id,from);
+  ov.style.transformOrigin='0 0'; ov.style.transition='none'; ov.style.transform=ovOnHex(ov,hs0); ov.style.clipPath=hexClip(W/2,H/2,H/2); ov.style.opacity='0';
+  ov.getBoundingClientRect();
+  // one move: the board dives into the hex, the arena grows with it inside the hex's outline and fades in, and the
+  // hex-shaped window starts opening to the whole screen as the dive slows down (so the move never stops)
+  const late=Math.round(WAR_T.dive*.78);
+  ov.style.transition=`transform ${WAR_T.dive}ms ${WAR_EASE2}, opacity ${Math.round(WAR_T.dive*.7)}ms ease-in ${Math.round(WAR_T.dive*.2)}ms, clip-path ${WAR_T.open}ms cubic-bezier(.45,0,.25,1) ${late}ms`;
+  ov.style.transform='none'; ov.style.opacity='1'; ov.style.clipPath=hexClip(W/2,H/2,Math.hypot(W,H)*.62);
+  WAR_OPEN={f};
+  await Promise.all([animVB(to,WAR_T.dive,WAR_EASE2), new Promise(r=>setTimeout(r,late+WAR_T.open+30))]);
+  ov.style.transition=''; ov.style.clipPath=''; ov.style.transform=''; ov.style.opacity=''; ov.classList.remove('arprep');
+}
+async function warClose(f){
+  const ov=$('#arenaOv');
+  if(!WAR_OPEN||reducedMotion()){ WAR_OPEN=null; showArena(false); return; }
+  WAR_OPEN=null;
+  const W=ov.clientWidth, H=ov.clientHeight, id=f.to;
+  // one move back: the battlefield closes to the hex's outline, and while it's closing it starts shrinking back into its
+  // place on the board as the board eases out, fading away
+  $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){}
+  _zoomHex=null; _zoomMode=null; const to=vbFor(null), hs1=hexOnScreen(id,to), late=Math.round(WAR_T.close*.7), ease='cubic-bezier(.55,0,.3,1)';
+  ov.style.transformOrigin='0 0'; ov.style.transition='none'; ov.style.clipPath=hexClip(W/2,H/2,Math.hypot(W,H)*.62); ov.getBoundingClientRect();
+  ov.style.transition=`clip-path ${WAR_T.close}ms cubic-bezier(.45,0,.25,1), transform ${WAR_T.out}ms ${ease} ${late}ms, opacity ${Math.round(WAR_T.out*.55)}ms ease-out ${late+Math.round(WAR_T.out*.35)}ms`;
+  ov.style.clipPath=hexClip(W/2,H/2,H/2); ov.style.transform=ovOnHex(ov,hs1); ov.style.opacity='0';
+  await new Promise(r=>setTimeout(r,late));
+  await animVB(to,WAR_T.out,ease);
+  ov.hidden=true; ov.style.transition=''; ov.style.clipPath=''; ov.style.transform=''; ov.style.opacity=''; ov.classList.remove('arprep');
+}
 // the view of the two hexes going to war, with a little of the land round them
 function warView(f){ const [ax,ay]=hexCenter(f.from), [bx,by]=hexCenter(f.to), bd=$('.board'), W=bd&&bd.offsetWidth||400, H=bd&&bd.offsetHeight||300;
   let w=Math.abs(ax-bx)+HR*3.4, h=Math.abs(ay-by)+HR*3.4; if(w/h<W/H) w=h*W/H; else h=w*H/W;
   return toFull([(ax+bx)/2-w/2,(ay+by)/2-h/2,w,h]); }
 async function warZoomIn(f){ if(!f||f.from==null||f.to==null||!S||!S.tiles[f.from]) return;
   try{ placeBubbles(false); }catch(e){} $('#app').classList.add('warzoom'); WAR_HEX=[f.from,f.to]; try{ renderWarMarks(); }catch(e){}
-  await animVB(warView(f),950); await new Promise(r=>setTimeout(r,reducedMotion()?0:180)); }
+  await animVB(warView(f),WAR_T.in,WAR_EASE1); }
 async function warZoomOut(){ if(!$('#app').classList.contains('warzoom')) return; $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){}
   _zoomHex=null; _zoomMode=null; await animVB(vbFor(null),700); }
 // the two hexes glow while the board is zoomed in on them
@@ -5780,10 +5837,11 @@ function renderWarMarks(){ const m=$('#map'); if(!m) return; let g=m.querySelect
 // role: 'local' (one screen, the computer commands the other side), 'host' (this device runs it), 'guest'
 function playFight(f,role,hooks){
   hooks=hooks||{};
-  return warZoomIn(f).then(()=>playFight0(f,role,hooks)).then(r=>{ warZoomOut(); return r; });
+  WAR_Z=warZoomIn(f);   // the board eases in while the arena is set up behind it (no wait between the two)
+  return playFight0(f,role,hooks).then(r=>{ warZoomOut(); return r; });
 }
 function playFight0(f,role,hooks){
-  showArena(true);
+  arPrep(f);
   return arenaReady().then(ok=>new Promise(res=>{
     $('#arenaLoad').hidden=true;
     if(!ok){ showArena(false); res(null); return; }   // the arena didn't load: the fight is settled on the board instead
@@ -5799,7 +5857,7 @@ function playFight0(f,role,hooks){
       if(m.cc==='end'&&role!=='guest'){ if(!AR.result){ AR.result=m.result; if(hooks.end) hooks.end(m.result); } }
       else if(m.cc==='snap'&&role==='host'){ if(hooks.snap) hooks.snap(m.s); }
       else if((m.cc==='order'||m.cc==='speed')&&role==='guest'){ if(hooks.cmd) hooks.cmd(m); }
-      else if(m.cc==='close'){ if(!AR.result) return; AR.onMsg=null; AR.abort=null; showArena(false); res(AR.result); }
+      else if(m.cc==='close'){ if(!AR.result) return; AR.onMsg=null; AR.abort=null; warClose(f).then(()=>res(AR.result)); }
     };
     AR.abort=()=>{ AR.onMsg=null; AR.abort=null; showArena(false); res(null); };
     const cols=[0,1].map(t=>{ const q=sideOf(t); const C=COLORS[q.col]; return {c:q.color,i:inkOf(q),t:txtOf(q),n:C?C.name:(t?'Red':'Blue')}; });
@@ -5807,6 +5865,7 @@ function playFight0(f,role,hooks){
     const aiSide=[f.att,f.def].find(i=>S.players[i].ai);
     arenaPost({cc:'setup',role,me,ai:hooks.ai||(role==='local'?[1-me]:[]),lvl:aiLv(aiSide!=null?aiSide:Math.max(0,S.players.findIndex(p=>p.ai))),map:f.map,hold:1-tA,seed:f.seed,armies,factions,title:MAP_TITLE[f.map]||'Battle',sub,cols,mods});
     if(hooks.started) hooks.started();
+    warOpen(f);
   }));
 }
 // what happened, for the panel and the log
