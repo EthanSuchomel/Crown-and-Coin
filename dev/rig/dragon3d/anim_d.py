@@ -45,6 +45,7 @@ def _straight_tail():
         Rk = _rot_to(dn, M.T @ target); S[k] = Rk; M = M @ Rk; rest_prev, posed_prev = dn, target
     return S
 STRAIGHT = _straight_tail()
+STRAIGHTEN = False   # Ethan: "Put the tail back to its original position" (the model's own tail, still wagging as it walks)
 def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, neck=0.0, neck_yaw=0.0, head=0.0, jaw=0.0, tail=0.0, tail_yaw=0.0,
           feet=None, footang=None, wings=None, wag=None):
     R = {'Hips': rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch), 'Chest': rx(chest), 'Head': rx(head), 'Jaw': rx(jaw)}
@@ -52,7 +53,7 @@ def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, neck=0.0, nec
     for i, k in enumerate(TAILS): R[k] = rot((0, 1, 0), tail_yaw * (0.6 + 0.15 * i) / len(TAILS) * 2) @ rx(tail / len(TAILS))
     for k, M in (wings or {}).items(): R[k] = M
     if wag is not None:   # straight tail, wagging side to side: a wave down the tail, bigger towards the tip
-        for i, k in enumerate(TAILS): R[k] = rot((0, 1, 0), WALK['wag'] * (0.4 + 0.15 * i) * np.sin(wag - 0.55 * i)) @ STRAIGHT[k]
+        for i, k in enumerate(TAILS): R[k] = rot((0, 1, 0), WALK['wag'] * (0.4 + 0.15 * i) * np.sin(wag - 0.55 * i)) @ (STRAIGHT[k] if STRAIGHTEN else np.eye(3))
     O = {'Hips': np.array([0, dy, dz])}; W, T = pose(R, O)
     if feet:
         for l, tgt in feet.items(): par = PARENT[LEGS[l][0]]; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))

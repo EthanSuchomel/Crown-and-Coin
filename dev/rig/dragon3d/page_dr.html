@@ -60,7 +60,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div class="notes">
     <div class="note"><b>Wing beat</b><p>One full beat every 1.1 s, as in the game: the wings sweep from high above its back to well below its belly. The forearm and hand trail the arm, so the wing bends at the wrist on the way down, and the hand folds back a little on the way up. The body bobs against the wings, the neck and tail follow.</p></div>
     <div class="note"><b>Glide</b><p>Wings held out wide, swelling slowly up and down over 2.2 s (the game's soar), the body banking gently, the neck and the tail swaying. Fly across shows it gliding over the field at the game's flying speed.</p></div>
-    <div class="note"><b>Walk</b><p>A heavy four-legged walk on your folded-wing model: the back foot, then the front foot on the same side, the feet planted while they carry it. The tail is held straight out behind, ending in a gentle upward flick, and wags side to side, a wave that grows towards the tip. The steps are sized to this model's legs, and it walks at the game's ground speed.</p></div>
+    <div class="note"><b>Walk</b><p>A heavy four-legged walk on your folded-wing model: the back foot, then the front foot on the same side, the feet planted while they carry it. The tail keeps the model's own shape, hooking up at the tip, and wags side to side as it walks, a wave that grows towards the tip. The steps are sized to this model's legs, and it walks at the game's ground speed.</p></div>
     <div class="note"><b>Rig</b><p>Your joints on each model: hips and chest, three neck bones, the head and a jaw, the tail (eight bones on the walking model), each leg in three, and each wing in arm, forearm and hand with three fingers. Your first model's painting was carried over to the other two, and you touched them up.</p></div>
   </div>
   <div class="frames"><h2>All the new frames: wing beat, glide, standing and walk</h2><div class="strip"><img id="s1" alt="The 24 wing-beat frames"><img id="s2" alt="The 24 glide frames" style="margin-top:6px"><img id="s3" alt="Standing and the 16 walking frames" style="margin-top:6px"></div></div>
@@ -92,8 +92,8 @@ function draw(cv,k,D,t){
   const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
   const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
   const fit=X=>(st.z===2?0.62:0.31)*r.height/X.ratio*X.bodyWfrac;   // both the same size, and both fit the stage
-  // the 3D Dragon's tail is much longer than the drawn one's, so it is drawn 1.5x to match the body, not the tail
-  const BWd=Math.min((st.z===2?0.55:0.28)*r.width,fit(OLD),fit(NEW)*0.66)*(D===NEW?1.5:1), W=BWd/D.bodyWfrac, H=W*D.ratio;
+  // the 3D Dragon's tail is much longer than the drawn one's, so it is drawn 1.25x to match the body, not the tail
+  const BWd=Math.min((st.z===2?0.55:0.28)*r.width,fit(OLD),fit(NEW)*0.8)*(D===NEW?1.25:1), W=BWd/D.bodyWfrac, H=W*D.ratio;
   const s=sheetOf(), flying=s!=='walk';
   let cx=r.width*0.5;
   if(st.mv==='across'||st.mv==='fly'){ const span=r.width+W; cx=((t*(st.mv==='fly'?FLY:WALK)*BWd)%span)-W/2+W*0.25; }
