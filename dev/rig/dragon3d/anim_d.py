@@ -29,10 +29,20 @@ def _rot_to(u, v):
     return rot(w / s, np.degrees(np.arctan2(s, c)))
 # the tail held out straight behind (Ethan: "straighten out its tail"), each bone turned to point the same way, back and a little down
 TAIL_DIR = np.array([0.0, -0.22, -1.0])
+TIP_KEEP = 0.35   # how much of its bend each bone keeps where the tail hooks up at the tip (a bend of over 30 degrees)
+def _unit(v): return v / np.linalg.norm(v)
 def _straight_tail():
-    S = {}; M = np.eye(3)
+    """Straight back along TAIL_DIR up to where the tip hooks; the hook is eased to TIP_KEEP of its bend, a gentle flick.
+    (Unfolding model B's tight hook flat squashed the tip into a thin, ragged spike.)"""
+    S = {}; M = np.eye(3); rest_prev = posed_prev = None; hook = False
     for k in TAILS:
-        d = TAIL[k] - J[k]; Rk = _rot_to(d, M.T @ TAIL_DIR); S[k] = Rk; M = M @ Rk
+        dn = _unit(TAIL[k] - J[k])
+        if rest_prev is not None and np.degrees(np.arccos(np.clip(dn @ rest_prev, -1, 1))) > 30: hook = True
+        if not hook: target = _unit(TAIL_DIR)
+        else:
+            w = np.cross(rest_prev, dn); ang = np.degrees(np.arctan2(np.linalg.norm(w), rest_prev @ dn)) * TIP_KEEP
+            target = _rot_to(rest_prev, posed_prev) @ rot(_unit(w), ang) @ rest_prev
+        Rk = _rot_to(dn, M.T @ target); S[k] = Rk; M = M @ Rk; rest_prev, posed_prev = dn, target
     return S
 STRAIGHT = _straight_tail()
 def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, neck=0.0, neck_yaw=0.0, head=0.0, jaw=0.0, tail=0.0, tail_yaw=0.0,

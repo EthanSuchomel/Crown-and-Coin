@@ -19,10 +19,13 @@ Jm = np.array([J[k] for k in ORDER], np.float32)
 mouth = int(np.argmax(P[:, 2] + (P[:, 1] < 0.12) * -9))
 _, first = np.unique(np.sort(I, 1), axis=0, return_index=True); keep = np.zeros(len(I), bool); keep[first] = True; I = I[keep]
 def elen(X): return np.stack([np.linalg.norm(X[I[:, a]] - X[I[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1)
+STRAY = np.load('B_strayfaces.npy')[keep] if M == 'B' else None
 L0 = elen(P); hide = []; probe = []; C = camrot(15, 10); lo = np.full(2, 9.0); hi = np.full(2, -9.0)
 for Wf, Tf in F:
     X = skin(P, idx, w0, Wf, Tf); L = elen(X)
-    hide.append(np.packbits(((L > 1.8 * L0) & (L - L0 > 0.02)).any(1)))
+    torn = ((L > 1.8 * L0) & (L - L0 > 0.02)).any(1)
+    if M == 'B': torn |= STRAY   # a loose speck under model B's tail (21 tiny bits in the model)
+    hide.append(np.packbits(torn))
     probe.append([[0, GROUND, 0], [0, GROUND, WALK['stride']], [0, GROUND, WALK['stride']], list(X[mouth])])
     Q = X @ C.T; lo = np.minimum(lo, Q[:, 1:].min(0)); hi = np.maximum(hi, Q[:, 1:].max(0))
 print('torn faces per frame', [int(np.unpackbits(h)[:len(I)].sum()) for h in hide])
