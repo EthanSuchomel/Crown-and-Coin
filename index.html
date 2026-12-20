@@ -5774,6 +5774,24 @@ function animVB(to,D,ease){ return new Promise(res=>{ cancelAnimationFrame(_vbAn
 // ----- the battle transition: the two hexes open into the arena along their border (2026-12-20) -----
 const WAR_T={in:2300, dive:2000, open:1050, close:800, out:1900, hold:700};   // hold: the arena in full view, armies still, before the battle starts
 let WAR_GATE=Promise.resolve();
+const WAR_UI_T={out:600, back:650};
+let WAR_UI=null;   // the panels slid away for a battle: [{el, prev opacity}]
+function warUiEls(){ const app=$('#app'); if(!app) return [];
+  const board=app.querySelector('.board'), els=[...app.children].filter(e=>e!==board);
+  if(board) els.push(...[...board.children].filter(e=>!e.classList.contains('mapwrap')));
+  return els.filter(e=>e.id!=='arenaOv'&&!e.hidden&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().width>0); }
+function warUiAway(){
+  if(WAR_UI) return Promise.resolve(); const W=innerWidth, H=innerHeight;
+  WAR_UI=warUiEls().map(el=>{ const r=el.getBoundingClientRect(), d=[r.right, W-r.left, r.bottom, H-r.top], k=d.indexOf(Math.min(...d)), gap=24;   // the shortest way off the screen
+    const mv=[`${-(r.right+gap)}px 0px`, `${W-r.left+gap}px 0px`, `0px ${-(r.bottom+gap)}px`, `0px ${H-r.top+gap}px`][k];
+    const it={el, op:el.style.opacity, tr:el.style.transition, pe:el.style.pointerEvents};
+    el.style.transition=`translate ${WAR_UI_T.out}ms cubic-bezier(.55,0,.8,.35), opacity ${WAR_UI_T.out}ms ease-in`;
+    el.style.translate=mv; el.style.opacity='0'; el.style.pointerEvents='none'; return it; });
+  return new Promise(r=>setTimeout(r,WAR_UI.length?WAR_UI_T.out:0)); }
+function warUiBack(){
+  const L=WAR_UI; WAR_UI=null; if(!L) return;
+  for(const it of L){ const el=it.el; el.style.transition=`translate ${WAR_UI_T.back}ms cubic-bezier(.2,.65,.3,1), opacity ${WAR_UI_T.back}ms ease-out`; el.style.translate=''; el.style.opacity=it.op; }
+  setTimeout(()=>{ for(const it of L){ if(WAR_UI&&WAR_UI.some(x=>x.el===it.el)) continue; it.el.style.transition=it.tr; it.el.style.pointerEvents=it.pe; } }, WAR_UI_T.back+40); }
 let WAR_Z=Promise.resolve(), WAR=null;   // WAR: the camera for the battle on screen (so it can come back the same way)
 const WAR_EASE1='cubic-bezier(.45,0,.75,.6)', WAR_EASE2='cubic-bezier(.25,.4,.35,1)';   // the in-zoom ends moving; the dive starts at that speed
 // the arena laid out but not shown yet (it's set up behind the board while the board zooms)
@@ -5813,7 +5831,8 @@ function mapMove(m,to,D,ease){ return new Promise(res=>{ cancelAnimationFrame(_c
     if(now-t0<D) _camRaf=requestAnimationFrame(step); else res(); };
   _camRaf=requestAnimationFrame(step); }); }
 async function warZoomIn(f){ if(!f||f.from==null||f.to==null||!S||!S.tiles[f.from]||reducedMotion()) return;
-  const m=$('#map'); WAR=warCam(f); if(!WAR) return;
+  const m=$('#map'); WAR=warCam(f); if(!WAR) return;   // (set at once: the arena is prepared against it while the panels move)
+  const W0=WAR; await warUiAway(); if(WAR!==W0) return;
   try{ placeBubbles(false); }catch(e){} cancelAnimationFrame(_vbAnim);
   $('#app').classList.add('warzoom'); WAR_HEX=[f.from,f.to]; try{ renderWarMarks(); }catch(e){}
   CAM=null; m.style.overflow='visible'; m.style.transformOrigin='0 0'; m.style.willChange='transform'; m.style.transition='none'; m.style.transform=camCss(WAR.id); m.getBoundingClientRect();
@@ -5831,7 +5850,7 @@ async function warOpen(f){
   await Promise.all([mapMove(m,WAR.full,WAR_T.dive,WAR_EASE2), new Promise(r=>setTimeout(r,late+WAR_T.open+30))]);
   ov.style.transition=''; ov.style.clipPath=''; ov.style.transform=''; ov.style.opacity=''; ov.classList.remove('arprep');
 }
-function warReset(){ cancelAnimationFrame(_camRaf); CAM=null; const m=$('#map'); if(m){ m.style.transition='none'; m.style.transform=''; m.style.overflow=''; m.style.willChange=''; m.style.transformOrigin=''; }
+function warReset(){ cancelAnimationFrame(_camRaf); CAM=null; warUiBack(); const m=$('#map'); if(m){ m.style.transition='none'; m.style.transform=''; m.style.overflow=''; m.style.willChange=''; m.style.transformOrigin=''; }
   $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){} WAR=null; _zoomHex=null; _zoomMode=null; }
 async function warClose(f){
   const ov=$('#arenaOv'), m=$('#map');
