@@ -47,7 +47,7 @@ def _straight_tail():
 STRAIGHT = _straight_tail()
 STRAIGHTEN = False   # Ethan: "Put the tail back to its original position" (the model's own tail, still wagging as it walks)
 def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, neck=0.0, neck_yaw=0.0, head=0.0, jaw=0.0, tail=0.0, tail_yaw=0.0,
-          feet=None, footang=None, wings=None, wag=None):
+          feet=None, footang=None, wings=None, wag=None, abd=None, footrel=None):
     R = {'Hips': rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch), 'Chest': rx(chest), 'Head': rx(head), 'Jaw': rx(jaw)}
     for i, k in enumerate(NECK): R[k] = rot((0, 1, 0), neck_yaw / 3) @ rx(neck / 3)
     for i, k in enumerate(TAILS): R[k] = rot((0, 1, 0), tail_yaw * (0.6 + 0.15 * i) / len(TAILS) * 2) @ rx(tail / len(TAILS))
@@ -57,6 +57,8 @@ def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, neck=0.0, nec
     O = {'Hips': np.array([0, dy, dz])}; W, T = pose(R, O)
     if feet:
         for l, tgt in feet.items(): par = PARENT[LEGS[l][0]]; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))
+        for l, d in (abd or {}).items(): R[LEGS[l][0]] = rot((0, 0, 1), d) @ R[LEGS[l][0]]   # swing the leg sideways at the shoulder
+        for l, d in (footrel or {}).items(): R[LEGS[l][2]] = rx(d)   # the foot's angle to its shin
         W, T = pose(R, O)
     return W, T
 def stand_feet():
@@ -85,7 +87,7 @@ def walk(t):
     ph = 2 * np.pi * t
     return frame(dy=-a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph),
                  neck=a['neck'] * np.sin(2 * ph), head=a['head'] * np.sin(2 * ph), wag=ph, feet=feet, footang=fa)
-def frames(): return [stand()] + [walk(i / 16) for i in range(16)]
+def frames(): return [stand()] + [walk(i / 16) for i in range(16)] + [swipe(i / 16) for i in range(16)]
 
 # ---- flight (model C: wings spread and raised in a shallow V, legs tucked) ----
 # A wing beat is a roll of the whole arm about the body's long axis at the shoulder (down = towards the ground), the forearm
@@ -119,4 +121,36 @@ def soar(t):
     return frame(dy=0.008 * np.sin(ph), roll=s['bank'] * np.sin(ph), pitch=1.5 * np.sin(ph + 1.0), neck=s['neck'] * np.sin(ph + 0.6),
                  tail_yaw=s['tail'] * np.sin(ph - 0.8), tail=3 * np.sin(ph + 0.4),
                  wings=wings_pose(s['arm'] + s['swell'] * np.sin(ph), 3 * np.sin(ph - 0.6), 4 * np.sin(ph - 1.2)))
-def flight_frames(): return [hover(i / 24) for i in range(24)] + [soar(i / 24) for i in range(24)]
+def flight_frames(): return [hover(i / 24) for i in range(24)] + [soar(i / 24) for i in range(24)] + [breath(i / 16) for i in range(16)]
+
+def keyed(K, t):
+    ts = [k[0] for k in K]; i = max(0, min(len(K) - 2, int(np.searchsorted(ts, t, 'right')) - 1)); a, b = K[i], K[i + 1]
+    u = float(np.clip((t - a[0]) / (b[0] - a[0]), 0, 1)); u = u * u * (3 - 2 * u)
+    return {k: a[1].get(k, 0.0) + (b[1].get(k, 0.0) - a[1].get(k, 0.0)) * u for k in set(a[1]) | set(b[1])}
+
+# ---- landed claw swipe (model B): it rises on its back legs, cocks the near front foot up in front of its chest with the claws
+# spread, then swats it out, down and across the front of the chest, the body twisting into the blow; the head snarls in ----
+SWIPE = [(0.0, dict(abd=0.0)),
+         (0.28, dict(pitch=-7, chest=-5, neck=-6, head=4, jaw=10, dy=0.014, roll=-4, yaw=-6, fz=0.15, fy=0.12, fr=-25, abd=-14, tail=-4)),
+         (0.42, dict(pitch=-8, chest=-6, neck=-7, head=5, jaw=16, dy=0.016, roll=-5, yaw=-8, fz=0.16, fy=0.14, fr=-30, abd=-16, tail=-5)),
+         (0.5, dict(pitch=-2, chest=-1, neck=2, head=-2, jaw=22, dy=0.01, dz=0.012, roll=-1, yaw=-2, fz=0.18, fy=0.15, fr=-5, abd=-6, tail=-1)),
+         (0.58, dict(pitch=2, chest=3, neck=6, head=-4, jaw=18, dy=0.004, dz=0.02, roll=3, yaw=6, fz=0.13, fy=0.06, fr=0, abd=14, tail=3)),
+         (0.68, dict(pitch=3, chest=3, neck=5, head=-3, jaw=8, dy=0.0, dz=0.018, roll=4, yaw=9, fz=0.05, fy=0.02, fr=0, abd=22, tail=4)),
+         (0.8, dict(pitch=2, chest=2, neck=3, head=-2, jaw=2, dz=0.012, roll=2, yaw=6, fz=0.02, fy=0.005, fr=8, abd=14, tail=2)),
+         (1.0, dict(abd=0.0))]
+def swipe(t):
+    k = keyed(SWIPE, t); feet, fa = stand_feet(); s = LEGSCALE
+    fz, fy, fr, ab = k.pop('fz', 0.0) * s, k.pop('fy', 0.0) * s, float(k.pop('fr', 0.0)), float(k.pop('abd'))
+    feet['nf'] = feet['nf'] + np.array([0, fy, fz]); u = min(1.0, t / 0.12, (1.0 - t) / 0.2); rel = None
+    if u >= 1.0: fa.pop('nf'); rel = {'nf': fr}
+    return frame(feet=feet, footang=fa, abd={'nf': ab}, footrel=rel, wag=0.0, **k)
+
+# ---- fire breath in flight (model C): gliding, the neck stretched forward and down, the jaws wide, the chest heaving as it
+# pours out the fire; a loop ----
+BREATH = dict(neck=14.0, head=-6.0, jaw=34.0, pump=3.0)
+def breath(t):
+    b = BREATH; ph = 2 * np.pi * t; pump = np.sin(2 * ph)
+    return frame(dy=0.005 * np.sin(ph), pitch=4 + 1.5 * np.sin(ph), roll=1.5 * np.sin(ph), chest=2 * pump,
+                 neck=b['neck'] + b['pump'] * pump, head=b['head'] - b['pump'] * 0.5 * pump, jaw=b['jaw'] + 4 * pump,
+                 tail_yaw=4 * np.sin(ph - 0.8), tail=2 * np.sin(ph + 0.4),
+                 wings=wings_pose(SOAR['arm'] + 3 * np.sin(ph), 2 * np.sin(ph - 0.6), 3 * np.sin(ph - 1.2)))

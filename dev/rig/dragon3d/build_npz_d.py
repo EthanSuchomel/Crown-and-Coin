@@ -26,7 +26,8 @@ for Wf, Tf in F:
     torn = ((L > 1.8 * L0) & (L - L0 > 0.02)).any(1)
     if M == 'B': torn |= STRAY   # a loose speck under model B's tail (21 tiny bits in the model)
     hide.append(np.packbits(torn))
-    probe.append([[0, GROUND, 0], [0, GROUND, WALK['stride']], [0, GROUND, WALK['stride']], list(X[mouth])])
+    tip = lambda k: Tf[k] + Wf[k] @ (TAIL[k] - J[k])   # the mouth: halfway between the snout tip and the lower jaw tip
+    probe.append([[0, GROUND, 0], [0, GROUND, WALK['stride']], [0, GROUND, WALK['stride']], list((tip('Head') + tip('Jaw')) / 2)])
     Q = X @ C.T; lo = np.minimum(lo, Q[:, 1:].min(0)); hi = np.maximum(hi, Q[:, 1:].max(0))
 print('torn faces per frame', [int(np.unpackbits(h)[:len(I)].sum()) for h in hide])
 np.savez_compressed(f'dragon{M}_rig.npz', hide=np.array(hide), nface=len(I), tri_check=I[:2000].astype(np.int32), idx=idx.astype(np.uint8), w0=w0.astype(np.float32),

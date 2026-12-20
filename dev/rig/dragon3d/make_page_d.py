@@ -16,8 +16,8 @@ oh, of, oc, ow = box(f'{OLDD}/dragon_walk_blue.png', 336); nh, nf, nc, nw = box(
 OLD = {s: url(f'{OLDD}/dragon_{s}_blue.png') for s in ('hover', 'soar', 'walk')}
 OLD.update({'fw': 336, 'fh': 288, 'ratio': 288 / 336, 'bodyH': oh, 'ground': of, 'cx': oc, 'bodyWfrac': ow, 'runN': 8})
 SC = 0.6   # the page shows the new frames at about the game's size (the sheets themselves stay full size)
-NEW = {s: url(f'{PX}/dragon3d_{s}_blue.png', SC) for s in ('hover', 'soar', 'walk')}
+NEW = {s: url(f'{PX}/dragon3d_{s}_blue.png', SC) for s in ('hover', 'soar', 'breath', 'walk', 'swipe')}
 fw, fh = round(fw * SC), round(fh * SC)
-NEW.update({'fw': fw, 'fh': fh, 'ratio': fh / fw, 'bodyH': nh, 'ground': nf, 'cx': nc, 'bodyWfrac': nw, 'strideFrac': M['strideFrac'], 'runN': M['walkN']})
+NEW.update({'fw': fw, 'fh': fh, 'ratio': fh / fw, 'bodyH': nh, 'ground': nf, 'cx': nc, 'bodyWfrac': nw, 'strideFrac': M['strideFrac'], 'runN': M['walkN'], 'mouth': M['mouth']})
 page = open(os.path.join(HERE, 'page_dr.html')).read().replace('__OLD__', json.dumps(OLD)).replace('__NEW__', json.dumps(NEW))
 open(OUT, 'w').write(page); print(OUT, len(page) // 1024, 'KB', 'old h', round(oh, 3), 'new h', round(nh, 3), 'old w', round(ow, 3), 'new w', round(nw, 3))

@@ -5,7 +5,7 @@
 # (standing) and the beak tip (standing) for the screech.
 import sys, os, json, numpy as np
 from PIL import Image
-V = os.environ.get('V', 'g1_'); N = 65; SHEETS = {'hover': range(0, 24), 'soar': range(24, 48), 'walk': range(48, 65)}; STAND = 48
+V = os.environ.get('V', 'g1_'); N = 97; SHEETS = {'hover': range(0, 24), 'soar': range(24, 48), 'breath': range(48, 64), 'walk': range(64, 81), 'swipe': range(81, 97)}; STAND = 64
 RD = os.environ.get('RD', '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/dragon3d/renders/'); R = RD + V + '{t}_%02d.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'; os.makedirs(OUT, exist_ok=True)
 K = 2; OUTLINE = (10, 10, 6)
@@ -27,5 +27,7 @@ for t in RAW:
 g0, gw = fx(PROBE[STAND][0]), fx(PROBE[STAND][1]); beak = fx(PROBE[STAND][3])
 meta = {'frame': [int(size[0]), int(size[1])], 'slots': 24, 'walkN': 16,
         'strideFrac': round(abs(gw[0] - g0[0]) / size[0], 4), 'ground': round(g0[1] / size[1], 4),
-        'beak': [round(beak[0] / size[0], 4), round(beak[1] / size[1], 4)], 'crop': [int(x0), int(y0), int(x1), int(y1)]}
+        'beak': [round(beak[0] / size[0], 4), round(beak[1] / size[1], 4)], 'crop': [int(x0), int(y0), int(x1), int(y1)],
+        # where the mouth is in each fire-breath frame (fractions of the frame), for the flames
+        'mouth': [[round(fx(PROBE[i][3])[0] / size[0], 4), round(fx(PROBE[i][3])[1] / size[1], 4)] for i in SHEETS['breath']]}
 json.dump(meta, open(f'{OUT}/dragon3d_meta.json', 'w')); print(meta)
