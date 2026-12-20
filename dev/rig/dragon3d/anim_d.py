@@ -34,11 +34,20 @@ def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, neck=0.0, nec
         for l, tgt in feet.items(): par = PARENT[LEGS[l][0]]; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))
         W, T = pose(R, O)
     return W, T
-def stand_feet(): return {l: LEGJ[l]['c'].copy() for l in LEGJ}, dict(FOOT_ANG)
+def stand_feet():
+    """Each pair of feet (front, back) side by side, halfway between where the model has them (model B stands with its near
+    front foot a step back, which made that leg over-reach in the walk)."""
+    f = {l: LEGJ[l]['c'].copy() for l in LEGJ}
+    for a_, b_ in (('nf', 'ff'), ('nh', 'fh')):
+        z = (f[a_][2] + f[b_][2]) / 2; f[a_][2] = z; f[b_][2] = z
+    return f, dict(FOOT_ANG)
 def stand(): f, fa = stand_feet(); return frame(feet=f, footang=fa)
 # a heavy four-legged walk: back foot, then the front foot on the same side (as the Griffin), the body rolling and swaying,
 # the neck bobbing and the tail swinging
 WALK = dict(stride=0.24, duty=0.68, lift=0.05, bob=0.01, roll=2.5, yaw=2.0, neck=4.0, head=-2.0, tail=6.0, toe=25.0)
+# the step scales with the legs: model B's legs are about 0.77 of model A's (A's legs average 0.2065 hip to ankle)
+LEGSCALE = float(np.mean([sum(v) for v in LL.values()]) / 0.2065)
+for _k in ('stride', 'lift', 'bob'): WALK[_k] *= LEGSCALE
 PHASE = {'nh': 0.0, 'nf': 0.25, 'fh': 0.5, 'ff': 0.75}
 def walk(t):
     a = WALK; feet, fa = stand_feet(); E = a['stride'] * a['duty'] / 2

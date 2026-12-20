@@ -1,8 +1,10 @@
-# The Dragon (model A): Ethan's joints (dragonA_joints.json, placed in Blender) and his painted parts (dragonA_paint.npz).
+# The Dragon: Ethan's joints (dragon<X>_joints.json, placed in Blender) and his painted parts (dragon<X>_paint.npz) for model X
+# (env DRAGON: A standing, B folded wings, C soaring; default A).
 # GLB coords: x across (near side -x), y up, z forward (head +z). Each bone pivots at its head joint.
 import numpy as np, json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-_J = json.load(open(os.path.join(HERE, 'dragonA_joints.json')))
+MODEL = os.environ.get('DRAGON', 'A')
+_J = json.load(open(os.path.join(HERE, f'dragon{MODEL}_joints.json')))
 g = lambda b: np.array([b[0], b[2], -b[1]], float)          # Blender -> glTF
 J = {k: g(v['head']) for k, v in _J.items()}; TAIL = {k: g(v['tail']) for k, v in _J.items()}
 PARENT = {k: v['parent'] for k, v in _J.items()}
@@ -26,7 +28,7 @@ def seg(P, a, b):
     ab = b - a; t = np.clip(((P - a) @ ab) / (ab @ ab), 0, 1); return np.linalg.norm(P - (a + t[:, None] * ab), axis=1), t
 def weights(P):
     """Each painted part is shared among its own bones (nearest bone, blended across each joint); unpainted = Hips/Chest."""
-    D = np.load(os.path.join(HERE, 'dragonA_paint.npz')); n = len(P)
+    D = np.load(os.path.join(HERE, f'dragon{MODEL}_paint.npz')); n = len(P)
     regs = sorted(set(r for r in REGION.values() if r)); RW = np.stack([D[r].astype(np.float32) / 255 for r in regs], 1)
     rbest = RW.argmax(1); rw = RW.max(1)
     Wt = np.zeros((n, len(ORDER)), np.float32)

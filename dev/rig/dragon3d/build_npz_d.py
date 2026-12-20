@@ -1,8 +1,9 @@
 # dragonA_rig.npz for blender_unit.py, and a camera that fits every frame (yaw 15, pitch 10, like the Griffin)
-import numpy as np, sys
+import numpy as np, sys, os
+M = os.environ.get('DRAGON', 'A')
 from anim_d import *
 from cam import camrot
-P = np.load('A_P.npy').astype(np.float64); I = np.load('A_I.npy').reshape(-1, 3); idx = np.load('A_idx.npy'); w0 = np.load('A_w0.npy')
+P = np.load(f'{M}_P.npy').astype(np.float64); I = np.load(f'{M}_I.npy').reshape(-1, 3); idx = np.load(f'{M}_idx.npy'); w0 = np.load(f'{M}_w0.npy')
 F = frames()
 Wa = np.array([[f[0][k] for k in ORDER] for f in F], np.float32); Ta = np.array([[f[1][k] for k in ORDER] for f in F], np.float32)
 Jm = np.array([J[k] for k in ORDER], np.float32)
@@ -16,6 +17,6 @@ for Wf, Tf in F:
     probe.append([[0, GROUND, 0], [0, GROUND, WALK['stride']], [0, GROUND, WALK['stride']], list(X[mouth])])
     Q = X @ C.T; lo = np.minimum(lo, Q[:, 1:].min(0)); hi = np.maximum(hi, Q[:, 1:].max(0))
 print('torn faces per frame', [int(np.unpackbits(h)[:len(I)].sum()) for h in hide])
-np.savez_compressed('dragonA_rig.npz', hide=np.array(hide), nface=len(I), tri_check=I[:2000].astype(np.int32), idx=idx.astype(np.uint8), w0=w0.astype(np.float32),
+np.savez_compressed(f'dragon{M}_rig.npz', hide=np.array(hide), nface=len(I), tri_check=I[:2000].astype(np.int32), idx=idx.astype(np.uint8), w0=w0.astype(np.float32),
                     W=Wa, T=Ta, J=Jm, names=np.array(ORDER), probe=np.array(probe, np.float32))
 print('camera-space extents (up, across)', lo, hi)
