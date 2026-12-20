@@ -131,19 +131,29 @@ def keyed(K, t):
 # ---- landed claw swipe (model B): it rises on its back legs, cocks the near front foot up in front of its chest with the claws
 # spread, then swats it out, down and across the front of the chest, the body twisting into the blow; the head snarls in ----
 SWIPE = [(0.0, dict(abd=0.0)),
-         (0.28, dict(pitch=-7, chest=-5, neck=-6, head=4, jaw=10, dy=0.014, roll=-4, yaw=-6, fz=0.15, fy=0.12, fr=-25, abd=-14, tail=-4)),
-         (0.42, dict(pitch=-8, chest=-6, neck=-7, head=5, jaw=16, dy=0.016, roll=-5, yaw=-8, fz=0.16, fy=0.14, fr=-30, abd=-16, tail=-5)),
-         (0.5, dict(pitch=-2, chest=-1, neck=2, head=-2, jaw=22, dy=0.01, dz=0.012, roll=-1, yaw=-2, fz=0.18, fy=0.15, fr=-5, abd=-6, tail=-1)),
-         (0.58, dict(pitch=2, chest=3, neck=6, head=-4, jaw=18, dy=0.004, dz=0.02, roll=3, yaw=6, fz=0.13, fy=0.06, fr=0, abd=14, tail=3)),
-         (0.68, dict(pitch=3, chest=3, neck=5, head=-3, jaw=8, dy=0.0, dz=0.018, roll=4, yaw=9, fz=0.05, fy=0.02, fr=0, abd=22, tail=4)),
-         (0.8, dict(pitch=2, chest=2, neck=3, head=-2, jaw=2, dz=0.012, roll=2, yaw=6, fz=0.02, fy=0.005, fr=8, abd=14, tail=2)),
+         # lift: the paw comes off the ground curling under, like a cat lifting a foot
+         (0.12, dict(pitch=-2, chest=-1, neck=-2, head=1, jaw=4, dy=0.004, roll=-1, yaw=-2, fz=-0.02, fy=0.05, fr=-40, abd=-3, tail=-1)),
+         # up and forward in an arc, the wrist turning back
+         (0.26, dict(pitch=-5, chest=-4, neck=-5, head=3, jaw=9, dy=0.01, roll=-3, yaw=-5, fz=0.06, fy=0.12, fr=-5, abd=-9, tail=-3)),
+         # cocked: the paw high in front of the chest, the wrist bent right back so the claws point up
+         (0.38, dict(pitch=-8, chest=-6, neck=-7, head=5, jaw=15, dy=0.016, roll=-5, yaw=-8, fz=0.11, fy=0.18, fr=40, abd=-16, tail=-5)),
+         (0.46, dict(pitch=-8, chest=-6, neck=-7, head=5, jaw=17, dy=0.016, roll=-5, yaw=-9, fz=0.12, fy=0.19, fr=48, abd=-18, tail=-5)),
+         # the strike: out and over, the wrist snapping straight so the claws lead
+         (0.53, dict(pitch=-2, chest=-1, neck=2, head=-2, jaw=22, dy=0.01, dz=0.012, roll=-1, yaw=-2, fz=0.2, fy=0.12, fr=8, abd=-5, tail=-1)),
+         # raking down and across the front, the claws hooking in
+         (0.6, dict(pitch=2, chest=3, neck=6, head=-4, jaw=18, dy=0.004, dz=0.02, roll=3, yaw=6, fz=0.16, fy=0.05, fr=-20, abd=14, tail=3)),
+         # follow through low and across, the paw curled
+         (0.69, dict(pitch=3, chest=3, neck=5, head=-3, jaw=8, dz=0.018, roll=4, yaw=9, fz=0.07, fy=0.025, fr=-38, abd=24, tail=4)),
+         # gather the paw back under and set it down
+         (0.82, dict(pitch=1.5, chest=2, neck=3, head=-2, jaw=2, dz=0.01, roll=2, yaw=5, fz=0.02, fy=0.035, fr=-25, abd=10, tail=2)),
+         (0.92, dict(pitch=0.5, chest=0.5, neck=1, yaw=1.5, fz=0.0, fy=0.012, fr=-8, abd=3)),
          (1.0, dict(abd=0.0))]
 def swipe(t):
+    """fr turns the paw at the wrist, against the leg's own foot angle (+ bends the wrist back, claws up; - curls the claws under)"""
     k = keyed(SWIPE, t); feet, fa = stand_feet(); s = LEGSCALE
     fz, fy, fr, ab = k.pop('fz', 0.0) * s, k.pop('fy', 0.0) * s, float(k.pop('fr', 0.0)), float(k.pop('abd'))
-    feet['nf'] = feet['nf'] + np.array([0, fy, fz]); u = min(1.0, t / 0.12, (1.0 - t) / 0.2); rel = None
-    if u >= 1.0: fa.pop('nf'); rel = {'nf': fr}
-    return frame(feet=feet, footang=fa, abd={'nf': ab}, footrel=rel, wag=0.0, **k)
+    feet['nf'] = feet['nf'] + np.array([0, fy, fz]); fa['nf'] = fa['nf'] + np.radians(fr)
+    return frame(feet=feet, footang=fa, abd={'nf': ab}, wag=0.0, **k)
 
 # ---- fire breath in flight (model C): gliding, the neck stretched forward and down, the jaws wide, the chest heaving as it
 # pours out the fire; a loop ----
