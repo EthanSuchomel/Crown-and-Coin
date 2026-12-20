@@ -1,0 +1,635 @@
+{
+ "ape": {
+  "files": {
+   "all": {
+    "blue": "mammal/ape_sheet3d_blue.webp",
+    "red": "mammal/ape_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 23
+  },
+  "frame": [
+   162,
+   153
+  ],
+  "artW": 5.091,
+  "artDx": 0.0,
+  "artAR": 0.94444,
+  "artDrop": 0.0486,
+  "w": 4.6,
+  "scale": 0.443,
+  "shadow": {
+   "w": 0.7952,
+   "bottom": -0.0503,
+   "h": 0.1034
+  },
+  "stun": {
+   "cx": 0.7349,
+   "w": 0.3614,
+   "bottom": 0.7093
+  },
+  "stride": 1.872,
+  "atkSteps": [
+   0.073,
+   0.219,
+   0.418,
+   0.578,
+   0.859
+  ],
+  "atkFrames": 17,
+  "hitAt": [
+   0.6463,
+   0.9778
+  ]
+ },
+ "porc": {
+  "files": {
+   "all": {
+    "blue": "mammal/porc_sheet3d_blue.webp",
+    "red": "mammal/porc_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 23
+  },
+  "frame": [
+   150,
+   121
+  ],
+  "artW": 4.691,
+  "artDx": 0.0,
+  "artAR": 0.80667,
+  "artDrop": 0.0451,
+  "w": 4.2,
+  "scale": 0.373,
+  "shadow": {
+   "w": 0.7878,
+   "bottom": -0.0573,
+   "h": 0.1134
+  },
+  "stun": {
+   "cx": 0.7328,
+   "w": 0.3581,
+   "bottom": 0.8349
+  },
+  "stride": 1.196,
+  "atkSteps": [
+   0.073,
+   0.219,
+   0.418,
+   0.578,
+   0.859
+  ],
+  "atkFrames": 17,
+  "shotAt": [
+   0.6907,
+   0.3672
+  ]
+ },
+ "rhino": {
+  "files": {
+   "all": {
+    "blue": "mammal/rhino_sheet3d_blue.webp",
+    "red": "mammal/rhino_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 35
+  },
+  "frame": [
+   304,
+   174
+  ],
+  "artW": 9.482,
+  "artDx": 0.0,
+  "artAR": 0.57237,
+  "artDrop": 0.0721,
+  "w": 11.408,
+  "scale": 0.77,
+  "shadow": {
+   "w": 0.8903,
+   "bottom": -0.0729,
+   "h": 0.142
+  },
+  "stun": {
+   "cx": 0.8128,
+   "w": 0.4812,
+   "bottom": 0.9013
+  },
+  "stride": 3.075,
+  "chgStride": 3.619,
+  "chgFrames": 23,
+  "chgN": 12,
+  "atkSteps": [
+   0.075,
+   0.225,
+   0.43,
+   0.587,
+   0.863
+  ],
+  "atkFrames": 17,
+  "horn": [
+   0.951,
+   0.2007
+  ]
+ },
+ "eleph": {
+  "files": {
+   "all": {
+    "blue": "mammal/eleph_sheet3d_blue.webp",
+    "red": "mammal/eleph_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 34
+  },
+  "frame": [
+   470,
+   288
+  ],
+  "artW": 20.218,
+  "artDx": 0.0,
+  "artAR": 0.61277,
+  "artDrop": 0.039,
+  "w": 19.432,
+  "scale": 0.885,
+  "shadow": {
+   "w": 0.519,
+   "bottom": -0.061,
+   "h": 0.1252
+  },
+  "stun": {
+   "cx": 0.7499,
+   "w": 0.3844,
+   "bottom": 0.8598
+  },
+  "stride": 4.663,
+  "atkSteps": [
+   0.083,
+   0.25,
+   0.48,
+   0.625,
+   0.875
+  ],
+  "atkFrames": 17,
+  "atk2Frames": 23,
+  "trumpet": [
+   29,
+   5
+  ],
+  "ring": [
+   0.7688,
+   0.1288
+  ]
+ },
+ "bat": {
+  "files": {
+   "all": {
+    "blue": "mammal/bat_sheet3d_blue.webp",
+    "red": "mammal/bat_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 24
+  },
+  "frame": [
+   216,
+   143
+  ],
+  "artW": 6.722,
+  "artDx": 0.178,
+  "artAR": 0.66204,
+  "artDrop": -0.094,
+  "w": 4.2,
+  "scale": 0.45,
+  "shadow": {
+   "w": 0.2499,
+   "bottom": -0.0236,
+   "h": 0.0867
+  },
+  "stun": {
+   "cx": 0.636,
+   "w": 0.2499,
+   "bottom": 1.0845
+  },
+  "atkSteps": [
+   0.125,
+   0.25,
+   0.375,
+   0.5,
+   0.625,
+   0.75,
+   0.875
+  ],
+  "atkFrames": 16,
+  "hitAt": [
+   0.6379,
+   0.8927
+  ]
+ },
+ "gbat": {
+  "files": {
+   "all": {
+    "blue": "mammal/gbat_sheet3d_blue.webp",
+    "red": "mammal/gbat_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 24
+  },
+  "frame": [
+   304,
+   288
+  ],
+  "artW": 9.512,
+  "artDx": 0.5256,
+  "artAR": 0.94737,
+  "artDrop": -0.0726,
+  "w": 8.8,
+  "scale": 0.676,
+  "shadow": {
+   "w": 0.3701,
+   "bottom": -0.0267,
+   "h": 0.0978
+  },
+  "stun": {
+   "cx": 0.6853,
+   "w": 0.3701,
+   "bottom": 1.0539
+  },
+  "atkSteps": [
+   0.125,
+   0.25,
+   0.375,
+   0.5,
+   0.625,
+   0.75,
+   0.875
+  ],
+  "atkFrames": 16,
+  "hitAt": [
+   0.7332,
+   0.7781
+  ]
+ },
+ "minion": {
+  "files": {
+   "all": {
+    "blue": "myth/minion_sheet3d_blue.webp",
+    "red": "myth/minion_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 23
+  },
+  "frame": [
+   82,
+   75
+  ],
+  "artW": 2.591,
+  "artDx": 0.0,
+  "artAR": 0.91463,
+  "artDrop": 0.117,
+  "w": 1.5,
+  "scale": 0.207,
+  "shadow": {
+   "w": 0.5095,
+   "bottom": -0.0762,
+   "h": 0.1145
+  },
+  "stun": {
+   "cx": 0.6505,
+   "w": 0.2316,
+   "bottom": 0.8558
+  },
+  "stride": 1.656,
+  "atkSteps": [
+   0.072,
+   0.217,
+   0.413,
+   0.575,
+   0.858
+  ],
+  "atkFrames": 17,
+  "hitAt": [
+   0.9834,
+   0.6411
+  ]
+ },
+ "mage": {
+  "files": {
+   "all": {
+    "blue": "myth/mage_sheet3d_blue.webp",
+    "red": "myth/mage_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 25
+  },
+  "frame": [
+   148,
+   133
+  ],
+  "artW": 4.639,
+  "artDx": 0.3373,
+  "artAR": 0.89865,
+  "artDrop": 0.0131,
+  "w": 2.8,
+  "scale": 0.331,
+  "shadow": {
+   "w": 0.5311,
+   "bottom": -0.027,
+   "h": 0.1304
+  },
+  "stun": {
+   "cx": 0.5842,
+   "w": 0.2414,
+   "bottom": 0.9595
+  },
+  "stride": 1.003,
+  "atkSteps": [
+   0.062,
+   0.188,
+   0.312,
+   0.48,
+   0.583,
+   0.75,
+   0.917
+  ],
+  "atkFrames": 17,
+  "hitAt": [
+   0.9418,
+   0.1502
+  ],
+  "staffAt": [
+   0.4903,
+   0.1999
+  ]
+ },
+ "minotaur": {
+  "files": {
+   "all": {
+    "blue": "myth/minotaur_sheet3d_blue.webp",
+    "red": "myth/minotaur_sheet3d_red.webp"
+   }
+  },
+  "frames": {
+   "all": 23
+  },
+  "frame": [
+   230,
+   278
+  ],
+  "artW": 7.207,
+  "artDx": -0.0409,
+  "artAR": 1.2087,
+  "artDrop": 0.1028,
+  "w": 6.6,
+  "scale": 0.725,
+  "shadow": {
+   "w": 0.8059,
+   "bottom": -0.0736,
+   "h": 0.1111
+  },
+  "stun": {
+   "cx": 0.7438,
+   "w": 0.3663,
+   "bottom": 0.6686
+  },
+  "stride": 1.618,
+  "atkSteps": [
+   0.1,
+   0.3,
+   0.58,
+   0.7,
+   0.9
+  ],
+  "atkFrames": 17,
+  "hitAt": [
+   0.5872,
+   0.9694
+  ]
+ },
+ "griffin": {
+  "files": {
+   "hover": {
+    "blue": "myth/griffin3d_hover_blue.webp",
+    "red": "myth/griffin3d_hover_red.webp"
+   },
+   "soar": {
+    "blue": "myth/griffin3d_soar_blue.webp",
+    "red": "myth/griffin3d_soar_red.webp"
+   },
+   "walk": {
+    "blue": "myth/griffin3d_walk_blue.webp",
+    "red": "myth/griffin3d_walk_red.webp"
+   },
+   "bite": {
+    "blue": "myth/griffin3d_bite_blue.webp",
+    "red": "myth/griffin3d_bite_red.webp"
+   },
+   "claw": {
+    "blue": "myth/griffin3d_claw_blue.webp",
+    "red": "myth/griffin3d_claw_red.webp"
+   },
+   "airclaw": {
+    "blue": "myth/griffin3d_airclaw_blue.webp",
+    "red": "myth/griffin3d_airclaw_red.webp"
+   }
+  },
+  "frames": {
+   "hover": 24,
+   "soar": 24,
+   "walk": 17,
+   "bite": 16,
+   "claw": 16,
+   "airclaw": 16
+  },
+  "frame": [
+   482,
+   384
+  ],
+  "artW": 16.25,
+  "artDx": 0.0,
+  "artAR": 0.79668,
+  "artDrop": 0.1028,
+  "w": 10.0,
+  "scale": 1.0,
+  "shadow": {
+   "w": 0.2462,
+   "bottom": -0.0227,
+   "h": 0.0831
+  },
+  "stun": {
+   "cx": 0.66,
+   "w": 0.2462,
+   "bottom": 0.5378
+  },
+  "stride": 3.273,
+  "atkSteps": [
+   0.0625,
+   0.125,
+   0.1875,
+   0.25,
+   0.3125,
+   0.375,
+   0.4375,
+   0.5,
+   0.5625,
+   0.625,
+   0.6875,
+   0.75,
+   0.8125,
+   0.875,
+   0.9375
+  ],
+  "beak": [
+   0.8997,
+   0.5337
+  ]
+ },
+ "dragon": {
+  "files": {
+   "hover": {
+    "blue": "myth/dragon3d_hover_blue.webp",
+    "red": "myth/dragon3d_hover_red.webp"
+   },
+   "soar": {
+    "blue": "myth/dragon3d_soar_blue.webp",
+    "red": "myth/dragon3d_soar_red.webp"
+   },
+   "breath": {
+    "blue": "myth/dragon3d_breath_blue.webp",
+    "red": "myth/dragon3d_breath_red.webp"
+   },
+   "walk": {
+    "blue": "myth/dragon3d_walk_blue.webp",
+    "red": "myth/dragon3d_walk_red.webp"
+   },
+   "swipe": {
+    "blue": "myth/dragon3d_swipe_blue.webp",
+    "red": "myth/dragon3d_swipe_red.webp"
+   }
+  },
+  "frames": {
+   "hover": 24,
+   "soar": 24,
+   "breath": 16,
+   "walk": 17,
+   "swipe": 16
+  },
+  "frame": [
+   530,
+   426
+  ],
+  "artW": 23.392,
+  "artDx": 0.0,
+  "artAR": 0.80377,
+  "artDrop": 0.2559,
+  "w": 21.35,
+  "scale": 1.0,
+  "shadow": {
+   "w": 0.3651,
+   "bottom": -0.0289,
+   "h": 0.106
+  },
+  "stun": {
+   "cx": 0.7373,
+   "w": 0.3651,
+   "bottom": 0.3966
+  },
+  "stride": 4.021,
+  "atkSteps": [
+   0.0625,
+   0.125,
+   0.1875,
+   0.25,
+   0.3125,
+   0.375,
+   0.4375,
+   0.5,
+   0.5625,
+   0.625,
+   0.6875,
+   0.75,
+   0.8125,
+   0.875,
+   0.9375
+  ],
+  "beak": [
+   0.912,
+   0.4784
+  ],
+  "mouth": [
+   [
+    0.9272,
+    0.6793
+   ],
+   [
+    0.9229,
+    0.6967
+   ],
+   [
+    0.9207,
+    0.705
+   ],
+   [
+    0.9222,
+    0.7007
+   ],
+   [
+    0.926,
+    0.6868
+   ],
+   [
+    0.9295,
+    0.6714
+   ],
+   [
+    0.9309,
+    0.6635
+   ],
+   [
+    0.9301,
+    0.6672
+   ],
+   [
+    0.9272,
+    0.6793
+   ],
+   [
+    0.924,
+    0.6911
+   ],
+   [
+    0.9228,
+    0.6946
+   ],
+   [
+    0.9248,
+    0.6869
+   ],
+   [
+    0.9283,
+    0.6715
+   ],
+   [
+    0.9312,
+    0.6569
+   ],
+   [
+    0.9322,
+    0.6522
+   ],
+   [
+    0.9307,
+    0.6612
+   ]
+  ],
+  "mouthMean": [
+   0.9265,
+   0.6812
+  ]
+ }
+}
