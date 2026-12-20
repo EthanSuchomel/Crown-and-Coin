@@ -34,11 +34,14 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <div class="wrap">
   <h1>Dragon: 3D test</h1>
-  <p class="lead">Left: the Dragon the game uses now (drawn). Right: frames rendered from your folded-wing 3D Dragon, rigged on the joints you placed and the painting carried over from your first model: standing, and a 16-step walk on all four legs. The glide and the wing beat come next, from your soaring model.</p>
+  <p class="lead">Left: the Dragon the game uses now (drawn). Right: frames rendered from your 3D Dragons, rigged on the joints you placed and the painting carried over from your first model. It flies on your soaring model (a full wing beat, and the glide) and walks on your folded-wing model, scaled so it is the same size in the air and on the ground.</p>
   <div class="bar" role="group" aria-label="What it does">
     <span class="lbl">Move</span>
+    <button data-mv="hover" aria-pressed="true">Wing beat</button>
+    <button data-mv="soar" aria-pressed="false">Glide</button>
+    <button data-mv="fly" aria-pressed="false">Fly across</button>
     <button data-mv="stand" aria-pressed="false">Landed</button>
-    <button data-mv="walk" aria-pressed="true">Walk</button>
+    <button data-mv="walk" aria-pressed="false">Walk</button>
     <button data-mv="across" aria-pressed="false">Walk across</button>
   </div>
   <div class="bar">
@@ -52,27 +55,35 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   </div>
   <div class="panels">
     <section class="pan"><h2><b>Now</b>: the game's drawn Dragon</h2><div class="stage"><canvas id="cOld"></canvas></div></section>
-    <section class="pan"><h2><b>New</b>: from your 3D model</h2><div class="stage"><canvas id="cNew"></canvas></div></section>
+    <section class="pan"><h2><b>New</b>: from your 3D models</h2><div class="stage"><canvas id="cNew"></canvas></div></section>
   </div>
   <div class="notes">
-    <div class="note"><b>Rig</b><p>Your joints and painting: hips and chest, three neck bones, the head and a separate jaw, eight tail bones, each leg in three (thigh or upper leg, shin, foot), and each wing in arm, forearm and hand with three fingers through the membrane. Every part you painted moves only with its own bones.</p></div>
-    <div class="note"><b>Walk</b><p>A heavy four-legged walk: the back foot, then the front foot on the same side, the feet planted while they carry it. The body rolls and sways a little, the neck bobs and the tail swings, and the wings stay folded on its back. The steps are sized to this model's legs, and it walks at the game's ground speed with the steps matching the ground it covers.</p></div>
+    <div class="note"><b>Wing beat</b><p>One full beat every 1.1 s, as in the game: the wings sweep from high above its back to well below its belly. The forearm and hand trail the arm, so the wing bends at the wrist on the way down, and the hand folds back a little on the way up. The body bobs against the wings, the neck and tail follow.</p></div>
+    <div class="note"><b>Glide</b><p>Wings held out wide, swelling slowly up and down over 2.2 s (the game's soar), the body banking gently, the neck and the tail swaying. Fly across shows it gliding over the field at the game's flying speed.</p></div>
+    <div class="note"><b>Walk</b><p>A heavy four-legged walk on your folded-wing model: the back foot, then the front foot on the same side, the feet planted while they carry it. The tail is held straight out behind and wags side to side, a wave that grows towards the tip. The steps are sized to this model's legs, and it walks at the game's ground speed.</p></div>
+    <div class="note"><b>Rig</b><p>Your joints on each model: hips and chest, three neck bones, the head and a jaw, the tail (eight bones on the walking model), each leg in three, and each wing in arm, forearm and hand with three fingers. Your first model's painting was carried over to the other two, and you touched them up.</p></div>
   </div>
-  <div class="frames"><h2>All the new frames: standing and the 16-step walk</h2><div class="strip"><img id="s1" alt="Standing and the 16 walking frames"></div></div>
+  <div class="frames"><h2>All the new frames: wing beat, glide, standing and walk</h2><div class="strip"><img id="s1" alt="The 24 wing-beat frames"><img id="s2" alt="The 24 glide frames" style="margin-top:6px"><img id="s3" alt="Standing and the 16 walking frames" style="margin-top:6px"></div></div>
 </div>
 <script>
 const OLD=__OLD__, NEW=__NEW__;
-const st={mv:'walk',z:2,sp:1};
+const st={mv:'hover',z:2,sp:1};
 const load=u=>{const i=new Image();i.src=u;return i;};
-const pics={old:load(OLD.walk),new:load(NEW.walk)};
-document.getElementById('s1').src=NEW.walk;
+const pics={old:{},new:{}};
+for(const s of ['hover','soar','walk']){ pics.old[s]=load(OLD[s]); pics.new[s]=load(NEW[s]); }
+document.getElementById('s1').src=NEW.hover; document.getElementById('s2').src=NEW.soar; document.getElementById('s3').src=NEW.walk;
 function setP(sel,attr,val){document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)));}
 document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;setP('[data-mv]','mv',st.mv);});
 document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{st.z=+b.dataset.z;setP('[data-z]','z',b.dataset.z);});
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{st.sp=+b.dataset.sp;setP('[data-sp]','sp',b.dataset.sp);});
-// the game's Dragon walks at 4.86 field units/s over w 21.35; the drawn one walks 8 frames every 0.8 s (the new one steps with the ground it covers)
-const WALK=4.86/21.35, RUNCYC=0.8;
+// the game's Dragon: flies 6.48 and walks 4.86 field units/s over w 21.35; a wing beat every 1.1 s, the glide 2.2 s;
+// the drawn one walks 8 frames every 0.8 s (the new one steps with the ground it covers)
+const FLY=6.48/21.35, WALK=4.86/21.35, FLAP=1.1, SOAR=2.2, RUNCYC=0.8;
+const sheetOf=()=>st.mv==='hover'?'hover':(st.mv==='soar'||st.mv==='fly')?'soar':'walk';
 function frameOf(D,t,W,k){
+  const s=sheetOf();
+  if(s==='hover') return Math.floor(t/FLAP*24)%24;
+  if(s==='soar') return Math.floor(t/SOAR*24)%24;
   if(st.mv==='stand') return 0;
   if(k==='old') return 1+Math.floor(t/RUNCYC*8)%8;
   const odo=t*WALK*D.bodyW; return 1+Math.floor(odo/(D.strideFrac*W)*D.runN)%D.runN;
@@ -80,15 +91,16 @@ function frameOf(D,t,W,k){
 function draw(cv,k,D,t){
   const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);}
   const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
-  const fit=X=>(st.z===2?0.8:0.4)*r.height/X.ratio*X.bodyWfrac;   // both the same length nose to tail, and both fit the stage
-  // the folded-wing model's tail is much longer than the drawn one's, so it is drawn 1.2x to match the body, not the tail
-  const BWd=Math.min((st.z===2?0.62:0.31)*r.width,fit(OLD),fit(NEW)*0.83)*(D===NEW?1.2:1), W=BWd/D.bodyWfrac, H=W*D.ratio;
-  const BW=W*D.bodyWfrac; let cx=r.width*0.5;
-  if(st.mv==='across'){ const span=r.width+W; cx=((t*WALK*BW)%span)-W/2+W*0.25; }
-  const floor=r.height*0.9, left=cx-W*D.cx, top=floor-H*D.ground, sy=Math.max(H*0.03,BW*0.05);
-  g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor+sy*0.2,BW*0.45,sy,0,0,Math.PI*2); g.fill();
-  const img=pics[k]; if(!img.complete) return;
-  g.drawImage(img,frameOf({...D,bodyW:BW},t,W,k)*D.fw,0,D.fw,D.fh,left,top,W,H);
+  const fit=X=>(st.z===2?0.62:0.31)*r.height/X.ratio*X.bodyWfrac;   // both the same size, and both fit the stage
+  // the 3D Dragon's tail is much longer than the drawn one's, so it is drawn 1.5x to match the body, not the tail
+  const BWd=Math.min((st.z===2?0.55:0.28)*r.width,fit(OLD),fit(NEW)*0.66)*(D===NEW?1.5:1), W=BWd/D.bodyWfrac, H=W*D.ratio;
+  const s=sheetOf(), flying=s!=='walk';
+  let cx=r.width*0.5;
+  if(st.mv==='across'||st.mv==='fly'){ const span=r.width+W; cx=((t*(st.mv==='fly'?FLY:WALK)*BWd)%span)-W/2+W*0.25; }
+  const floor=r.height*0.92, lift=flying?r.height*0.18:0, left=cx-W*D.cx, top=floor-lift-H*D.ground, sy=Math.max(H*0.03,BWd*0.05);
+  g.fillStyle=flying?'rgba(0,0,0,.14)':'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx,floor+sy*0.2,BWd*(flying?0.35:0.45),sy*(flying?0.7:1),0,0,Math.PI*2); g.fill();
+  const img=pics[k][s]; if(!img||!img.complete) return;
+  g.drawImage(img,frameOf({...D,bodyW:BWd},t,W,k)*D.fw,0,D.fw,D.fh,left,top,W,H);
 }
 let t0=performance.now(), T=0;
 function loop(now){ T+=(now-t0)/1000*st.sp; t0=now; draw(document.getElementById('cOld'),'old',OLD,T); draw(document.getElementById('cNew'),'new',NEW,T); requestAnimationFrame(loop); }

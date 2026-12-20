@@ -23,12 +23,26 @@ def leg_ik(l, Wp, Tp, target, foot=None):
     R3 = np.eye(3) if foot is None else (Wp @ R1 @ R2).T @ rx(-(np.degrees(foot) - np.degrees(ang(D - C))))
     return {LEGS[l][0]: R1, LEGS[l][1]: R2, LEGS[l][2]: R3}
 NECK = ['Neck 1', 'Neck 2', 'Neck 3']; TAILS = [k for k in ORDER if k.startswith('Tail')]
+def _rot_to(u, v):
+    u = u / np.linalg.norm(u); v = v / np.linalg.norm(v); w = np.cross(u, v); s = np.linalg.norm(w); c = u @ v
+    if s < 1e-9: return np.eye(3)
+    return rot(w / s, np.degrees(np.arctan2(s, c)))
+# the tail held out straight behind (Ethan: "straighten out its tail"), each bone turned to point the same way, back and a little down
+TAIL_DIR = np.array([0.0, -0.22, -1.0])
+def _straight_tail():
+    S = {}; M = np.eye(3)
+    for k in TAILS:
+        d = TAIL[k] - J[k]; Rk = _rot_to(d, M.T @ TAIL_DIR); S[k] = Rk; M = M @ Rk
+    return S
+STRAIGHT = _straight_tail()
 def frame(dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, chest=0.0, neck=0.0, neck_yaw=0.0, head=0.0, jaw=0.0, tail=0.0, tail_yaw=0.0,
-          feet=None, footang=None, wings=None):
+          feet=None, footang=None, wings=None, wag=None):
     R = {'Hips': rot((0, 1, 0), yaw) @ rot((0, 0, 1), roll) @ rx(pitch), 'Chest': rx(chest), 'Head': rx(head), 'Jaw': rx(jaw)}
     for i, k in enumerate(NECK): R[k] = rot((0, 1, 0), neck_yaw / 3) @ rx(neck / 3)
     for i, k in enumerate(TAILS): R[k] = rot((0, 1, 0), tail_yaw * (0.6 + 0.15 * i) / len(TAILS) * 2) @ rx(tail / len(TAILS))
     for k, M in (wings or {}).items(): R[k] = M
+    if wag is not None:   # straight tail, wagging side to side: a wave down the tail, bigger towards the tip
+        for i, k in enumerate(TAILS): R[k] = rot((0, 1, 0), WALK['wag'] * (0.4 + 0.15 * i) * np.sin(wag - 0.55 * i)) @ STRAIGHT[k]
     O = {'Hips': np.array([0, dy, dz])}; W, T = pose(R, O)
     if feet:
         for l, tgt in feet.items(): par = PARENT[LEGS[l][0]]; R.update(leg_ik(l, W[par], T[par], tgt, (footang or {}).get(l)))
@@ -41,10 +55,10 @@ def stand_feet():
     for a_, b_ in (('nf', 'ff'), ('nh', 'fh')):
         z = (f[a_][2] + f[b_][2]) / 2; f[a_][2] = z; f[b_][2] = z
     return f, dict(FOOT_ANG)
-def stand(): f, fa = stand_feet(); return frame(feet=f, footang=fa)
+def stand(): f, fa = stand_feet(); return frame(feet=f, footang=fa, wag=0.0)
 # a heavy four-legged walk: back foot, then the front foot on the same side (as the Griffin), the body rolling and swaying,
 # the neck bobbing and the tail swinging
-WALK = dict(stride=0.24, duty=0.68, lift=0.05, bob=0.01, roll=2.5, yaw=2.0, neck=4.0, head=-2.0, tail=6.0, toe=25.0)
+WALK = dict(stride=0.24, duty=0.68, lift=0.05, bob=0.01, roll=2.5, yaw=2.0, neck=4.0, head=-2.0, tail=6.0, toe=25.0, wag=4.5)
 # the step scales with the legs: model B's legs are about 0.77 of model A's (A's legs average 0.2065 hip to ankle)
 LEGSCALE = float(np.mean([sum(v) for v in LL.values()]) / 0.2065)
 for _k in ('stride', 'lift', 'bob'): WALK[_k] *= LEGSCALE
@@ -59,5 +73,39 @@ def walk(t):
         feet[l] = feet[l] + np.array([0, lift, zf]); fa[l] = fa[l] + pc
     ph = 2 * np.pi * t
     return frame(dy=-a['bob'] * (0.5 + 0.5 * np.cos(2 * ph)), roll=a['roll'] * np.sin(ph), yaw=a['yaw'] * np.cos(ph),
-                 neck=a['neck'] * np.sin(2 * ph), head=a['head'] * np.sin(2 * ph), tail_yaw=a['tail'] * np.sin(ph), feet=feet, footang=fa)
+                 neck=a['neck'] * np.sin(2 * ph), head=a['head'] * np.sin(2 * ph), wag=ph, feet=feet, footang=fa)
 def frames(): return [stand()] + [walk(i / 16) for i in range(16)]
+
+# ---- flight (model C: wings spread and raised in a shallow V, legs tucked) ----
+# A wing beat is a roll of the whole arm about the body's long axis at the shoulder (down = towards the ground), the forearm
+# and hand following a little behind so the wing bends at the wrist; on the way up the hand folds back a little to slip
+# through the air. Legs stay tucked as in the model.
+def rz(d): return rot((0, 0, 1), d)
+def wings_pose(arm, fore, hand, sweep=0.0, fold=0.0):
+    W = {}
+    for side, s in (('Near', 1), ('Far', -1)):
+        W[f'{side} wing upper arm'] = rot((0, 1, 0), -s * sweep) @ rz(s * arm)
+        W[f'{side} wing forearm'] = rz(s * fore)
+        W[f'{side} wing hand'] = rot((0, 1, 0), s * fold) @ rz(s * hand)
+        for k in (1, 2, 3): W[f'{side} wing finger {k}'] = rot((0, 1, 0), s * fold * (0.5 + 0.2 * k)) @ rz(s * hand * (1 - 0.15 * k))
+    return W
+HOVER = dict(up=-38.0, down=88.0, lag=0.12, fore=18.0, hand=22.0, fold=14.0, bob=0.03, pitch=4.0, neck=5.0, tail=8.0)
+def beat(q):
+    """0..1 over one beat: wing position (0 = fully up, 1 = fully down), the downstroke 45% of the beat"""
+    return 0.5 - 0.5 * np.cos(np.pi * q / 0.45) if q < 0.45 else 0.5 + 0.5 * np.cos(np.pi * (q - 0.45) / 0.55)
+def hover(t):
+    h = HOVER; f = beat(t % 1.0); f2 = beat((t - h['lag']) % 1.0); up = 1.0 if (t % 1.0) >= 0.45 else 0.0
+    arm = h['up'] + (h['down'] - h['up']) * f
+    fore = h['fore'] * (f2 - f) * 2          # the forearm trails the arm
+    hand = h['hand'] * (f2 - f) * 2.5        # and the hand more, so the wing bends at the wrist
+    fold = h['fold'] * up * np.sin(np.pi * ((t % 1.0) - 0.45) / 0.55) if up else 0.0
+    ph = 2 * np.pi * t
+    return frame(dy=-h['bob'] * (f - 0.5), pitch=h['pitch'] * (f - 0.5), neck=h['neck'] * (0.5 - f), head=-h['neck'] * 0.5 * (0.5 - f),
+                 tail=h['tail'] * (f - 0.5), tail_yaw=3 * np.sin(ph), wings=wings_pose(arm, fore, hand, fold=fold))
+SOAR = dict(arm=16.0, swell=6.0, bank=3.0, tail=6.0, neck=3.0)
+def soar(t):
+    s = SOAR; ph = 2 * np.pi * t
+    return frame(dy=0.008 * np.sin(ph), roll=s['bank'] * np.sin(ph), pitch=1.5 * np.sin(ph + 1.0), neck=s['neck'] * np.sin(ph + 0.6),
+                 tail_yaw=s['tail'] * np.sin(ph - 0.8), tail=3 * np.sin(ph + 0.4),
+                 wings=wings_pose(s['arm'] + s['swell'] * np.sin(ph), 3 * np.sin(ph - 0.6), 4 * np.sin(ph - 1.2)))
+def flight_frames(): return [hover(i / 24) for i in range(24)] + [soar(i / 24) for i in range(24)]

@@ -5,7 +5,7 @@
 # (standing) and the beak tip (standing) for the screech.
 import sys, os, json, numpy as np
 from PIL import Image
-V = os.environ.get('V', 'g1_'); N = 17; SHEETS = {'walk': range(0, 17)}; STAND = 0
+V = os.environ.get('V', 'g1_'); N = 65; SHEETS = {'hover': range(0, 24), 'soar': range(24, 48), 'walk': range(48, 65)}; STAND = 48
 RD = os.environ.get('RD', '/mnt/user-data/uploads/CrownAndCoin-Godot/art3d/dragon3d/renders/'); R = RD + V + '{t}_%02d.png'
 OUT = sys.argv[1] if len(sys.argv) > 1 else 'out'; os.makedirs(OUT, exist_ok=True)
 K = 2; OUTLINE = (10, 10, 6)

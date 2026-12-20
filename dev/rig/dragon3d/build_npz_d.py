@@ -4,7 +4,16 @@ M = os.environ.get('DRAGON', 'A')
 from anim_d import *
 from cam import camrot
 P = np.load(f'{M}_P.npy').astype(np.float64); I = np.load(f'{M}_I.npy').reshape(-1, 3); idx = np.load(f'{M}_idx.npy'); w0 = np.load(f'{M}_w0.npy')
-F = frames()
+F = flight_frames() if M == 'C' else frames()
+# model C (flying) is scaled to model B's body size and its hips put on B's hips, so the Dragon is the same size on the ground
+# and in the air; blender_unit poses points as (P - J) W^T + T, so W and T carry the scale
+import json as _j
+def _g(b): return np.array([b[0], b[2], -b[1]])
+_JB = _j.load(open('dragonB_joints.json')); _JC = _j.load(open('dragonC_joints.json'))
+_L = lambda J_: np.linalg.norm(_g(J_['Chest']['tail']) - _g(J_['Hips']['head']))
+KS = _L(_JB) / _L(_JC) if M == 'C' else 1.0; SHIFT = (_g(_JB['Hips']['head']) - KS * _g(_JC['Hips']['head'])) if M == 'C' else np.zeros(3)
+F = [({k: KS * w for k, w in Wf.items()}, {k: KS * t + SHIFT for k, t in Tf.items()}) for Wf, Tf in F]
+print('scale', KS, 'shift', SHIFT)
 Wa = np.array([[f[0][k] for k in ORDER] for f in F], np.float32); Ta = np.array([[f[1][k] for k in ORDER] for f in F], np.float32)
 Jm = np.array([J[k] for k in ORDER], np.float32)
 mouth = int(np.argmax(P[:, 2] + (P[:, 1] < 0.12) * -9))
