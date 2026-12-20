@@ -5772,7 +5772,7 @@ function animVB(to,D,ease){ return new Promise(res=>{ cancelAnimationFrame(_vbAn
   setTimeout(()=>{ m.style.transition='none'; if(zoomIn) setVB(to); m.style.transform=''; m.getBoundingClientRect(); m.style.transition=''; m.style.willChange=''; res(); },D+30); }); }
 
 // ----- the battle transition: the two hexes open into the arena along their border (2026-12-20) -----
-const WAR_T={in:4300, rest:160, open:1300, close:1100, out:2900, hold:700};   // hold: the arena in full view, armies still, before the battle starts
+const WAR_T={in:4800, out:3300, hold:700};   // hold: the arena in full view, armies still, before the battle starts
 let WAR_GATE=Promise.resolve();
 const WAR_UI_T={out:600, back:650};
 let WAR_UI=null;   // the panels slid away for a battle: [{el, prev opacity}]
@@ -5802,9 +5802,8 @@ function arPrep(f){ const ov=$('#arenaOv'); clearTimeout(_arHide); ov.classList.
 function pairClip(W,H,R,F,cx=W/2,cy=H/2){ const hw=R*Math.sqrt(3)/2, xl=cx-hw, xr=cx+hw;
   const P=[[xl,cy-R],[cx,cy-R/2],[xr,cy-R],[xr+hw,cy-R/2],[xr+hw,cy+R/2],[xr,cy+R],[cx,cy+R/2],[xl,cy+R],[xl-hw,cy+R/2],[xl-hw,cy-R/2]];
   return 'polygon('+P.map(([x,y])=>`${(cx+(x-cx)*F).toFixed(1)}px ${(cy+(y-cy)*F).toFixed(1)}px`).join(',')+')'; }
-// the camera for a fight: the map's view stays put; the drawn map is turned and scaled (CSS) so the two hexes' border
-// stands upright in the middle of the arena's grass, the attacker on its army's side. Also works out how much bigger the arena
-// is drawn while it fades in (Z), so its grass field lines up with the two hexes (their outer edges on the field's sides).
+// the camera for a fight: the map's view stays put; the drawn map is turned and scaled (CSS) until the two hexes' shared
+// border stands upright down the middle of the arena and runs the full height of the screen, the attacker on its army's side
 function warCam(f){
   const m=$('#map'), ov=$('#arenaOv'); if(!m||!ov||!m.clientWidth) return null;
   const v=_vb||vbFor(null), Wm=m.clientWidth, Hm=m.clientHeight, k=Math.min(Wm/v[2],Hm/v[3]), ox=(Wm-v[2]*k)/2-v[0]*k, oy=(Hm-v[3]*k)/2-v[1]*k;
@@ -5813,27 +5812,29 @@ function warCam(f){
   const wasHid=ov.hidden; if(wasHid){ ov.style.visibility='hidden'; ov.hidden=false; }   // (measured while laid out)
   const mr=m.getBoundingClientRect(), o=ov.getBoundingClientRect(), W=ov.clientWidth, H=ov.clientHeight, A=H?arenaField():null;
   if(wasHid){ ov.hidden=true; ov.style.visibility=''; } if(!H) return null;
-  const F=A||{x:0,y:0,w:W,h:H}, fx=F.x+F.w/2, fy=F.y+F.h/2, Rs=H/2, Z=A?Math.max(1,2*Math.sqrt(3)*Rs/F.w,2*Rs/F.h):1;
-  const full={x:o.left-mr.left+fx, y:o.top-mr.top+fy, a:ang, s:Rs/HR/k};
-  return {q, W, H, Rs, Z, fc:[fx,fy], oc:[o.left-mr.left, o.top-mr.top], id:{x:q[0],y:q[1],a:0,s:1}, full, settle:{...full,s:full.s/Z}};
+  const fx=A?A.x+A.w/2:W/2, fy=H/2;   // the arena's middle line (the border goes there), the screen's middle height
+  // the border is one hex side long (HR): scaled so it spans the screen's height exactly
+  const full={x:o.left-mr.left+fx, y:o.top-mr.top+fy, a:ang, s:H/HR/k};
+  return {q, W, H, fc:[fx,fy], oc:[o.left-mr.left, o.top-mr.top], id:{x:q[0],y:q[1],a:0,s:1}, full};
 }
 // the arena's grass field, in the battle overlay's pixels (null if it can't be measured, or the battle is turned sideways)
 function arenaField(){ try{ const fr=$('#arenaFr'), d=fr&&fr.contentDocument, a=d&&d.querySelector('.arena'); if(!a) return null;
   const r=a.getBoundingClientRect(); if(r.width<80||r.height<50||r.height>r.width) return null;
   return {x:r.left+fr.offsetLeft, y:r.top+fr.offsetTop, w:r.width, h:r.height}; }catch(e){ return null; } }
 // a camera view: the border's middle at (x, y) in the map element's pixels, turned by a, scaled by s
-const camAt=(A,B,u)=>({x:A.x+(B.x-A.x)*u, y:A.y+(B.y-A.y)*u, a:A.a+(B.a-A.a)*u, s:Math.exp(Math.log(A.s)+(Math.log(B.s)-Math.log(A.s))*u)});   // zoom even in log terms
+const camAt=(A,B,u,r=u)=>({x:A.x+(B.x-A.x)*u, y:A.y+(B.y-A.y)*u, a:A.a+(B.a-A.a)*r, s:Math.exp(Math.log(A.s)+(Math.log(B.s)-Math.log(A.s))*u)});   // zoom even in log terms
 function camCss(st){ const q=WAR.q, cs=Math.cos(st.a), sn=Math.sin(st.a), rx=cs*q[0]-sn*q[1], ry=sn*q[0]+cs*q[1];
   return `translate(${(st.x-st.s*rx).toFixed(2)}px,${(st.y-st.s*ry).toFixed(2)}px) rotate(${(st.a*180/Math.PI).toFixed(3)}deg) scale(${st.s.toFixed(5)})`; }
-// the arena overlay for a camera view: its grass field's middle on the border's middle, at the matching size (Z at full zoom)
-function ovCss(st){ const W=WAR; return `translate(${(st.x-W.oc[0]-W.fc[0]).toFixed(2)}px,${(st.y-W.oc[1]-W.fc[1]).toFixed(2)}px) scale(${(W.Z*st.s/W.full.s).toFixed(5)})`; }
+// the arena overlay for a camera view: its middle line on the border, growing with the board (its own size at full zoom)
+function ovCss(st){ const W=WAR; return `translate(${(st.x-W.oc[0]-W.fc[0]).toFixed(2)}px,${(st.y-W.oc[1]-W.fc[1]).toFixed(2)}px) scale(${Math.pow(st.s/W.full.s,.07).toFixed(5)})`; }   // grows only the last few percent
 const WAR_N=72;   // keyframes along a camera path
 // the camera's path from view A to view B as keyframes, for the board and (with ov) for the arena overlay
-function camKeys(A,B,ov){ const K=[]; for(let i=0;i<=WAR_N;i++){ const u=i/WAR_N, st=camAt(A,B,u), k=ov?{transform:ovCss(st)}:{transform:camCss(st)}; if(ov) Object.assign(k,ov(u)); K.push(k); } return K; }
+function camKeys(A,B,ov,rot){ const K=[]; for(let i=0;i<=WAR_N;i++){ const u=i/WAR_N, st=camAt(A,B,u,rot?rot(u):u), k=ov?{transform:ovCss(st)}:{transform:camCss(st)}; if(ov) Object.assign(k,ov(u)); K.push(k); } return K; }
 // runs keyframes on an element in the browser's animator; resolves when done, leaving the last frame in place
 function warRun(el,K,D,ease){ const an=el.animate(K,{duration:D,easing:ease,fill:'forwards'}); (WAR&&WAR.anims||[]).push(an);
   return {an, done:an.finished.then(()=>{ try{ an.commitStyles(); }catch(e){} an.cancel(); },()=>{})}; }
-const WAR_EASE_IN='cubic-bezier(.5,0,.25,1)', WAR_EASE_OPEN='cubic-bezier(.45,0,.3,1)', WAR_EASE_OUT='cubic-bezier(.6,0,.35,1)';
+const WAR_EASE_IN='cubic-bezier(.5,0,.25,1)', WAR_EASE_OUT='cubic-bezier(.55,0,.35,1)';
+const WAR_ROT_IN=u=>sstep(0,.74,u), WAR_ROT_OUT=u=>sstep(.24,1,u);   // the turn: done before the arena fades in; begun after it fades out
 async function warZoomIn(f){ if(!f||f.from==null||f.to==null||!S||!S.tiles[f.from]||reducedMotion()) return;
   const m=$('#map'); WAR=warCam(f); if(!WAR) return;   // (set at once: the arena is prepared against it while the panels move)
   const W0=WAR; W0.anims=[]; let go; W0.started=new Promise(r=>go=r);
@@ -5842,28 +5843,21 @@ async function warZoomIn(f){ if(!f||f.from==null||f.to==null||!S||!S.tiles[f.fro
   $('#app').classList.add('warzoom'); WAR_HEX=[f.from,f.to]; try{ renderWarMarks(); }catch(e){}
   m.style.overflow='visible'; m.style.transformOrigin='0 0'; m.style.transition='none'; m.style.transform=camCss(WAR.id); m.getBoundingClientRect();
   // one continuous move from the whole board to the two hexes, turning on the way
-  const run=warRun(m,camKeys(WAR.id,WAR.full),WAR_T.in,WAR_EASE_IN); W0.cam=run.an; go(); await run.done; }
+  const run=warRun(m,camKeys(WAR.id,WAR.full,null,WAR_ROT_IN),WAR_T.in,WAR_EASE_IN); W0.cam=run.an; go(); await run.done; }
 async function warOpen(f){
   const W0=WAR; if(!W0) return; await W0.started;
-  const ov=$('#arenaOv'), m=$('#map');
+  const ov=$('#arenaOv');
   if(WAR!==W0||!ov.classList.contains('arprep')) return;
-  const {W,H,Rs,Z}=W0, [fx,fy]=W0.fc;
-  ov.style.transition='none'; ov.style.transformOrigin=`${fx}px ${fy}px`; ov.style.clipPath=pairClip(W,H,Rs/Z,1,fx,fy); ov.style.opacity='0';
-  // the arena rides the same path as the camera, fading in as it nears the two hexes
+  const [fx,fy]=W0.fc;
+  ov.style.transition='none'; ov.style.clipPath=''; ov.style.transformOrigin=`${fx}px ${fy}px`; ov.style.opacity='0';
+  // the arena rides the same zoom as the board and fades in over its last stretch, arriving at its own size as it stops
   const fade=W0.cam&&W0.cam.playState!=='finished';
-  const run=warRun(ov,camKeys(W0.id,W0.full,u=>({opacity:fade?sstep(.55,.92,u):1})),WAR_T.in,WAR_EASE_IN);
+  const run=warRun(ov,camKeys(W0.id,W0.full,u=>({opacity:fade?sstep(.8,.985,u):1}),WAR_ROT_IN),WAR_T.in,WAR_EASE_IN);
   if(fade){ try{ await W0.cam.ready; run.an.startTime=W0.cam.startTime; }catch(e){} }   // frame for frame with the board
   else run.an.currentTime=WAR_T.in-450;   // the camera got there first (the arena was slow to load): a short fade
   W0.open=true;
   await Promise.all([WAR_Z, run.done]); if(WAR!==W0) return;
-  await new Promise(r=>setTimeout(r,WAR_T.rest));
-  // the hexes' outline opens out to the whole battle screen while the view eases back to the arena's own size
-  const cl=[pairClip(W,H,Rs/Z,1,fx,fy),pairClip(W,H,Rs,3.2,fx,fy)];
-  const a=warRun(ov,camKeys(W0.full,W0.settle,()=>({})),WAR_T.open,WAR_EASE_OPEN);
-  const c=warRun(ov,[{clipPath:cl[0]},{clipPath:cl[1]}],WAR_T.open,WAR_EASE_OPEN);
-  const b=warRun(m,camKeys(W0.full,W0.settle),WAR_T.open,WAR_EASE_OPEN);
-  await Promise.all([a.done,b.done,c.done]); if(WAR!==W0) return;
-  ov.style.clipPath=''; ov.style.transform=''; ov.style.opacity=''; ov.style.transformOrigin=''; ov.classList.remove('arprep');
+  ov.style.transform=''; ov.style.opacity=''; ov.style.transformOrigin=''; ov.classList.remove('arprep');
 }
 function warReset(){ const W0=WAR; if(W0&&W0.anims) for(const an of W0.anims){ try{ an.cancel(); }catch(e){} }
   warUiBack(); const m=$('#map'); if(m){ m.style.transition='none'; m.style.transform=''; m.style.overflow=''; m.style.willChange=''; m.style.transformOrigin=''; }
@@ -5872,16 +5866,11 @@ async function warClose(f){
   const ov=$('#arenaOv'), m=$('#map'), W0=WAR;
   if(!W0||!W0.open||reducedMotion()){ showArena(false); warReset(); return; }
   W0.open=false;
-  const {W,H,Rs,Z}=W0, [fx,fy]=W0.fc, cl=[pairClip(W,H,Rs,3.2,fx,fy),pairClip(W,H,Rs/Z,1,fx,fy)];
-  // the battle screen closes to the two hexes' outline while the view leans back in to where the grass lines up
-  ov.style.transition='none'; ov.style.transformOrigin=`${fx}px ${fy}px`; ov.style.opacity='1'; ov.style.clipPath=cl[0]; ov.style.transform=ovCss(W0.settle);
-  const a=warRun(ov,camKeys(W0.settle,W0.full,()=>({})),WAR_T.close,WAR_EASE_OPEN), c=warRun(ov,[{clipPath:cl[0]},{clipPath:cl[1]}],WAR_T.close,WAR_EASE_OPEN);
-  const b=warRun(m,camKeys(W0.settle,W0.full),WAR_T.close,WAR_EASE_OPEN);
-  await Promise.all([a.done,b.done,c.done]); if(WAR!==W0) return;
-  await new Promise(r=>setTimeout(r,WAR_T.rest));
-  // then the arena fades back into the two hexes as the board turns back and eases out to its normal view
+  const [fx,fy]=W0.fc;
+  // the board starts to pull out, the arena shrinking with it and fading back into the two hexes, then out to the whole board
+  ov.style.transition='none'; ov.style.clipPath=''; ov.style.transformOrigin=`${fx}px ${fy}px`; ov.style.opacity='1'; ov.style.transform=ovCss(W0.full);
   $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){}
-  const d=warRun(ov,camKeys(W0.full,W0.id,u=>({opacity:1-sstep(0,.3,u)})),WAR_T.out,WAR_EASE_OUT), e=warRun(m,camKeys(W0.full,W0.id),WAR_T.out,WAR_EASE_OUT);
+  const d=warRun(ov,camKeys(W0.full,W0.id,u=>({opacity:1-sstep(.005,.17,u)}),WAR_ROT_OUT),WAR_T.out,WAR_EASE_OUT), e=warRun(m,camKeys(W0.full,W0.id,null,WAR_ROT_OUT),WAR_T.out,WAR_EASE_OUT);
   await Promise.all([d.done,e.done]);
   ov.hidden=true; ov.style.transition=''; ov.style.clipPath=''; ov.style.transform=''; ov.style.opacity=''; ov.style.transformOrigin=''; ov.classList.remove('arprep');
   warReset();
