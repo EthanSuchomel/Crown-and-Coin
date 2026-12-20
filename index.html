@@ -5766,70 +5766,84 @@ function animVB(to,D,ease){ return new Promise(res=>{ cancelAnimationFrame(_vbAn
   m.style.transition=`transform ${D}ms ${ease||'cubic-bezier(.62,0,.32,1)'}`; m.style.transform=zoomIn?T(from,to):'none';
   setTimeout(()=>{ m.style.transition='none'; if(zoomIn) setVB(to); m.style.transform=''; m.getBoundingClientRect(); m.style.transition=''; m.style.willChange=''; res(); },D+30); }); }
 
-// ----- the hex opening into the arena (2026-12-20) -----
-const WAR_T={in:2000, dive:1900, open:1050, close:800, out:1700};
-let WAR_Z=Promise.resolve();
-// the two zooms run as one move: the first ends still moving, the second starts at that speed
-const WAR_EASE1='cubic-bezier(.5,0,.75,.6)', WAR_EASE2='cubic-bezier(.25,.4,.35,1)';
-let WAR_OPEN=null;   // the arena opened from a hex: {f, ...} so it can close back into it
+// ----- the battle transition: the two hexes open into the arena along their border (2026-12-20) -----
+const WAR_T={in:2300, dive:2000, open:1050, close:800, out:1900};
+let WAR_Z=Promise.resolve(), WAR=null;   // WAR: the camera for the battle on screen (so it can come back the same way)
+const WAR_EASE1='cubic-bezier(.45,0,.75,.6)', WAR_EASE2='cubic-bezier(.25,.4,.35,1)';   // the in-zoom ends moving; the dive starts at that speed
 // the arena laid out but not shown yet (it's set up behind the board while the board zooms)
 function arPrep(f){ const ov=$('#arenaOv'); clearTimeout(_arHide); ov.classList.remove('arfade-in','arfade-out');
-  if(reducedMotion()||!f||f.to==null||!$('#map')){ showArena(true); return; }
+  if(reducedMotion()||!WAR){ showArena(true); return; }
   ov.hidden=false; ov.classList.add('arprep'); ov.style.opacity='0'; $('#arenaLoad').hidden=true; }
-// where the board's hex id is on the screen now: its centre and height in pixels
-function hexOnScreen(id,v){ const m=$('#map'), r=m.getBoundingClientRect(), W=m.clientWidth, H=m.clientHeight, k=Math.min(W/v[2],H/v[3]),
-    ox=(W-v[2]*k)/2-v[0]*k, oy=(H-v[3]*k)/2-v[1]*k, [hx,hy]=hexCenter(id);
-  return {x:r.left+ox+hx*k, y:r.top+oy+hy*k, h:2*HR*k, k}; }
-const hexClip=(cx,cy,R)=>'polygon('+[0,1,2,3,4,5].map(i=>{ const a=Math.PI/3*i; return `${(cx-R*Math.sin(a)).toFixed(1)}px ${(cy-R*Math.cos(a)).toFixed(1)}px`; }).join(',')+')';
-// the overlay drawn small, over the hex: its middle on the hex's middle, its height the hex's height
-function ovOnHex(ov,hs){ const o=ov.getBoundingClientRect(), W=ov.clientWidth, H=ov.clientHeight, sc=hs.h/H;
-  return `translate(${(hs.x-o.left-sc*W/2).toFixed(1)}px,${(hs.y-o.top-sc*H/2).toFixed(1)}px) scale(${sc.toFixed(5)})`; }
-const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+// the two hexes side by side, the shared border upright in the middle: their joint outline in the arena's own pixels
+// (cx, cy its middle; R the hexes' radius), scaled by F about the middle
+function pairClip(W,H,R,F){ const cx=W/2, cy=H/2, hw=R*Math.sqrt(3)/2, xl=cx-hw, xr=cx+hw;
+  const P=[[xl,cy-R],[cx,cy-R/2],[xr,cy-R],[xr+hw,cy-R/2],[xr+hw,cy+R/2],[xr,cy+R],[cx,cy+R/2],[xl,cy+R],[xl-hw,cy+R/2],[xl-hw,cy-R/2]];
+  return 'polygon('+P.map(([x,y])=>`${(cx+(x-cx)*F).toFixed(1)}px ${(cy+(y-cy)*F).toFixed(1)}px`).join(',')+')'; }
+// the camera for a fight: the map's view stays put; the drawn map is turned and scaled (CSS) so the two hexes' border
+// stands upright in the arena's middle, the attacker on its army's side
+function warCam(f){
+  const m=$('#map'), ov=$('#arenaOv'); if(!m||!ov||!m.clientWidth) return null;
+  const v=_vb||vbFor(null), Wm=m.clientWidth, Hm=m.clientHeight, k=Math.min(Wm/v[2],Hm/v[3]), ox=(Wm-v[2]*k)/2-v[0]*k, oy=(Hm-v[3]*k)/2-v[1]*k;
+  const tA=arenaTeam(f.att,f.def), L=tA===0?f.from:f.to, Rh=tA===0?f.to:f.from, [lx,ly]=hexCenter(L), [rx,ry]=hexCenter(Rh);
+  const ang=-Math.atan2(ry-ly,rx-lx), q=[k*(lx+rx)/2+ox, k*(ly+ry)/2+oy];   // the border's middle, in the map's pixels
+  const wasHid=ov.hidden; if(wasHid){ ov.style.visibility='hidden'; ov.hidden=false; }   // (measured while laid out)
+  const mr=m.getBoundingClientRect(), o=ov.getBoundingClientRect(), H=ov.clientHeight, c=[o.left+ov.clientWidth/2-mr.left, o.top+H/2-mr.top];
+  if(wasHid){ ov.hidden=true; ov.style.visibility=''; } if(!H) return null;
+  const st=frac=>({x:c[0],y:c[1],a:ang,s:frac*H/(2*HR)/k});
+  return {q, near:st(.6), full:st(1), id:{x:q[0],y:q[1],a:0,s:1}};
+}
+// the camera moves frame by frame: the border's middle glides in a straight line to its spot while the map turns and
+// scales about it (a CSS transition between two turned views swings the map wide on the way)
+function bez(x1,y1,x2,y2){ const B=(t,a,b)=>3*a*t*(1-t)*(1-t)+3*b*t*t*(1-t)+t*t*t;
+  return x=>{ if(x<=0) return 0; if(x>=1) return 1; let lo=0,hi=1,t=x; for(let i=0;i<24;i++){ t=(lo+hi)/2; if(B(t,x1,x2)<x) lo=t; else hi=t; } return B(t,y1,y2); }; }
+const EZ={}; const ez=e=>EZ[e]||(EZ[e]=bez(...e.match(/[\d.]+/g).map(Number)));
+let _camRaf=0, CAM=null;
+function camCss(st){ const q=WAR.q, cs=Math.cos(st.a), sn=Math.sin(st.a), rx=cs*q[0]-sn*q[1], ry=sn*q[0]+cs*q[1];
+  return `translate(${(st.x-st.s*rx).toFixed(2)}px,${(st.y-st.s*ry).toFixed(2)}px) rotate(${(st.a*180/Math.PI).toFixed(3)}deg) scale(${st.s.toFixed(5)})`; }
+function mapMove(m,to,D,ease){ return new Promise(res=>{ cancelAnimationFrame(_camRaf); const from=CAM||WAR.id, f=ez(ease), t0=performance.now();
+  m.style.transition='none';
+  const step=now=>{ const u=f(Math.min(1,(now-t0)/D)), ls=Math.log(from.s)+(Math.log(to.s)-Math.log(from.s))*u;   // scale eases evenly in log terms
+    CAM={x:from.x+(to.x-from.x)*u, y:from.y+(to.y-from.y)*u, a:from.a+(to.a-from.a)*u, s:Math.exp(ls)}; m.style.transform=camCss(CAM);
+    if(now-t0<D) _camRaf=requestAnimationFrame(step); else res(); };
+  _camRaf=requestAnimationFrame(step); }); }
+async function warZoomIn(f){ if(!f||f.from==null||f.to==null||!S||!S.tiles[f.from]||reducedMotion()) return;
+  const m=$('#map'); WAR=warCam(f); if(!WAR) return;
+  try{ placeBubbles(false); }catch(e){} cancelAnimationFrame(_vbAnim);
+  $('#app').classList.add('warzoom'); WAR_HEX=[f.from,f.to]; try{ renderWarMarks(); }catch(e){}
+  CAM=null; m.style.overflow='visible'; m.style.transformOrigin='0 0'; m.style.willChange='transform'; m.style.transition='none'; m.style.transform=camCss(WAR.id); m.getBoundingClientRect();
+  await mapMove(m,WAR.near,WAR_T.in,WAR_EASE1); }
 async function warOpen(f){
+  await WAR_Z;
   const ov=$('#arenaOv'), m=$('#map');
-  await WAR_Z;   // the first zoom, onto the two hexes, finishes first; then straight on into the defending one
-  if(!ov.classList.contains('arprep')){ return; }
-  const W=ov.clientWidth, H=ov.clientHeight, id=f.to, from=_vb||vbFor(null);
-  // the close-up: the defending hex as tall as the arena, in the arena's middle
-  const o=ov.getBoundingClientRect(), mr=m.getBoundingClientRect(), k=H/(2*HR), [hx,hy]=hexCenter(id);
-  const cxm=o.left+W/2-mr.left, cym=o.top+H/2-mr.top, to=[hx-cxm/k, hy-cym/k, m.clientWidth/k, m.clientHeight/k];
-  const hs0=hexOnScreen(id,from);
-  ov.style.transformOrigin='0 0'; ov.style.transition='none'; ov.style.transform=ovOnHex(ov,hs0); ov.style.clipPath=hexClip(W/2,H/2,H/2); ov.style.opacity='0';
-  ov.getBoundingClientRect();
-  // one move: the board dives into the hex, the arena grows with it inside the hex's outline and fades in, and the
-  // hex-shaped window starts opening to the whole screen as the dive slows down (so the move never stops)
-  const late=Math.round(WAR_T.dive*.78);
+  if(!WAR||!ov.classList.contains('arprep')) return;
+  const W=ov.clientWidth, H=ov.clientHeight, late=Math.round(WAR_T.dive*.78);
+  ov.style.transformOrigin='50% 50%'; ov.style.transition='none'; ov.style.transform=`scale(${(WAR.near.s/WAR.full.s).toFixed(4)})`;
+  ov.style.clipPath=pairClip(W,H,H/2,1); ov.style.opacity='0'; ov.getBoundingClientRect();
   ov.style.transition=`transform ${WAR_T.dive}ms ${WAR_EASE2}, opacity ${Math.round(WAR_T.dive*.7)}ms ease-in ${Math.round(WAR_T.dive*.2)}ms, clip-path ${WAR_T.open}ms cubic-bezier(.45,0,.25,1) ${late}ms`;
-  ov.style.transform='none'; ov.style.opacity='1'; ov.style.clipPath=hexClip(W/2,H/2,Math.hypot(W,H)*.62);
-  WAR_OPEN={f};
-  await Promise.all([animVB(to,WAR_T.dive,WAR_EASE2), new Promise(r=>setTimeout(r,late+WAR_T.open+30))]);
+  ov.style.transform='scale(1)'; ov.style.opacity='1'; ov.style.clipPath=pairClip(W,H,H/2,3.2);
+  WAR.open=true;
+  await Promise.all([mapMove(m,WAR.full,WAR_T.dive,WAR_EASE2), new Promise(r=>setTimeout(r,late+WAR_T.open+30))]);
   ov.style.transition=''; ov.style.clipPath=''; ov.style.transform=''; ov.style.opacity=''; ov.classList.remove('arprep');
 }
+function warReset(){ cancelAnimationFrame(_camRaf); CAM=null; const m=$('#map'); if(m){ m.style.transition='none'; m.style.transform=''; m.style.overflow=''; m.style.willChange=''; m.style.transformOrigin=''; }
+  $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){} WAR=null; _zoomHex=null; _zoomMode=null; }
 async function warClose(f){
-  const ov=$('#arenaOv');
-  if(!WAR_OPEN||reducedMotion()){ WAR_OPEN=null; showArena(false); return; }
-  WAR_OPEN=null;
-  const W=ov.clientWidth, H=ov.clientHeight, id=f.to;
-  // one move back: the battlefield closes to the hex's outline, and while it's closing it starts shrinking back into its
-  // place on the board as the board eases out, fading away
-  $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){}
-  _zoomHex=null; _zoomMode=null; const to=vbFor(null), hs1=hexOnScreen(id,to), late=Math.round(WAR_T.close*.7), ease='cubic-bezier(.55,0,.3,1)';
-  ov.style.transformOrigin='0 0'; ov.style.transition='none'; ov.style.clipPath=hexClip(W/2,H/2,Math.hypot(W,H)*.62); ov.getBoundingClientRect();
-  ov.style.transition=`clip-path ${WAR_T.close}ms cubic-bezier(.45,0,.25,1), transform ${WAR_T.out}ms ${ease} ${late}ms, opacity ${Math.round(WAR_T.out*.55)}ms ease-out ${late+Math.round(WAR_T.out*.35)}ms`;
-  ov.style.clipPath=hexClip(W/2,H/2,H/2); ov.style.transform=ovOnHex(ov,hs1); ov.style.opacity='0';
+  const ov=$('#arenaOv'), m=$('#map');
+  if(!WAR||!WAR.open||reducedMotion()){ showArena(false); warReset(); return; }
+  WAR.open=false;
+  const W=ov.clientWidth, H=ov.clientHeight, late=Math.round(WAR_T.close*.7), ease='cubic-bezier(.55,0,.3,1)';
+  // the battlefield closes to the two hexes' outline; while it closes it starts shrinking back with the board, which turns
+  // back and eases out to its normal view, and fades away
+  ov.style.transformOrigin='50% 50%'; ov.style.transition='none'; ov.style.clipPath=pairClip(W,H,H/2,3.2); ov.style.transform='scale(1)'; ov.getBoundingClientRect();
+  ov.style.transition=`clip-path ${WAR_T.close}ms cubic-bezier(.45,0,.25,1), transform ${WAR_T.out}ms ${ease} ${late}ms, opacity ${Math.round(WAR_T.out*.45)}ms ease-out ${late+Math.round(WAR_T.out*.15)}ms`;
+  ov.style.clipPath=pairClip(W,H,H/2,1); ov.style.transform=`scale(${(1/WAR.full.s).toFixed(4)})`; ov.style.opacity='0';
   await new Promise(r=>setTimeout(r,late));
-  await animVB(to,WAR_T.out,ease);
+  $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){}
+  await mapMove(m,WAR.id,WAR_T.out,ease);
   ov.hidden=true; ov.style.transition=''; ov.style.clipPath=''; ov.style.transform=''; ov.style.opacity=''; ov.classList.remove('arprep');
+  warReset();
 }
-// the view of the two hexes going to war, with a little of the land round them
-function warView(f){ const [ax,ay]=hexCenter(f.from), [bx,by]=hexCenter(f.to), bd=$('.board'), W=bd&&bd.offsetWidth||400, H=bd&&bd.offsetHeight||300;
-  let w=Math.abs(ax-bx)+HR*3.4, h=Math.abs(ay-by)+HR*3.4; if(w/h<W/H) w=h*W/H; else h=w*H/W;
-  return toFull([(ax+bx)/2-w/2,(ay+by)/2-h/2,w,h]); }
-async function warZoomIn(f){ if(!f||f.from==null||f.to==null||!S||!S.tiles[f.from]) return;
-  try{ placeBubbles(false); }catch(e){} $('#app').classList.add('warzoom'); WAR_HEX=[f.from,f.to]; try{ renderWarMarks(); }catch(e){}
-  await animVB(warView(f),WAR_T.in,WAR_EASE1); }
-async function warZoomOut(){ if(!$('#app').classList.contains('warzoom')) return; $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){}
-  _zoomHex=null; _zoomMode=null; await animVB(vbFor(null),700); }
+async function warZoomOut(){ if(!WAR) return; const m=$('#map'); await mapMove(m,WAR.id,700,'cubic-bezier(.62,0,.32,1)'); warReset(); }
 // the two hexes glow while the board is zoomed in on them
 let WAR_HEX=null;
 function renderWarMarks(){ const m=$('#map'); if(!m) return; let g=m.querySelector('#warmarks'); if(!g){ g=document.createElementNS('http://www.w3.org/2000/svg','g'); g.id='warmarks'; g.setAttribute('class','ico'); m.appendChild(g); }
