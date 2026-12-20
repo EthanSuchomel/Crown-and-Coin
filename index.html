@@ -5750,12 +5750,20 @@ function showArena(on){ const ov=$('#arenaOv'); clearTimeout(_arHide);
   if(ov.hidden) return; ov.classList.remove('arfade-in'); ov.classList.add('arfade-out'); $('#arenaLoad').hidden=true;
   _arHide=setTimeout(()=>{ ov.hidden=true; ov.classList.remove('arfade-out'); },reducedMotion()?0:420); }
 const reducedMotion=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-// the board's view eases to v over D ms
-function animVB(to,D){ return new Promise(res=>{ cancelAnimationFrame(_vbAnim); const from=_vb||vbFor(null);
-  if(reducedMotion()||!$('#map')){ setVB(to); res(); return; }
-  const t0=performance.now(), step=now=>{ const k=Math.min(1,(now-t0)/D), e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
-    setVB(from.map((a,i)=>a+(to[i]-a)*e)); if(k<1) _vbAnim=requestAnimationFrame(step); else res(); };
-  _vbAnim=requestAnimationFrame(step); }); }
+// the board's view eases to v over D ms. It's done by sliding and scaling the drawn map (smooth even on an iPad, where
+// redrawing the whole map every frame stutters), always holding the wider of the two views and swapping the view at the
+// zoomed-in end: zooming in it scales the wide map up and then switches to the close view; zooming out it switches to the
+// wide view first, shown scaled up, and lets it shrink back.
+function animVB(to,D){ return new Promise(res=>{ cancelAnimationFrame(_vbAnim); const m=$('#map'), from=_vb||vbFor(null);
+  if(reducedMotion()||!m||!m.clientWidth){ setVB(to); res(); return; }
+  const W=m.clientWidth, H=m.clientHeight, fit=v=>{ const k=Math.min(W/v[2],H/v[3]); return {k,ox:(W-v[2]*k)/2-v[0]*k,oy:(H-v[3]*k)/2-v[1]*k}; };
+  const T=(a,b)=>{ const A=fit(a), B=fit(b), sc=B.k/A.k; return `translate(${(B.ox-sc*A.ox).toFixed(1)}px,${(B.oy-sc*A.oy).toFixed(1)}px) scale(${sc.toFixed(4)})`; };
+  const zoomIn=to[2]<from[2];
+  m.style.transformOrigin='0 0'; m.style.willChange='transform'; m.style.transition='none';
+  if(zoomIn){ setVB(from); m.style.transform='none'; } else { setVB(to); m.style.transform=T(to,from); }
+  m.getBoundingClientRect();
+  m.style.transition=`transform ${D}ms cubic-bezier(.62,0,.32,1)`; m.style.transform=zoomIn?T(from,to):'none';
+  setTimeout(()=>{ m.style.transition='none'; if(zoomIn) setVB(to); m.style.transform=''; m.getBoundingClientRect(); m.style.transition=''; m.style.willChange=''; res(); },D+30); }); }
 // the view of the two hexes going to war, with a little of the land round them
 function warView(f){ const [ax,ay]=hexCenter(f.from), [bx,by]=hexCenter(f.to), bd=$('.board'), W=bd&&bd.offsetWidth||400, H=bd&&bd.offsetHeight||300;
   let w=Math.abs(ax-bx)+HR*3.4, h=Math.abs(ay-by)+HR*3.4; if(w/h<W/H) w=h*W/H; else h=w*H/W;
