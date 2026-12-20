@@ -24,6 +24,18 @@ html,body{overscroll-behavior:none}
 .brief .bf-h{margin:.6em 0 .2em;font-weight:700;color:#e9c66a;font-family:Cinzel,'Trajan Pro',Georgia,serif}.brief ul{margin:0;padding-left:1.2em}.brief li{margin:.2em 0}
 @media (max-width:560px){.brief{flex-direction:column;align-items:center}.brief img{width:90px}}
 
+
+/* battle zoom (2026-12-20): the board zooms in on the two hexes, the rest darkens, the arena fades in over them */
+#app.warzoom .mapwrap::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse 46% 52% at 50% 50%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55));animation:warVig .9s ease-out both}
+@keyframes warVig{from{opacity:0}to{opacity:1}}
+#warmarks .warhex{fill:none;stroke-width:1.6;stroke-linejoin:round;animation:warPulse .9s ease-in-out infinite alternate}
+#warmarks .warhex.att{stroke:#ffd36b}#warmarks .warhex.def{stroke:#ff5a48}
+@keyframes warPulse{from{stroke-opacity:.45}to{stroke-opacity:1}}
+.arena-ov.arfade-in{animation:arIn .55s cubic-bezier(.2,.7,.2,1) both}
+.arena-ov.arfade-out{animation:arOut .42s ease-in both}
+@keyframes arIn{from{opacity:0;transform:scale(1.18);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes arOut{from{opacity:1}to{opacity:0;transform:scale(.96)}}
+@media (prefers-reduced-motion: reduce){.arena-ov.arfade-in,.arena-ov.arfade-out,#warmarks .warhex,#app.warzoom .mapwrap::after{animation:none}}
 </style>
 <script>if(navigator.standalone) document.documentElement.classList.add('standalone');</script>
 </head><body>
@@ -4406,7 +4418,8 @@ function boxBlur(A,W,H,r){
 let _coastKey='', _coast=null;
 // the coast pictures for the current board: {x, y, w, h, lo, hi} (board units; lo/hi are image URLs)
 function coastArt(){
-  const key=(S&&S.map?'map:'+S.map:'std'+N)+'|'+[...VOID].join(',');
+  const keep=(S&&S.tiles?S.tiles.filter(t=>t.castle).map(t=>t.id):[]);   // castle hexes keep their whole picture: the sand doesn't creep over them
+  const key=(S&&S.map?'map:'+S.map:'std'+N)+'|'+[...VOID].join(',')+'|c'+keep.join(',');
   if(_coast&&_coastKey===key) return _coast;
   const P=COAST.px, M=COAST.margin, x0=VB_X-M, y0=VB_Y-M, W=Math.ceil((VB_W+2*M)*P), H=Math.ceil((VB_H+2*M)*P);
   const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d');
@@ -4414,7 +4427,10 @@ function coastArt(){
   for(let i=0;i<N*N;i++){ if(VOID.has(i)) continue; const [cx,cy]=hexCenter(i);
     for(let k=0;k<6;k++){ const [x,y]=hexV(cx,cy,HR+.3,k); const X=(x-x0)*P, Y=(y-y0)*P; k?g.lineTo(X,Y):g.moveTo(X,Y); } g.closePath(); }
   g.fill();
-  const px=g.getImageData(0,0,W,H).data, land=new Uint8Array(W*H), sea=new Uint8Array(W*H);
+  const px=g.getImageData(0,0,W,H).data, land=new Uint8Array(W*H), sea=new Uint8Array(W*H), prot=new Uint8Array(W*H);
+  if(keep.length){ const g2=document.createElement('canvas').getContext('2d'); g2.canvas.width=W; g2.canvas.height=H; g2.fillStyle='#fff'; g2.beginPath();
+    for(const id of keep){ const [cx,cy]=hexCenter(id); for(let k=0;k<6;k++){ const [x,y]=hexV(cx,cy,HR+.3,k); const X=(x-x0)*P, Y=(y-y0)*P; k?g2.lineTo(X,Y):g2.moveTo(X,Y); } g2.closePath(); }
+    g2.fill(); const q=g2.getImageData(0,0,W,H).data; for(let i=0;i<W*H;i++) prot[i]=q[i*4+3]>127?1:0; }
   for(let i=0;i<W*H;i++){ const on=px[i*4+3]>127; land[i]=on?1:0; sea[i]=on?0:1; }
   const dl=chamfer(land,W,H), ds=chamfer(sea,W,H), d0=new Float32Array(W*H);
   for(let i=0;i<W*H;i++) d0[i]=(dl[i]-ds[i])/P;   // board units: below 0 on land, above 0 at sea
@@ -4422,15 +4438,21 @@ function coastArt(){
   const lo=g.createImageData(W,H), hi=g.createImageData(W,H), [SA,WE,SH,MI,FO]=[COAST.sand,COAST.wet,COAST.shallow,COAST.mid,COAST.foam], OUT=COAST.out;
   const mix=(p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t];
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-    const i=y*W+x; if(d0[i]<-.5) continue;   // the hexes themselves stay whole: the beach starts at their outer edge
+    const i=y*W+x; if(d0[i]<-12) continue;
     const ux=x/P, uy=y/P, n=(nz(ux/64,uy/64)-.5)*2, n2=(nz(ux/19+.37,uy/19+.61)-.5)*2;
+    if(d0[i]<-.5){   // the land's outer rim (Ethan, 2026-12-20: "make the transitions more natural instead of so sharp"): the sand
+      // reaches a ragged, uneven way into the edge hexes and fades into the grass through a band of dry, sandy grass
+      const n3=(nz(ux/6.5+.11,uy/6.5+.83)-.5)*2, e=-d0[i]+n2*2.6+n3*1.5;   // how far into the grass, made uneven
+      const cov=prot[i]?0:1-sstep(1,7.5,e); if(cov<=0) continue;
+      let c=SA.map(v=>v*(.95+.07*n2)); c=mix(c,[150,150,82],sstep(2,6.5,e)*.55);   // sand, then sandy grass
+      const o=i*4; hi.data[o]=c[0]; hi.data[o+1]=c[1]; hi.data[o+2]=c[2]; hi.data[o+3]=Math.min(1,cov*1.08)*255; continue; }
     const d=d1[i]+n*2.4+n2*.7-OUT;   // Godot's ragged shoreline, pushed out past the land
     const a=sstep(-.5,.4,d0[i])*(1-sstep(12,24,d)); if(a<=0) continue;
     let c=SA.map(v=>v*(.95+.07*n2)); c=mix(c,WE,sstep(1.6,3.6,d));
     let w=mix(SH,MI,sstep(4.5,13,d)); const fo=(1-sstep(0,1.3,Math.abs(d-4.6)))*(.55+.45*n2)+(1-sstep(0,.8,Math.abs(d-7.4-n*1.5)))*.22;
     w=mix(w,FO,Math.min(1,Math.max(0,fo))*.75); c=mix(c,w,sstep(3.7,4.4,d));
     const o=i*4; lo.data[o]=c[0]; lo.data[o+1]=c[1]; lo.data[o+2]=c[2]; lo.data[o+3]=a*255;
-    const ah=a*sstep(.3,1.4,d0[i]); if(ah>0){ hi.data[o]=c[0]; hi.data[o+1]=c[1]; hi.data[o+2]=c[2]; hi.data[o+3]=ah*255; } }
+    const n3b=(nz(ux/6.5+.11,uy/6.5+.83)-.5)*2, rc=prot[i]?0:(1-sstep(1,7.5,Math.max(0,-d0[i])+n2*2.6+n3b*1.5))*(1-sstep(.1,.5,d0[i])), ah=Math.max(a,Math.min(1,rc*1.08)); if(ah>0){ hi.data[o]=c[0]; hi.data[o+1]=c[1]; hi.data[o+2]=c[2]; hi.data[o+3]=ah*255; } }
   g.putImageData(lo,0,0); const loU=cv.toDataURL('image/png'); g.clearRect(0,0,W,H); g.putImageData(hi,0,0); const hiU=cv.toDataURL('image/png');
   _coastKey=key; return _coast={x:x0,y:y0,w:W/P,h:H/P,lo:loU,hi:hiU};
 }
@@ -5721,10 +5743,38 @@ setTimeout(()=>{ try{ arenaFrame(); }catch(e){} },4000);
 function arenaWarm(){ try{ if(!AR.ready||!S||!S.players) return; const f=[...new Set(S.players.map(p=>ARENA_FAC[p.faction]).filter(Boolean))], k=f.join();
   if(!f.length||k===AR.warm) return; AR.warm=k; arenaPost({cc:'warm',factions:f}); }catch(e){} }
 setInterval(arenaWarm,5000);
-function showArena(on){ $('#arenaOv').hidden=!on; $('#arenaLoad').hidden=!on||AR.ready; }
+// the arena fades in over the zoomed board, and fades out again
+let _arHide=0;
+function showArena(on){ const ov=$('#arenaOv'); clearTimeout(_arHide);
+  if(on){ ov.classList.remove('arfade-out'); ov.hidden=false; ov.classList.add('arfade-in'); $('#arenaLoad').hidden=AR.ready; return; }
+  if(ov.hidden) return; ov.classList.remove('arfade-in'); ov.classList.add('arfade-out'); $('#arenaLoad').hidden=true;
+  _arHide=setTimeout(()=>{ ov.hidden=true; ov.classList.remove('arfade-out'); },reducedMotion()?0:420); }
+const reducedMotion=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+// the board's view eases to v over D ms
+function animVB(to,D){ return new Promise(res=>{ cancelAnimationFrame(_vbAnim); const from=_vb||vbFor(null);
+  if(reducedMotion()||!$('#map')){ setVB(to); res(); return; }
+  const t0=performance.now(), step=now=>{ const k=Math.min(1,(now-t0)/D), e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+    setVB(from.map((a,i)=>a+(to[i]-a)*e)); if(k<1) _vbAnim=requestAnimationFrame(step); else res(); };
+  _vbAnim=requestAnimationFrame(step); }); }
+// the view of the two hexes going to war, with a little of the land round them
+function warView(f){ const [ax,ay]=hexCenter(f.from), [bx,by]=hexCenter(f.to), bd=$('.board'), W=bd&&bd.offsetWidth||400, H=bd&&bd.offsetHeight||300;
+  let w=Math.abs(ax-bx)+HR*3.4, h=Math.abs(ay-by)+HR*3.4; if(w/h<W/H) w=h*W/H; else h=w*H/W;
+  return toFull([(ax+bx)/2-w/2,(ay+by)/2-h/2,w,h]); }
+async function warZoomIn(f){ if(!f||f.from==null||f.to==null||!S||!S.tiles[f.from]) return;
+  try{ placeBubbles(false); }catch(e){} $('#app').classList.add('warzoom'); WAR_HEX=[f.from,f.to]; try{ renderWarMarks(); }catch(e){}
+  await animVB(warView(f),950); await new Promise(r=>setTimeout(r,reducedMotion()?0:180)); }
+async function warZoomOut(){ if(!$('#app').classList.contains('warzoom')) return; $('#app').classList.remove('warzoom'); WAR_HEX=null; try{ renderWarMarks(); }catch(e){}
+  _zoomHex=null; _zoomMode=null; await animVB(vbFor(null),700); }
+// the two hexes glow while the board is zoomed in on them
+let WAR_HEX=null;
+function renderWarMarks(){ const m=$('#map'); if(!m) return; let g=m.querySelector('#warmarks'); if(!g){ g=document.createElementNS('http://www.w3.org/2000/svg','g'); g.id='warmarks'; g.setAttribute('class','ico'); m.appendChild(g); }
+  g.innerHTML=WAR_HEX?WAR_HEX.map((id,j)=>{ const [cx,cy]=hexCenter(id); return `<polygon class="warhex ${j?'def':'att'}" points="${hexPts(cx,cy,HR-.6)}"/>`; }).join(''):''; }
 // role: 'local' (one screen, the computer commands the other side), 'host' (this device runs it), 'guest'
 function playFight(f,role,hooks){
   hooks=hooks||{};
+  return warZoomIn(f).then(()=>playFight0(f,role,hooks)).then(r=>{ warZoomOut(); return r; });
+}
+function playFight0(f,role,hooks){
   showArena(true);
   return arenaReady().then(ok=>new Promise(res=>{
     $('#arenaLoad').hidden=true;
