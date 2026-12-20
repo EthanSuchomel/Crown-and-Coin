@@ -2718,7 +2718,7 @@ function embSetup(m){
   document.getElementById('arena').setAttribute('aria-label','Battle: '+EMB.title);
   clearOverlays(); const ow=overlay('embwait','Getting the armies ready…');
   const emb=EMB; artReady(()=>{ if(EMB!==emb) return; emb.art=true; if(ow) ow.remove();
-    if(m.role==='local'||emb.goWait) embGo(); else overlay('embwait','Waiting for both armies…'); },
+    if((m.role==='local'&&!m.wait)||emb.goWait) embGo(); else if(!m.wait) overlay('embwait','Waiting for both armies…'); },
     (n,of)=>{ if(ow&&of>2) ow.textContent='Getting the armies ready… '+n+' of '+of; });
   artWarm(m.factions||TEAM_FACTION);
   embLayout(); fitBattle();
