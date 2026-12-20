@@ -1,4 +1,14 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}/* Crown & Coin's way into a battle (the 'intro' message): only the battlefield shows, on a see-through page, its edges
+   feathered into the board's own hexes below; then the frame, bars and buttons fade in around it */
+@property --ccfe{syntax:'<length>';inherits:true;initial-value:0px}
+html.ccintro,html.ccintro body{background:transparent!important}
+html.ccintro body :not(:has(.arena)):not(.arena):not(.arena *){opacity:0!important}
+html.cctr body{transition:background-color .8s ease}
+html.cctr body :not(:has(.arena)):not(.arena):not(.arena *){transition:opacity .8s ease!important}
+html.ccintro .arena{border-color:transparent;--ccfe:70px}
+html.ccintro .arena,html.cctr .arena{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--ccfe),#000 calc(100% - var(--ccfe)),transparent),linear-gradient(to bottom,transparent,#000 var(--ccfe),#000 calc(100% - var(--ccfe)),transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+html.cctr .arena{transition:--ccfe .8s ease,border-color .8s ease}
+</style></head><body>
 <meta charset="utf-8">
 <script>
 // inside Crown & Coin: report anything that stops the arena loading, so the game can say why
@@ -2806,6 +2816,7 @@ addEventListener('message',e=>{
   if(m.cc==='setup') embSetup(m);
   else if(m.cc==='ping'){ if(!EMB&&window.parent!==window){ EMB={role:'local',seed:null,go:false,rate:1}; document.documentElement.classList.add('emb'); document.documentElement.dataset.theme='dark'; embLayout(); } if(EMB) embSend({cc:'ready'}); }   // asked by Crown & Coin: answer even if the page address lost its embed tag
   else if(m.cc==='go') embGo();
+  else if(m.cc==='intro'){ const r=document.documentElement; r.classList.add('cctr'); r.classList.toggle('ccintro',!!m.on); clearTimeout(window.__ccIntroT); window.__ccIntroT=setTimeout(()=>r.classList.remove('cctr'),1000); }   // Crown & Coin's way into a battle: the field alone first, then the rest
   else if(m.cc==='warm') artWarm(m.factions);   // Crown & Coin: the factions in this game, fetched long before their first battle
   else if(m.cc==='snap') applySnap(m.s);
   else if(m.cc==='order'&&EMB&&EMB.role!=='guest'&&!over&&(m.team===0||m.team===1)&&['attack','hold','flee'].includes(m.o)&&STANCE[m.team]!=='flee'){ STANCE[m.team]=m.o; showOrders(); embSnapNow(); }
