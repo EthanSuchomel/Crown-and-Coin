@@ -1039,24 +1039,24 @@ details.log{background:rgba(22,17,12,.92)}
 #stage.lookA .hand-a>*{pointer-events:auto}
 .hand-say{grid-area:say;justify-self:center;margin:0;padding:.25em 1em;border-radius:999px;background:rgba(10,8,6,.72);border:1px solid var(--rim);font-family:var(--cz);font-weight:600;font-size:.82em;letter-spacing:.06em;color:#e7dcc0}
 .hand-say b{color:var(--gold)}
-#stage.lookA .handlist{grid-area:cards;flex:none;display:flex;flex-direction:row;align-items:flex-end;justify-content:center;gap:.8em;min-height:0}
-.hcard{position:relative;display:flex;flex-direction:column;align-items:stretch;flex:0 1 14.5em;min-width:0;transition:translate .2s ease}
-.hcard.up{translate:0 -.7em}
-#stage.lookA .handlist .gcard{flex:none;display:grid;grid-template-columns:3em minmax(0,1fr);grid-template-areas:"art name" "acts acts";align-items:center;gap:.45em .55em;
-  padding:.6em .65em .65em;border-radius:12px;border:1px solid var(--rim)!important;box-shadow:0 0 0 2px var(--a-out),0 .7em 1.4em rgba(0,0,0,.5);background:var(--wood);color:#ece4cf;text-align:left;min-height:0;overflow:visible}
+#stage.lookA .handlist{grid-area:cards;flex:none;display:flex;flex-direction:row;align-items:flex-end;justify-content:center;gap:1.1em;min-height:0;min-width:0}
+.hcard{position:relative;display:flex;flex-direction:column;align-items:stretch;flex:none;width:min(14.75em,calc((100vw - 11em)/3));transition:translate .2s ease}
+.hcard.up{translate:0 -1em}
+#stage.lookA .handlist .gcard{flex:none;display:grid;grid-template-columns:3.4em minmax(0,1fr);grid-template-areas:"art name" "acts acts";align-items:center;gap:.75em .65em;
+  padding:.875em;border-radius:14px;border:1px solid var(--rim)!important;box-shadow:0 0 0 2px var(--a-out),0 .7em 1.4em rgba(0,0,0,.5);background:var(--wood);color:#ece4cf;text-align:left;min-height:0;overflow:visible}
 #stage.lookA .handlist .gcard:not(.has-art){grid-template-areas:"name name" "acts acts"}
 #stage.lookA .handlist .gcard:hover:not(:disabled){background:linear-gradient(180deg,rgba(60,47,32,.97),rgba(30,23,15,.97))}
 #stage.lookA .handlist .gcard.picked{border-color:var(--gold)!important;box-shadow:0 0 0 2px var(--a-out),0 0 1.4em rgba(239,193,90,.42),0 .7em 1.4em rgba(0,0,0,.5)}
 #stage.lookA .handlist .gcard .fav{display:none}
 #stage.lookA .handlist .gcard .gc-body{display:contents}
-#stage.lookA .handlist .gcard .cart{grid-area:art;width:3em;height:3em;max-width:none;margin:0;padding:.1em;box-sizing:border-box;border-radius:50%;object-fit:contain;
+#stage.lookA .handlist .gcard .cart{grid-area:art;width:3.4em;height:3.4em;max-width:none;margin:0;padding:.1em;box-sizing:border-box;border-radius:50%;object-fit:contain;
   background:radial-gradient(circle at 50% 40%,#31507f,#182a47);border:2px solid #c9952f;box-shadow:0 0 0 2px var(--a-out);filter:none}
-#stage.lookA .handlist .gcard .cname{grid-area:name;margin:0;font-size:1.02em;line-height:1.1;text-shadow:1px 1px 0 var(--a-out)}
-#stage.lookA .handlist .acts{grid-area:acts;display:flex;flex-direction:column;gap:.3em}
-#stage.lookA .handlist .gcard .act{display:flex;align-items:center;gap:.5em;padding:.22em .5em;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);font-family:var(--font-display);font-size:.9em;font-weight:500}
+#stage.lookA .handlist .gcard .cname{grid-area:name;margin:0;font-size:1.08em;line-height:1.1;text-shadow:1px 1px 0 var(--a-out)}
+#stage.lookA .handlist .acts{grid-area:acts;display:flex;flex-direction:column;gap:.38em}
+#stage.lookA .handlist .gcard .act{display:flex;align-items:center;gap:.56em;padding:.3em .5em;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);font-family:var(--font-display);font-size:1em;font-weight:500}
 #stage.lookA .handlist .gcard .act .num{display:none}
-#stage.lookA .handlist .gcard .act .px{width:1.55em!important;height:1.55em!important;vertical-align:middle}
-.hplay{margin-top:.45em;min-height:2.3em;border-radius:10px;font-size:.95em}
+#stage.lookA .handlist .gcard .act .px{width:1.75em!important;height:1.75em!important;vertical-align:middle}
+.hplay{margin-top:.5em;min-height:2.75em;border-radius:10px;font-size:1.05em}
 #stage.lookA .hpile{grid-area:pile;justify-self:end;display:flex;flex-direction:column;align-items:center;gap:.45em}
 .hp-stack{position:relative;width:4.4em;height:5.4em;border-radius:10px;background:var(--wood);border:1px solid var(--rim);box-shadow:0 0 0 2px var(--a-out),.3em -.3em 0 -.05em #2a2016,.3em -.3em 0 .1em var(--a-out);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em}
@@ -1107,7 +1107,8 @@ details.log{background:rgba(22,17,12,.92)}
   #stage.lookA #topbar{gap:.8em;padding-right:.9em}
   #stage.lookA .tb-who small{display:block}
   #stage.lookA .tb-res b em{font-size:.8em}
-  #stage.lookA .handlist .gcard .act{font-size:.84em}
+  #stage.lookA .handlist .gcard .act{font-size:.9em}
+  #stage.lookA .hand-a{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"cards pile"}   /* a narrow screen: the cards beside the pile, not over it */
 }
 </style>
 
@@ -6664,7 +6665,7 @@ function fitStage(){
     $('#app').style.rowGap=t?(.6*fs*(1-t))+'px':'';
   } else if(lookA()){
     // the new look: the board fills the width, between the top bar and the hand of cards along the bottom
-    const full=sw-padL-padR, tb=$('#topbar'), topR=((tb&&tb.offsetHeight)||3.3*fs)+.55*fs, dockR=11.4*fs;
+    const full=sw-padL-padR, tb=$('#topbar'), topR=((tb&&tb.offsetHeight)||3.3*fs)+.55*fs, dockR=13*fs;
     [mw,mh]=fit(full, Math.max(sh*.38, sh-padT-padB-topR-dockR));
     st.style.setProperty('--topR',topR.toFixed(1)+'px'); st.style.setProperty('--dockR',dockR.toFixed(1)+'px');
     const ap2=$('#app').style; ap2.gridTemplateColumns=''; ap2.columnGap='';
