@@ -3651,7 +3651,7 @@ function executeMove(from,to,n,lvl,ar){
   const prev=B.owner;
   res.defOwner=prev;
   if(ar&&(B.troops>0||homeGuards(B))){   // fought in the arena: what was left standing decides it
-    const tA=arenaTeam(A.owner,prev), tD=1-tA, defStart=defArmy(B);
+    const tA=ar.tA!=null?ar.tA:arenaTeam(A.owner,prev), tD=1-tA, defStart=defArmy(B);   // the attacker's side in the arena (the side it was set up on)
     const attLeft=ar.left[tA]||{}, defLeft=ar.left[tD]||{}, attEsc=ar.esc[tA]||{}, defEsc=ar.esc[tD]||{};
     const minus=(a,...bs)=>{ const o={}; for(const k in a){ const d=a[k]-bs.reduce((x,b)=>x+((b&&b[k])||0),0); if(d>0) o[k]=d; } return o; };
     const clip=(a,max)=>{ const o={}; for(const k in a){ const m=Math.min(a[k],(max&&max[k])||0); if(m>0) o[k]=m; } return o; };
@@ -5902,7 +5902,7 @@ const modsLine=f=>{ const m=f&&f.mods||{}, a=f.att===0?'Your':'Their';
 function finishFight(f,out){
   if(!S.fight||S.fight.id!==f.id) return null;
   S.fight=null;
-  const r=executeMove(f.from,f.to,f.sel,f.lvl,out);
+  const r=executeMove(f.from,f.to,f.sel,f.lvl,out?{...out,tA:fightTeam(f)}:out);   // read the result with the sides the arena used
   if(r&&r.kind==='battle'){ r.map=f.map; }
   return r;
 }
