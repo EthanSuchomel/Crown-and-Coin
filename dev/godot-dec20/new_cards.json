@@ -1,0 +1,882 @@
+{
+ "stamp": {
+  "move": [
+   [
+    "Long March",
+    "one more move, and a move can cross two empty hexes and claim them both"
+   ],
+   [
+    "Climb",
+    "troops can move onto mountains"
+   ],
+   [
+    "Charge",
+    "one more move, if it is an attack"
+   ]
+  ],
+  "build": [
+   [
+    "Free Market",
+    "your first market in this action is free"
+   ],
+   [
+    "Free Barracks",
+    "your first barracks in this action is free"
+   ],
+   [
+    "Supplies",
+    "+3 materials when this action starts"
+   ]
+  ],
+  "advance": [
+   [
+    "Stores",
+    "+2 materials when this action starts"
+   ],
+   [
+    "Treasury",
+    "also +5 gold"
+   ],
+   [
+    "Great Stores",
+    "+4 materials and +10 gold instead"
+   ]
+  ]
+ },
+ "pack": {
+  "build": [
+   [
+    "Cheap Markets",
+    "markets cost 1 gold less"
+   ],
+   [
+    "Cheap Barracks",
+    "barracks cost 1 material less"
+   ],
+   [
+    "Market Day",
+    "at the end of this action, every market you own makes 1 gold"
+   ]
+  ],
+  "advance": [
+   [
+    "Border Claim",
+    "claim one empty, open hex on your border, without moving units there"
+   ],
+   [
+    "Early Harvest",
+    "at your home castle, take a Harvest now; your next Harvest then gives nothing"
+   ],
+   [
+    "Free Upgrade",
+    "your first barracks upgrade in this action is free"
+   ]
+  ],
+  "recruit": [
+   [
+    "Home Recruit",
+    "1 free Pachycephalosaurus at your home castle"
+   ],
+   [
+    "Barracks Recruits",
+    "also 1 free Pachycephalosaurus at every barracks"
+   ],
+   [
+    "Champions",
+    "also 1 free Megaraptor at every barracks"
+   ]
+  ]
+ },
+ "siege": {
+  "recruit": [
+   [
+    "Muster",
+    "2 free Pachycephalosauruss at your home castle"
+   ],
+   [
+    "Big Muster",
+    "5 instead"
+   ],
+   [
+    "Great Muster",
+    "10 instead"
+   ]
+  ],
+  "fortify": [
+   [
+    "Home Roads",
+    "units from your home castle regroup up to 3 hexes"
+   ],
+   [
+    "Home Highways",
+    "units from your home castle regroup anywhere in your land"
+   ],
+   [
+    "Open Roads",
+    "every unit regroups anywhere in your land"
+   ]
+  ],
+  "move": [
+   [
+    "Climb",
+    "troops can move onto mountains"
+   ],
+   [
+    "Sneak Attack",
+    "the defenders can't attack until your units land their first hit"
+   ],
+   [
+    "Volley",
+    "your shooters fire a free volley before the battle starts"
+   ]
+  ]
+ },
+ "hunt": {
+  "harvest": [
+   [
+    "Rich Land",
+    "+1 gold for every hex you own"
+   ],
+   [
+    "Quarry",
+    "also +1 material for every 3 hexes you own"
+   ],
+   [
+    "Richer Land",
+    "+2 gold for every hex you own instead"
+   ]
+  ],
+  "build": [
+   [
+    "Relocate",
+    "move one of your buildings to a hex of yours next door"
+   ],
+   [
+    "Supplies",
+    "+3 materials when this action starts"
+   ],
+   [
+    "Funding",
+    "+10 gold when this action starts"
+   ]
+  ],
+  "advance": [
+   [
+    "Scouts",
+    "tap an enemy hex to see its units (without this you only see how many)"
+   ],
+   [
+    "Rally Cry",
+    "give one of your armies +10% health until the end of your next turn"
+   ],
+   [
+    "Freeze",
+    "freeze one enemy army in place for its next 2 turns"
+   ]
+  ]
+ },
+ "nest": {
+  "fortify": [
+   [
+    "Outpost",
+    "one regroup move can claim an empty hex next to your land"
+   ],
+   [
+    "Border Guard",
+    "every hex of yours touching an enemy gets 1 free Pachycephalosaurus"
+   ],
+   [
+    "Border Wall",
+    "2 instead"
+   ]
+  ],
+  "harvest": [
+   [
+    "Stockpile",
+    "+2 materials"
+   ],
+   [
+    "Big Stockpile",
+    "+5 materials instead"
+   ],
+   [
+    "Great Stockpile",
+    "+10 materials instead"
+   ]
+  ],
+  "advance": [
+   [
+    "Castle Tax",
+    "every castle you captured makes 3 more gold every turn"
+   ],
+   [
+    "Castle Tolls",
+    "10 more gold instead"
+   ],
+   [
+    "Castle Vaults",
+    "20 more gold instead"
+   ]
+  ]
+ },
+ "mobil": {
+  "move": [
+   [
+    "Long March",
+    "one more move, and a move can cross two empty hexes and claim them both"
+   ],
+   [
+    "Climb",
+    "troops can move onto mountains"
+   ],
+   [
+    "Charge",
+    "one more move, if it is an attack"
+   ]
+  ],
+  "build": [
+   [
+    "Free Market",
+    "your first market in this action is free"
+   ],
+   [
+    "Free Barracks",
+    "your next factory barracks is free"
+   ],
+   [
+    "Supplies",
+    "+3 materials when this action starts"
+   ]
+  ],
+  "advance": [
+   [
+    "Stores",
+    "+2 materials when this action starts"
+   ],
+   [
+    "Treasury",
+    "also +5 gold"
+   ],
+   [
+    "Great Stores",
+    "+4 materials and +10 gold instead"
+   ]
+  ]
+ },
+ "deploy": {
+  "build": [
+   [
+    "Cheap Markets",
+    "markets cost 1 gold less"
+   ],
+   [
+    "Cheap Barracks",
+    "factory barracks cost 1 material less this turn"
+   ],
+   [
+    "Market Day",
+    "at the end of this action, every market you own makes 1 gold"
+   ]
+  ],
+  "advance": [
+   [
+    "Border Claim",
+    "claim one empty, open hex on your border, without moving units there"
+   ],
+   [
+    "Early Harvest",
+    "at your home castle, take a Harvest now; your next Harvest then gives nothing"
+   ],
+   [
+    "Free Upgrade",
+    "your first barracks upgrade in this action is free"
+   ]
+  ],
+  "recruit": [
+   [
+    "Home Recruit",
+    "1 free Robot Brawler at your home castle"
+   ],
+   [
+    "Barracks Recruits",
+    "also 1 free Robot Brawler at every barracks"
+   ],
+   [
+    "Champions",
+    "also 1 free Robot Knight at every barracks"
+   ]
+  ]
+ },
+ "onsl": {
+  "recruit": [
+   [
+    "Muster",
+    "2 free Robot Brawlers at your home castle"
+   ],
+   [
+    "Big Muster",
+    "5 instead"
+   ],
+   [
+    "Great Muster",
+    "10 instead"
+   ]
+  ],
+  "fortify": [
+   [
+    "Home Roads",
+    "units from your home castle regroup up to 3 hexes"
+   ],
+   [
+    "Home Highways",
+    "units from your home castle regroup anywhere in your land"
+   ],
+   [
+    "Open Roads",
+    "every unit regroups anywhere in your land"
+   ]
+  ],
+  "move": [
+   [
+    "Climb",
+    "troops can move onto mountains"
+   ],
+   [
+    "Sneak Attack",
+    "the defenders can't attack until your units land their first hit"
+   ],
+   [
+    "Volley",
+    "your shooters fire a free volley before the battle starts"
+   ]
+  ]
+ },
+ "cons": {
+  "harvest": [
+   [
+    "Rich Land",
+    "+1 gold for every hex you own"
+   ],
+   [
+    "Quarry",
+    "also +1 material for every 3 hexes you own"
+   ],
+   [
+    "Richer Land",
+    "+2 gold for every hex you own instead"
+   ]
+  ],
+  "build": [
+   [
+    "Relocate",
+    "move one of your buildings to a hex of yours next door"
+   ],
+   [
+    "Supplies",
+    "+3 materials when this action starts"
+   ],
+   [
+    "Funding",
+    "+10 gold when this action starts"
+   ]
+  ],
+  "advance": [
+   [
+    "Scouts",
+    "tap an enemy hex to see its units (without this you only see how many)"
+   ],
+   [
+    "Rally Cry",
+    "give one of your armies +10% health until the end of your next turn"
+   ],
+   [
+    "Freeze",
+    "freeze one enemy army in place for its next 2 turns"
+   ]
+  ]
+ },
+ "sprot": {
+  "fortify": [
+   [
+    "Outpost",
+    "one regroup move can claim an empty hex next to your land"
+   ],
+   [
+    "Border Guard",
+    "every hex of yours touching an enemy gets 1 free Robot Brawler"
+   ],
+   [
+    "Border Wall",
+    "2 instead"
+   ]
+  ],
+  "harvest": [
+   [
+    "Stockpile",
+    "+2 materials"
+   ],
+   [
+    "Big Stockpile",
+    "+5 materials instead"
+   ],
+   [
+    "Great Stockpile",
+    "+10 materials instead"
+   ]
+  ],
+  "advance": [
+   [
+    "Castle Tax",
+    "every castle you captured makes 3 more gold every turn"
+   ],
+   [
+    "Castle Tolls",
+    "10 more gold instead"
+   ],
+   [
+    "Castle Vaults",
+    "20 more gold instead"
+   ]
+  ]
+ },
+ "roam": {
+  "move": [
+   [
+    "Long March",
+    "one more move, and a move can cross two empty hexes and claim them both"
+   ],
+   [
+    "Climb",
+    "troops can move onto mountains"
+   ],
+   [
+    "Charge",
+    "one more move, if it is an attack"
+   ]
+  ],
+  "build": [
+   [
+    "Free Market",
+    "your first market in this action is free"
+   ],
+   [
+    "Free Barracks",
+    "your first barracks in this action is free"
+   ],
+   [
+    "Supplies",
+    "+3 materials when this action starts"
+   ]
+  ],
+  "advance": [
+   [
+    "Stores",
+    "+2 materials when this action starts"
+   ],
+   [
+    "Treasury",
+    "also +5 gold"
+   ],
+   [
+    "Great Stores",
+    "+4 materials and +10 gold instead"
+   ]
+  ]
+ },
+ "forage": {
+  "build": [
+   [
+    "Cheap Markets",
+    "markets cost 1 gold less"
+   ],
+   [
+    "Cheap Barracks",
+    "barracks cost 1 material less"
+   ],
+   [
+    "Market Day",
+    "at the end of this action, every market you own makes 1 gold"
+   ]
+  ],
+  "advance": [
+   [
+    "Border Claim",
+    "claim one empty, open hex on your border, without moving units there"
+   ],
+   [
+    "Early Harvest",
+    "at your home castle, take a Harvest now; your next Harvest then gives nothing"
+   ],
+   [
+    "Free Upgrade",
+    "your first barracks upgrade in this action is free"
+   ]
+  ],
+  "recruit": [
+   [
+    "Home Recruit",
+    "1 free Gorilla at your home castle"
+   ],
+   [
+    "Barracks Recruits",
+    "also 1 free Gorilla at every barracks"
+   ],
+   [
+    "Champions",
+    "also 1 free Rhino at every barracks"
+   ]
+  ]
+ },
+ "den": {
+  "recruit": [
+   [
+    "Muster",
+    "2 free Gorillas at your home castle"
+   ],
+   [
+    "Big Muster",
+    "5 instead"
+   ],
+   [
+    "Great Muster",
+    "10 instead"
+   ]
+  ],
+  "fortify": [
+   [
+    "Home Roads",
+    "units from your home castle regroup up to 3 hexes"
+   ],
+   [
+    "Home Highways",
+    "units from your home castle regroup anywhere in your land"
+   ],
+   [
+    "Open Roads",
+    "every unit regroups anywhere in your land"
+   ]
+  ],
+  "move": [
+   [
+    "Climb",
+    "troops can move onto mountains"
+   ],
+   [
+    "Sneak Attack",
+    "the defenders can't attack until your units land their first hit"
+   ],
+   [
+    "Volley",
+    "your shooters fire a free volley before the battle starts"
+   ]
+  ]
+ },
+ "wild": {
+  "harvest": [
+   [
+    "Rich Land",
+    "+1 gold for every hex you own"
+   ],
+   [
+    "Quarry",
+    "also +1 material for every 3 hexes you own"
+   ],
+   [
+    "Richer Land",
+    "+2 gold for every hex you own instead"
+   ]
+  ],
+  "build": [
+   [
+    "Relocate",
+    "move one of your buildings to a hex of yours next door"
+   ],
+   [
+    "Supplies",
+    "+3 materials when this action starts"
+   ],
+   [
+    "Funding",
+    "+10 gold when this action starts"
+   ]
+  ],
+  "advance": [
+   [
+    "Scouts",
+    "tap an enemy hex to see its units (without this you only see how many)"
+   ],
+   [
+    "Rally Cry",
+    "give one of your armies +10% health until the end of your next turn"
+   ],
+   [
+    "Freeze",
+    "freeze one enemy army in place for its next 2 turns"
+   ]
+  ]
+ },
+ "tusks": {
+  "fortify": [
+   [
+    "Outpost",
+    "one regroup move can claim an empty hex next to your land"
+   ],
+   [
+    "Border Guard",
+    "every hex of yours touching an enemy gets 1 free Gorilla"
+   ],
+   [
+    "Border Wall",
+    "2 instead"
+   ]
+  ],
+  "harvest": [
+   [
+    "Stockpile",
+    "+2 materials"
+   ],
+   [
+    "Big Stockpile",
+    "+5 materials instead"
+   ],
+   [
+    "Great Stockpile",
+    "+10 materials instead"
+   ]
+  ],
+  "advance": [
+   [
+    "Castle Tax",
+    "every castle you captured makes 3 more gold every turn"
+   ],
+   [
+    "Castle Tolls",
+    "10 more gold instead"
+   ],
+   [
+    "Castle Vaults",
+    "20 more gold instead"
+   ]
+  ]
+ },
+ "march": {
+  "move": [
+   [
+    "Long March",
+    "one more move, and a move can cross two empty hexes and claim them both"
+   ],
+   [
+    "Climb",
+    "troops can move onto mountains"
+   ],
+   [
+    "Charge",
+    "one more move, if it is an attack"
+   ]
+  ],
+  "build": [
+   [
+    "Quick Roots",
+    "a Mage that plants a Life Tree in this action stays 1 turn instead of 2"
+   ],
+   [
+    "Cheap Griffins",
+    "Griffins cost 1 magic less"
+   ],
+   [
+    "Gathered Magic",
+    "+2 magic when this action starts"
+   ]
+  ],
+  "advance": [
+   [
+    "Stores",
+    "+1 magic when this action starts"
+   ],
+   [
+    "Treasury",
+    "+3 magic instead"
+   ],
+   [
+    "Great Stores",
+    "+8 magic instead"
+   ]
+  ]
+ },
+ "gather": {
+  "build": [
+   [
+    "Cheap Minotaurs",
+    "Minotaurs cost 1 magic less"
+   ],
+   [
+    "Cheap Griffins",
+    "Griffins cost 1 magic less"
+   ],
+   [
+    "Cheap Mages",
+    "Mages cost 1 magic less"
+   ]
+  ],
+  "advance": [
+   [
+    "Border Claim",
+    "claim one empty, open hex on your border, without moving units there"
+   ],
+   [
+    "Early Harvest",
+    "at your home castle, take a Harvest now; your next Harvest then gives nothing"
+   ],
+   [
+    "Cheap Mages",
+    "Mages cost 1 magic less"
+   ]
+  ],
+  "recruit": [
+   [
+    "Home Recruit",
+    "1 free Minion at your home castle"
+   ],
+   [
+    "Cheap Griffins",
+    "Griffins cost 1 magic less"
+   ],
+   [
+    "Champion",
+    "also 1 free Griffin at your home castle"
+   ]
+  ]
+ },
+ "grove": {
+  "recruit": [
+   [
+    "Muster",
+    "2 free Minions at your home castle"
+   ],
+   [
+    "Big Muster",
+    "5 instead"
+   ],
+   [
+    "Great Muster",
+    "10 instead"
+   ]
+  ],
+  "fortify": [
+   [
+    "Home Roads",
+    "units from your home castle regroup up to 3 hexes"
+   ],
+   [
+    "Home Highways",
+    "units from your home castle regroup anywhere in your land"
+   ],
+   [
+    "Open Roads",
+    "every unit regroups anywhere in your land"
+   ]
+  ],
+  "move": [
+   [
+    "Climb",
+    "troops can move onto mountains"
+   ],
+   [
+    "Sneak Attack",
+    "the defenders can't attack until your units land their first hit"
+   ],
+   [
+    "Volley",
+    "your shooters fire a free volley before the battle starts"
+   ]
+  ]
+ },
+ "arcan": {
+  "harvest": [
+   [
+    "Castle Magic",
+    "your home castle makes 1 more magic every turn"
+   ],
+   [
+    "Castle Wells",
+    "your home castle makes 3 more magic every turn instead"
+   ],
+   [
+    "Tree Magic",
+    "every Life Tree also makes 1 more magic every turn"
+   ]
+  ],
+  "build": [
+   [
+    "Cheap Minotaurs",
+    "Minotaurs cost 1 magic less"
+   ],
+   [
+    "Gathered Magic",
+    "+3 magic when this action starts"
+   ],
+   [
+    "Magic Fund",
+    "+5 magic when this action starts"
+   ]
+  ],
+  "advance": [
+   [
+    "Scouts",
+    "tap an enemy hex to see its units (without this you only see how many)"
+   ],
+   [
+    "Rally Cry",
+    "give one of your armies +10% health until the end of your next turn"
+   ],
+   [
+    "Freeze",
+    "freeze one enemy army in place for its next 2 turns"
+   ]
+  ]
+ },
+ "chan": {
+  "fortify": [
+   [
+    "Outpost",
+    "one regroup move can claim an empty hex next to your land"
+   ],
+   [
+    "Border Guard",
+    "every hex of yours touching an enemy gets 1 free Minion"
+   ],
+   [
+    "Border Wall",
+    "2 instead"
+   ]
+  ],
+  "harvest": [
+   [
+    "Stockpile",
+    "+1 magic"
+   ],
+   [
+    "Big Stockpile",
+    "+3 magic instead"
+   ],
+   [
+    "Great Stockpile",
+    "+5 magic instead"
+   ]
+  ],
+  "advance": [
+   [
+    "Castle Tax",
+    "every castle you captured makes 1 more magic every turn"
+   ],
+   [
+    "Castle Tolls",
+    "5 more magic instead"
+   ],
+   [
+    "Castle Vaults",
+    "10 more magic instead"
+   ]
+  ]
+ }
+}
