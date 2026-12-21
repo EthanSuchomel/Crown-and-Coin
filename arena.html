@@ -6,8 +6,8 @@ html.ccintro body :not(:has(.arena)):not(.arena):not(.arena *){opacity:0!importa
 html.cctr body{transition:background-color .8s ease}
 html.cctr body :not(:has(.arena)):not(.arena):not(.arena *){transition:opacity .8s ease!important}
 html.ccintro .arena{border-color:transparent;--ccfe:70px}
-html.ccintro .arena,html.cctr .arena{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--ccfe),#000 calc(100% - var(--ccfe)),transparent),linear-gradient(to bottom,transparent,#000 var(--ccfe),#000 calc(100% - var(--ccfe)),transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
-html.cctr .arena{transition:--ccfe .8s ease,border-color .8s ease}
+html.ccmask .arena{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--ccfe),#000 calc(100% - var(--ccfe)),transparent),linear-gradient(to bottom,transparent,#000 var(--ccfe),#000 calc(100% - var(--ccfe)),transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+html.ccmask .arena{transition:--ccfe .8s ease,border-color .8s ease}   /* (the mask stays on, fully open, until the battle screen is hidden: taking it off would redraw the field)*/
 /* ---- Crown & Coin battle screen in the game's own look (Ethan, 2026-12-20) ---- */
 html.emb{--hud:58px;--cc-wood:linear-gradient(180deg,#261e15,#16110c);--cc-edge:#2f4b35;--cc-out:#060907;--cc-bone:#ece4cf;--cc-lichen:#a5b49e;
   --cc-gold:#efc15a;--cc-gold2:#c9952f;--cc-ink:#2a1d05;--cc-moss2:#1d3022;--cc-font:"Oswald","Avenir Next Condensed","Arial Narrow",sans-serif}
@@ -2869,7 +2869,9 @@ addEventListener('message',e=>{
   if(m.cc==='setup') embSetup(m);
   else if(m.cc==='ping'){ if(!EMB&&window.parent!==window){ EMB={role:'local',seed:null,go:false,rate:1}; document.documentElement.classList.add('emb'); document.documentElement.dataset.theme='dark'; embLayout(); } if(EMB) embSend({cc:'ready'}); }   // asked by Crown & Coin: answer even if the page address lost its embed tag
   else if(m.cc==='go') embGo();
-  else if(m.cc==='intro'){ const r=document.documentElement; r.classList.add('cctr'); r.classList.toggle('ccintro',!!m.on); clearTimeout(window.__ccIntroT); window.__ccIntroT=setTimeout(()=>r.classList.remove('cctr'),1000); }   // Crown & Coin's way into a battle: the field alone first, then the rest
+  else if(m.cc==='intro'){ const r=document.documentElement; clearTimeout(window.__ccIntroT);
+    if(m.reset){ r.classList.remove('cctr','ccintro','ccmask'); }   // (sent while the battle screen is hidden)
+    else { r.classList.add('cctr','ccmask'); r.classList.toggle('ccintro',!!m.on); window.__ccIntroT=setTimeout(()=>r.classList.remove('cctr'),1000); } }   // Crown & Coin's way into a battle: the field alone first, then the rest
   else if(m.cc==='warm') artWarm(m.factions);   // Crown & Coin: the factions in this game, fetched long before their first battle
   else if(m.cc==='snap') applySnap(m.s);
   else if(m.cc==='order'&&EMB&&EMB.role!=='guest'&&!over&&(m.team===0||m.team===1)&&['attack','hold','flee'].includes(m.o)&&STANCE[m.team]!=='flee'){ STANCE[m.team]=m.o; showOrders(); embSnapNow(); }
