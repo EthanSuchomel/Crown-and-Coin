@@ -20,3 +20,12 @@ Steps
 In the game: home castles are drawn 24 board units wide (the Floating Castle 21), the middle of the footprint 0.5 above the
 hex's middle (CASTLE_MW, CASTLE_MYTH, CASTLE_DY, castleW/castleH/castlePos). The neutral hex picture puts its walls on a
 hex 17.6 from middle to corner (CTN_W/H/X/Y); at 28 degrees the walls no longer trace the hex's sides, the castle sits in the hex's middle. Panels and icons use the smaller clean pictures (ART.castle_F.uri).
+
+2026-12-21: neutral castle's blurry patches fixed (Ethan: "For the neutral castles there is some blurry areas on it")
+  The model's texture is smeared on the inner faces of the curtain walls, the keep's right side and bits of the courtyard.
+  render.c now fills smeared texture with stone detail: detail map = local high-pass of the texture (src/<model>/detail.u8,
+  4096 px; made in castle.py's folder by the snippet in README below), and where it is low the colour is multiplied by
+  chunky running-bond bricks on walls (wall direction snapped to 15 degrees) or cobbles on the ground (Voronoi), in world space.
+  The keep's doorway is left as modelled: NOFIX=-0.052,0.008,-0.16,-0.048,0.12,0.21 (x0,x1,y0,y1,z0,z1).
+  detail map: g=gray(resize(tex,4096)); D=GaussianBlur(|g-GaussianBlur(g,2)|,10); uint8(clip(D*32,0,255))
+  Only the neutral castle has a detail map; the home castles are unchanged.

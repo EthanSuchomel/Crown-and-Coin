@@ -19,6 +19,48 @@ static void *readall(const char *path, long *n) {
 static int jint(const char *js, const char *key) { const char *p = strstr(js, key); return p ? atoi(p + strlen(key) + 2) : 0; }
 
 static inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
+// ---- detail fill: where the model's texture is smeared (low detail), add stone bricks on walls and cobbles on the ground
+static uint8_t *DM = NULL; static int DMW = 0;   // detail map in texture space, 0..255 (low = smeared)
+static float DLO = 0.45f, DHI = 1.25f, DSC = 32.f;  // D thresholds (map value / DSC = D)
+static float NOFIX[6]; static int NOFIX_ON = 0;   // a world box left as the model has it (the keep's doorway)
+static float BRICK_H = 0.0150f, BRICK_L = 0.031f, COBBLE = 0.022f;
+static inline uint32_t hash2(int a, int b) { uint32_t h = (uint32_t)a * 374761393u + (uint32_t)b * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
+static inline float h01(int a, int b) { return (hash2(a, b) & 0xffffff) / 16777216.0f; }
+static inline float smooth01(float a, float b, float x) { float t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+static float dmap(float u, float v) {
+    int x = (int)(u * DMW), y = (int)(v * DMW); if (x < 0) x = 0; if (y < 0) y = 0; if (x >= DMW) x = DMW - 1; if (y >= DMW) y = DMW - 1;
+    return DM[(size_t)y * DMW + x] / DSC;
+}
+// brightness factor of a running-bond stone wall at (u along the wall, v up)
+static float bricks(float u, float v) {   // chunky, rounded stones like the model's outer walls
+    float rv = v / BRICK_H; int row = (int)floorf(rv); float fv = rv - row;
+    float off = h01(row, 7) * BRICK_L;
+    float L = BRICK_L * (0.75f + 0.55f * h01(row, 3));
+    float uu = u + off; int col = (int)floorf(uu / L); float fu = uu / L - col;
+    float lenr = L / BRICK_H;   // brick length in row heights
+    float mv = 0.11f, mu = mv / lenr;
+    float du = fminf(fu, 1 - fu) * lenr, dv = fminf(fv, 1 - fv);   // distances to the brick's edges, in row heights
+    float e = fminf(du, dv);
+    if (e < mv * 0.5f) return 0.58f;                                   // mortar
+    float round = smooth01(mv * 0.5f, mv * 0.5f + 0.22f, e);           // rounded edges
+    float tone = 0.88f + 0.22f * h01(row * 131 + col, 11);
+    float lit = 1 + 0.10f * (fv - 0.5f);                                // a touch lighter toward the top of each stone
+    return tone * lit * (0.72f + 0.34f * round);
+}
+// cobbles: jittered-grid Voronoi; dark joints, rounded stones
+static float cobbles(float x, float z) {
+    float gx = x / COBBLE, gz = z / COBBLE; int ix = (int)floorf(gx), iz = (int)floorf(gz);
+    float d1 = 9, d2 = 9; int bid = 0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        int cx = ix + i, cz = iz + j; float px = cx + 0.15f + 0.7f * h01(cx, cz), pz = cz + 0.15f + 0.7f * h01(cz + 9157, cx);
+        float d = (gx - px) * (gx - px) + (gz - pz) * (gz - pz);
+        if (d < d1) { d2 = d1; d1 = d; bid = cx * 7919 + cz; } else if (d < d2) d2 = d;
+    }
+    float e = sqrtf(d2) - sqrtf(d1);   // 0 on the joint
+    if (e < 0.06f) return 0.6f + 0.25f * e / 0.06f;
+    return (0.9f + 0.18f * h01(bid, 5)) * (1 + 0.08f * smooth01(0.06f, 0.35f, e));
+}
+
 
 static void sample(float u, float v, float *o) {   // bilinear, texture v flipped as glTF (0 at top)
     float x = u * TW - 0.5f, y = v * TH - 0.5f;
@@ -56,6 +98,7 @@ int main(int argc, char **argv) {
     int shadowOn = atoi(argv[16]); float gShadow = atof(argv[17]), groundY = atof(argv[18]);
     int unlit = atoi(argv[19]); float slaz = argc > 21 ? atof(argv[20]) : 0, slel = argc > 21 ? atof(argv[21]) : 0;
     char path[1024]; long n;
+    if (argc > 23 && strcmp(argv[22], "-") != 0) { long dn; DM = readall(argv[22], &dn); DMW = atoi(argv[23]); if (getenv("NOFIX")) { NOFIX_ON = sscanf(getenv("NOFIX"), "%f,%f,%f,%f,%f,%f", NOFIX, NOFIX + 1, NOFIX + 2, NOFIX + 3, NOFIX + 4, NOFIX + 5) == 6; } if (getenv("DLO")) DLO = atof(getenv("DLO")); if (getenv("DHI")) DHI = atof(getenv("DHI")); }
     snprintf(path, sizeof path, "%s/info.json", dir); char *js = readall(path, &n); js = realloc(js, n + 1); js[n] = 0;
     NV = jint(js, "\"nv\""); NT = jint(js, "\"nt\""); TW = jint(js, "\"tw\""); TH = jint(js, "\"th\"");
     snprintf(path, sizeof path, "%s/P.f32", dir); P = readall(path, &n);
@@ -145,6 +188,22 @@ int main(int argc, char **argv) {
             uint32_t ia = I[t * 3], ib = I[t * 3 + 1], ic = I[t * 3 + 2]; float w0 = bary[i * 2], w1 = bary[i * 2 + 1], w2 = 1 - w0 - w1;
             float u = w0 * UV[ia * 2] + w1 * UV[ib * 2] + w2 * UV[ic * 2], v = w0 * UV[ia * 2 + 1] + w1 * UV[ib * 2 + 1] + w2 * UV[ic * 2 + 1];
             float col[3]; sample(u, v, col);
+            if (DM) {   // smeared texture: put stone detail back in
+                float wfix = 1 - smooth01(DLO, DHI, dmap(u, v));
+                if (wfix > 0.01f) {
+                    V3 wp = { w0 * P[ia * 3] + w1 * P[ib * 3] + w2 * P[ic * 3], w0 * P[ia * 3 + 1] + w1 * P[ib * 3 + 1] + w2 * P[ic * 3 + 1], w0 * P[ia * 3 + 2] + w1 * P[ib * 3 + 2] + w2 * P[ic * 3 + 2] };
+                    float gx = w0 * N[ia * 3] + w1 * N[ib * 3] + w2 * N[ic * 3], gy = w0 * N[ia * 3 + 1] + w1 * N[ib * 3 + 1] + w2 * N[ic * 3 + 1], gz = w0 * N[ia * 3 + 2] + w1 * N[ib * 3 + 2] + w2 * N[ic * 3 + 2];
+                    float gl = sqrtf(gx * gx + gy * gy + gz * gz) + 1e-9f; gx /= gl; gy /= gl; gz /= gl;
+                    float f;
+                    if (NOFIX_ON && wp.x > NOFIX[0] && wp.x < NOFIX[1] && wp.y > NOFIX[2] && wp.y < NOFIX[3] && wp.z > NOFIX[4] && wp.z < NOFIX[5]) wfix = 0;
+                    if (fabsf(gy) < 0.55f) {   // wall: bricks along the wall's direction, the direction snapped to 15 degrees so a flat wall's joints stay straight
+                        float a = atan2f(gx, gz); float step = (float)M_PI / 12; a = roundf(a / step) * step;
+                        f = bricks(wp.x * cosf(a) - wp.z * sinf(a), wp.y); }
+                    else f = cobbles(wp.x, wp.z);
+                    float m = 1 - wfix + wfix * f;
+                    for (int c = 0; c < 3; c++) col[c] = clampf(col[c] * m, 0, 1);
+                }
+            }
             float k = 1;
             if (!unlit) {
                 V3 nn = { w0 * N[ia * 3] + w1 * N[ib * 3] + w2 * N[ic * 3], w0 * N[ia * 3 + 1] + w1 * N[ib * 3 + 1] + w2 * N[ic * 3 + 1], w0 * N[ia * 3 + 2] + w1 * N[ib * 3 + 2] + w2 * N[ic * 3 + 2] };

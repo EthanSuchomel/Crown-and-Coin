@@ -18,7 +18,10 @@ W = int((X.max() - X.min()) * scale * 1.6) + 8; H = int((V.max() - V.min()) * sc
 cx, cy = (X.max() + X.min()) / 2, (V.max() + V.min()) / 2
 C = cx * r + cy * u
 R = os.path.dirname(os.path.abspath(__file__)) + '/render'
+DET = d + '/detail.u8' if os.path.exists(d + '/detail.u8') and os.environ.get('DETAIL', '1') == '1' else None   # smeared-texture fill (render.c)
 def run(mode, g, extra=()):
+    if DET and not extra: extra = (str(laz), str(lel))
+    if DET: extra = (*extra, DET, '4096')
     subprocess.run([R, d, out + '.rgba', str(W), str(H), '3', str(yaw), str(pitch), str(scale), *[str(float(c)) for c in C],
                     str(laz), str(lel), str(amb), str(dif), '1', str(g), str(gy), str(mode), *extra], check=True)
     a = np.fromfile(out + '.rgba', np.uint8).reshape(H, W, 4); os.remove(out + '.rgba'); return a
