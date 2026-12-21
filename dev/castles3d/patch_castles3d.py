@@ -52,7 +52,7 @@ s = sub1(r'ART\.castle_mythical=\{uri:MYTH_ART\.castle,ratio:MYTH_ART\.castle_ra
 # sizes and placement on the board: a castle with a 3D board picture is sized by the castle itself (not its shadow)
 # and stands with the middle of its footprint a little above the hex's middle, so the troop count sits at its gate
 old_cw = re.search(r"const castleW=f=>[^\n]*\n", s).group(0)
-new_cw = ("const CASTLE_MW=24, CASTLE_MYTH=28, CASTLE_DY=-2.5;   // 3D castles (Ethan's models, 2026-12-20): the castle 24 wide (the Floating Castle 28), its footprint's middle 2.5 above the hex's\n"
+new_cw = ("const CASTLE_MW=24, CASTLE_MYTH=21, CASTLE_DY=-0.5;   // 3D castles (Ethan's models, 2026-12-20): the castle 24 wide (the Floating Castle 21), its footprint's middle 0.5 above the hex's\n"
           "const castleW=f=>{ const c=ART['castle_'+f]; if(c.board) return (f==='mythical'?CASTLE_MYTH:CASTLE_MW)*c.bw/c.mw;   // the picture's width, shadow and all\n"
           "  return f==='mythical'?26:Math.min(HH-3.5, 2*HFIT/(c.ratio+1/Math.sqrt(3))); };   // the Floating Castle (Ethan, 2026-11-10): drawn big, filling its hex\n"
           "const castleH=f=>{ const c=ART['castle_'+f]; return castleW(f)*(c.board?c.bh/c.bw:c.ratio); };\n"
