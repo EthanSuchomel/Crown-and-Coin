@@ -12,3 +12,5 @@ Changes and results on 2026-12-21 (Ethan's numbers):
   round9_bat8/     + Bat 8 health: Mammals 40% (vs Dinos 44, Robots 31, Mythical 46)
   round9_rhino30/  + Rhino 30 health: Mammals 38% (vs Dinos 35, Robots 30, Mythical 50) - within the run-to-run swing of round9_bat8
   diag_mammals/    diag.js: Mammals vs Dinosaurs and Robots with who-hurts-whom per battle (2026-12-21, after Rhino 30)
+  round9_gbat35/   + Desmodus 35 health: Mammals 52% (vs Dinos 49, Robots 45, Mythical 62)
+  round10/         full round with all of the above (480 battles)
