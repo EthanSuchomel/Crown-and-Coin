@@ -1,0 +1,22 @@
+Castles on the map from Ethan's 3D models (2026-12-20)
+Ethan: "Can you use these 3d models of the castles for the map to make them more professional please"
+Models (Hi3D .glb, ~115 MB each, attached in chat; not in the repo):
+  Hi3D_Untitled_allparts_20261220_221941.glb  Dinosaurs (volcano nest)
+  Hi3D_Untitled_allparts_20261220_221919.glb  Robots (war factory)
+  Hi3D_Untitled_allparts_20261220_221856.glb  Mammals (waterfall mesa)
+  Hi3D_Untitled_allparts_20261220_221918.glb  Mythical (floating castle)
+  Hi3D_Untitled_allparts_20261220_221951.glb  neutral stone castle
+Every model faces the viewer at yaw 0 (its gate on +z).
+
+Steps
+  python3 load_glb.py MODEL.glb src/NAME          raw arrays + base-colour texture (8192 px)
+  gcc -O3 -march=native -ffast-math -o render render.c -lm
+  castle.py src/NAME out/board_F.png 400 45 0.5 -60 55 .76 .48     board picture: 45-degree view, light from the front-left
+                                                                    (az -60, el 55), shadows, soft ground shadow (0 for the Mythical)
+  castle.py src/NAME out/icon_F.png 240 45 0 -60 55 .76 .48        icon for panels (no ground shadow)
+  castle.py src/neutral out/tile_neutral.png 480 45 .45 -60 55 .78 .48 ; hexfit.py src/neutral out/tile_neutral.png out/tile_neutral.json
+                                                                    the neutral hex: its footprint fitted into a pointy-top hex
+  python3 patch_castles3d.py index.html           WebP (sharpened a touch, colour +8%) into ART / MAMMAL_ART / MYTH_ART / CTN_SOFT
+In the game: home castles are drawn 24 board units wide (the Floating Castle 28), the middle of the footprint 2.5 above the
+hex's middle (CASTLE_MW, CASTLE_MYTH, CASTLE_DY, castleW/castleH/castlePos). The neutral hex picture puts its walls on a
+hex 17.6 from middle to corner (CTN_W/H/X/Y). Panels and icons use the smaller clean pictures (ART.castle_F.uri).
