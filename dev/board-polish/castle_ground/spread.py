@@ -13,7 +13,9 @@ d=0.6*hexd+0.4*np.sqrt(dx*dx+dy*dy)
 def vnoise(seed,cells):
     g=np.random.default_rng(seed).random((cells+1,cells+1)).astype(np.float32)
     return np.asarray(Image.fromarray((g*255).astype(np.uint8)).resize((S,S),Image.BICUBIC),np.float32)/255-0.5
-SET={'dinos':dict(blur=.5,con=.92,sat=.95,seed=3),'robots':dict(blur=.8,con=.8,sat=.9,seed=5),'mammals':dict(blur=.5,con=.92,sat=.88,seed=7),'mythical':dict(blur=.4,con=1,sat=1,seed=9)}
+SET={'dinos':dict(blur=.5,con=.92,sat=.95,seed=3),'robots':dict(blur=.8,con=.8,sat=.9,seed=5),'mammals':dict(blur=.3,con=.95,sat=.92,seed=7),'mythical':dict(blur=.4,con=1,sat=1,seed=9)}
+# painted grounds that replace a faction's old plate (Ethan, 2026-12-20: "make the mammals more of a savanna look")
+TEX={'mammals':'dev/board-polish/castle_ground/src/savanna_pick.png'}; TEX_PX=500   # its 1024 px square drawn about 2.25 hexes across
 ROBOTS_LIKE='dinos'   # Ethan, 2026-12-20: "give the robots the same background as the dinosaurs"
 src=dict(src); src['robots']=src[ROBOTS_LIKE]
 for k,uri in src.items():
@@ -23,6 +25,11 @@ for k,uri in src.items():
     if k=='mythical':   # the Mythical's ground is a drop into nothing: black in the middle, deep blue-black round it
         rim=np.array(plate.getpixel((14,128)),np.float32); r=np.clip(np.sqrt(dx*dx+dy*dy)/1.15,0,1)[...,None]
         big=Image.fromarray((rim*(r**1.6)).clip(0,255).astype(np.uint8),'RGB')
+    elif k in TEX:   # a painted ground of its own (the Mammals' savanna, Ethan's OpenArt pick): scaled to the map and repeated
+        tex=Image.open(TEX[k]).convert('RGB'); tex=tex.resize((TEX_PX,TEX_PX),Image.LANCZOS)
+        big=Image.new('RGB',(S,S)); o0=(S-TEX_PX)//2
+        for y in range(o0-TEX_PX,S,TEX_PX):
+            for x in range(o0-TEX_PX,S,TEX_PX): big.paste(tex,(x,y))
     else:
         band=plate.crop((0,66,222,190))                             # a strip that lies wholly inside the hex
         tile=Image.new('RGB',(444,248)); tile.paste(band,(0,0)); tile.paste(ImageOps.mirror(band),(222,0))
