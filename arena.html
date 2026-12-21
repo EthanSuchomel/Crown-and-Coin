@@ -619,7 +619,7 @@ html.emb.short #status{display:none}
         <tr class="grp"><th colspan="8">Mammals</th></tr>
         <tr><td>Gorilla</td><td>4 gold</td><td>14</td><td>3</td><td>1.0s</td><td>105%</td><td>Melee</td><td>No</td></tr>
         <tr><td>Porcupine</td><td>6 gold</td><td>8</td><td>4 (quills). Melee attackers that hit it take 1 back</td><td>1.2s</td><td>85%</td><td>A quarter of the field</td><td>Yes, misses 20%</td></tr>
-        <tr><td>Bat</td><td>2 gold</td><td>5</td><td>2</td><td>1.0s</td><td>135%</td><td>Melee, flying; takes half a space on the field</td><td>No</td></tr>
+        <tr><td>Bat</td><td>2 gold</td><td>8</td><td>2</td><td>1.0s</td><td>135%</td><td>Melee, flying; takes half a space on the field</td><td>No</td></tr>
         <tr><td>Rhino</td><td>15 gold</td><td>28</td><td>12 (Charge: 20 to the first enemy it runs through, 10 to each one after)</td><td>1.2s</td><td>115% (173% while charging at the start of the battle)</td><td>Melee</td><td>No</td></tr>
         <tr><td>Desmodus</td><td>20 gold</td><td>20</td><td>15</td><td>1.0s</td><td>115%</td><td>Melee, flying</td><td>Yes</td></tr>
         <tr><td>Palaeoloxodon</td><td>50 gold</td><td>100</td><td>18 to up to 5 ground units at once (stomp, then a tusk swing that shoves them back; heavy units half as far). War Trumpet at 2s: Mammals +2 damage</td><td>1.0s (Mammals 0.2s faster after War Trumpet)</td><td>110% (Mammals +15% after War Trumpet)</td><td>Its tusks</td><td>No</td></tr>
@@ -718,7 +718,7 @@ const TYPES={
         flying:false,antiAir:true,missAir:0.2,rank:2,basic:true,lungeDur:.32,strikeAt:.14,bob:0.05,bobRate:1.6,shotAt:[0.6907,0.3672],stride:1.196,atkFrames:17,atkSteps:[0.073,0.219,0.418,0.578,0.859],lungeFwd:0,noRecoil:true,artW:4.691,artDx:0.0,artAR:0.80667,artDrop:0.0451},   // shoots quills
   rhino:{label:'Rhino',faction:'Mammals',heavy:true,rhinoCharge:{mult:1.5,dmg:20,next:10},fieldFirst:true,cost:15,hp:28,dmg:12,rate:1.2,range:4.3,speed:6.21,w:11.408,ratio:0.5065,aimFrac:0.404,ranged:false,hitKey:'melee',armor:{},walkSheet:true,sheet:35,sheetClass:'mms mms3 m3-rhino',runFrames:16,runCycle:0.8,stride:3.075,
         flying:false,antiAir:false,rank:0,lungeDur:.4,strikeAt:.18,lungeFwd:0,bob:0.05,bobRate:1.0,atkFrames:17,atkSteps:[0.075,0.225,0.43,0.587,0.863],chgFrames:23,chgN:12,chgStride:3.619,artW:9.482,artDx:0.0,artAR:0.57237,artDrop:0.0721},
-  bat:{label:'Bat',faction:'Mammals',cost:2,slot:0.5,hp:5,dmg:2,rate:1.0,range:3.5,speed:7.29,w:4.2,ratio:0.8333,aimFrac:0.246,sheet:24,sheetClass:'mms fls mms3 m3-bat',flapSheet:true,ranged:false,hitKey:'air',armor:{},
+  bat:{label:'Bat',faction:'Mammals',cost:2,slot:0.5,hp:8,dmg:2,rate:1.0,range:3.5,speed:7.29,w:4.2,ratio:0.8333,aimFrac:0.246,sheet:24,sheetClass:'mms fls mms3 m3-bat',flapSheet:true,ranged:false,hitKey:'air',armor:{},
         flying:true,antiAir:false,rank:1,basic:true,lungeDur:.3,strikeAt:.15,flap:1.4,flapN:16,atkFrames:16,atkSteps:[0.125,0.25,0.375,0.5,0.625,0.75,0.875],artW:5.378,artDx:0.142,artAR:0.66204,artDrop:-0.094},   // half a space, like the Drones
   gbat:{label:'Desmodus',large:true,faction:'Mammals',cost:20,hp:20,dmg:15,rate:1.0,range:4,speed:6.21,w:8.8,ratio:0.9094,aimFrac:0.241,sheet:24,sheetClass:'mms fls mms3 m3-gbat',flapSheet:true,ranged:false,hitKey:'air',armor:{},
         flying:true,antiAir:true,rank:1,preferMelee:true,lungeDur:.6,strikeAt:.3,flap:2.1,flapN:16,atkFrames:16,atkSteps:[0.125,0.25,0.375,0.5,0.625,0.75,0.875],artW:8.371,artDx:0.4625,artAR:0.94737,artDrop:-0.0726},   // giant vampire bat
