@@ -5,3 +5,8 @@ Each battle: both default armies (DEFAULT_ARMY), the computer's orders on both s
 (the page's draw loop stopped), every map in the map picker, both sides of the field, and on held maps each side as defender.
 Damage per gold: every hit counted through a wrapper on hit() (damage to units and shield walls), divided by the gold spent on that unit.
 round8/: the current arena (480 battles). round8_archer13/: Robot Archer firing every 1.3 s instead of 1 s (Robot battles only).
+
+Changes and results on 2026-12-21 (Ethan's numbers):
+  round9/          Dilophosaurus 3 damage, Robot Archer 1 per laser, Robot Longbow 28 gold: Dinosaurs 65%, Mythical 65%, Robots 42%, Mammals 28%
+  round9_pala100/  + Palaeoloxodon 100 health: Mammals 36% (vs Dinos 38, Robots 20, Mythical 50)
+  round9_bat8/     + Bat 8 health: Mammals 40% (vs Dinos 44, Robots 31, Mythical 46)
