@@ -14,3 +14,4 @@ Changes and results on 2026-12-21 (Ethan's numbers):
   diag_mammals/    diag.js: Mammals vs Dinosaurs and Robots with who-hurts-whom per battle (2026-12-21, after Rhino 30)
   round9_gbat35/   + Desmodus 35 health: Mammals 52% (vs Dinos 49, Robots 45, Mythical 62)
   round10/         full round with all of the above (480 battles)
+  diag_robots_mythical/  ME=Robots FOES=Mythical diag2.js: Robots win 15%; the 2 Mages kill ~17 Archers and ~7 Drones a battle and lose 8% of their health
