@@ -1339,7 +1339,7 @@ function aiMat(pid,need,keep){ const short=need-matOf(pid); if(short<=0) return 
 const goldFor=(pid,mats)=>Math.max(0,mats-matOf(pid))*MAT_PRICE;
 // what materials pay for, for a faction ("barracks, barracks upgrades and walls")
 const listAnd=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:(a[0]||'');
-const matUses=fid=>listAnd(fid==='dinos'?['barracks','barracks upgrades','walls']:['forts','barracks','barracks upgrades','walls','trebuchets'].concat(fid==='mammals'?['Watering Holes']:[]));
+const matUses=fid=>listAnd(fid==='dinos'?['barracks','barracks upgrades','walls']:fid==='mammals'?['forts','barracks','barracks upgrades','walls','Watering Holes']:['forts','barracks','barracks upgrades','walls','trebuchets']);
 const canB=(pid,k,n,keep)=>(k==='market'&&noMkt(pid))?false:inMat(k)?matReach(pid,keep)>=n:S.players[pid].gold-(keep||0)>=n;   // the computer: affordable, counting what it can buy
 const HARVEST_BASE=[null,5,5,8], HARVEST_PER=[.5,.5,1,2];   // Harvest: flat gold, and gold per hex you own, by level
 const FREE_CASTLE=[0,1,2,2], FREE_BARRACKS=[0,1,1,2];       // Recruit: free troops at each castle / barracks when the action starts
@@ -1384,7 +1384,14 @@ const TREB_COST=8, TREB_DICE=5, TREB_HIT=4;   // TREB_COST is in materials
 // castles hold up to 2 trebuchets (no fort needed): 10 materials for the first, 15 for the second, 3 turns to build
 const CASTLE_TREB=[10,15], CASTLE_TREB_TURNS=3;
 const trebN=t=>(t.treb?1:0)+(t.treb2?1:0);
-const canTrebAt=t=>(t.owner>=0&&isDino(t.owner))?false:t.castle?trebN(t)<2:(!!t.fort&&!t.treb);   // the Dinosaurs have the volcano instead
+// the Mammals' Foraging Grounds (Ethan, 2026-12-21): bought once at the home castle in Advancements for 15 gold; then
+// 1 material at the start of every turn for every 3 hexes they hold (the name is Claude's placeholder)
+const FORAGE_COST=15, FORAGE_PER=3;
+const forageMat=pid=>(isMamm(pid)&&S.players[pid].forage)?Math.floor(S.tiles.filter(t=>t.owner===pid).length/FORAGE_PER):0;
+function doForage(pid){ const p=S.players[pid], h=S.tiles[S.homes[pid]];
+  if(!isMamm(pid)||p.forage||!h||h.owner!==pid||p.gold<FORAGE_COST) return false;
+  p.gold-=FORAGE_COST; p.forage=true; addLog(`${poss(pid)} Foraging Grounds are open: 1 material every turn for every ${FORAGE_PER} hexes ${pid===0?'you hold':'they hold'}.`,pid); return true; }
+const canTrebAt=t=>(t.owner>=0&&(isDino(t.owner)||isMamm(t.owner)))?false:t.castle?trebN(t)<2:(!!t.fort&&!t.treb);   // the Dinosaurs have the volcano instead
 const trebPrice=t=>t.castle?CASTLE_TREB[Math.min(1,trebN(t))]:TREB_COST;
 const trebTurns=(t,lvl)=>t.castle?CASTLE_TREB_TURNS-(lvl>=3?1:0):(lvl>=3?1:2);
 const dueWord=n=>n<=1?'turn':n===2?'next turn':'turn after next';   // a trebuchet: 15 gold on a hex with a fort; each shot rolls 5 dice and every 4 or higher kills one unit
@@ -1456,6 +1463,7 @@ function actionDescBase(a,pid,lvl){
     return `Make up to ${m.movesPerAction} moves. A move sends troops ${lvl>=3?'up to 2 hexes':'to a neighboring hex'} to claim or attack, or up to ${lvl>=3?3:2} hexes through your own land (not mountains)`+(extra.length?`. With this card ${extra.join(' and ')}`:'');
   }
   if(a==='advance'&&isDino(pid)) return `Do as many as you can afford: upgrade a barracks (${BARRACKS_UP.join(', ')} materials for levels 1 to 3${lvl>=1?', your first level 1 free':''}), hire Alamosaurus guards for a barracks (${GUARD_COST} gold each, up to ${GUARD_MAX} per barracks), wake or stoke the volcano at your home castle (${VOLC.map(v=>v.cost).join(', ')} gold for levels 1 to 3)`;
+  if(a==='advance'&&isMamm(pid)) return `Do as many as you can afford: upgrade a barracks (${BARRACKS_UP.join(', ')} materials for levels 1 to 3${lvl>=1?', your first level 1 free':''})${WALLS_ON?', build walls (materials)':''}, and once, at your home castle, open the Foraging Grounds (${FORAGE_COST} gold): 1 material every turn for every ${FORAGE_PER} hexes you hold`;
   if(a==='advance') return `Do as many as you can afford, all paid in materials: ${isRobo(pid)?`add a Barracks or Fortress to one of your markets: tap the market (${COSTS.barracks[0]} each), `:''}upgrade a barracks (${BARRACKS_UP.join(', ')} for levels 1 to 3${lvl>=1?', your first level 1 free':''}), start a trebuchet on a hex with a fort (${TREB_COST}, ready at the end of your ${lvl>=3?'turn':'next turn'}) or on a castle (up to 2: ${CASTLE_TREB.join(' then ')}, ${CASTLE_TREB_TURNS-(lvl>=3?1:0)} turns to build)`;
   if(a==='fortify'){ const n=fxPicksAt(pid,lvl);
     return `A wild card. First regroup: move your units up to 2 hexes between your own hexes, as often as you like (no attacks or claiming). Then ${n>=3?'do all three of':n===2?'pick two of':'pick one of'} Build, Advancements and Recruit, played like the basic action`; }
@@ -2198,7 +2206,7 @@ const lc1=x=>x.charAt(0).toLowerCase()+x.slice(1);
 const goalWin=pid=>GOAL_WON[S.players[pid].faction]||'reached their goal';
 const EARN_TXT={dinos:()=>`The hunt: +${HUNT.win} gold for every battle you win and +${HUNT.kill} for every enemy unit you kill, on top of your castles and land. No markets.`,
   robots:()=>'Industry: your markets and factories bring in gold.',
-  mammals:()=>'The land: +1 gold for every 2 hexes you hold, on top of your castles. No markets.',
+  mammals:()=>`The land: +1 gold for every 2 hexes you hold, on top of your castles. No markets. Open the Foraging Grounds at your home castle (${FORAGE_COST} gold, once) for 1 material every turn for every ${FORAGE_PER} hexes you hold.`,
   mythical:()=>'Magic: from your Floating Castle and your Life Trees (more with 5 Minions on a tree).'};
 const START_TXT={dinos:()=>`A Megaraptor and 2 Pachycephalosaurus. Your home castle hatches 1 more Pachycephalosaurus on each of your first ${HATCH_TURNS} turns.`,
   robots:()=>'A Drone and 2 Brawlers, and a factory with its barracks on a hex beside your home castle.',
@@ -3101,7 +3109,7 @@ function beginTurn(){
   const mythFirst=!!p.mythFirst;
   if(p.mythFirst){ p.mythFirst=false; inc.total=0; inc.home=0; inc.treeM=0; }   // the Mythical's first turn: they open with their starting 5 magic
   p.gold+=inc.total;
-  const tm=inc.castles*TUSK_M[tuskLv(p.id)]; if(tm) p.mat=matOf(p.id)+tm;   // Tusks and Thorns' Harvest: materials from every castle, every round
+  const tm=inc.castles*TUSK_M[tuskLv(p.id)]+forageMat(p.id); if(tm) p.mat=matOf(p.id)+tm;   // + Foraging Grounds (Mammals)   // Tusks and Thorns' Harvest: materials from every castle, every round
   p.updNow=!!p.updNext; p.updNext=false; p.herd=false; p.tr=0;   // p.tr: materials bought from the markets this turn   // a Herd lasts until the herd's next turn   // a Robot Update from last turn: +1 attack and damage this turn
   if(p.updNow) addLog(`${p.name} are updated: +1 attack and +1 damage this turn.`,p.id);
   S.tiles.forEach(t=>{if(t.owner===p.id){t.ready=Object.assign({},t.army||{}); delete t.ready.alamo; if(t.frz>0){ t.ready={}; t.frz--; } if(t.rest>0){ t.ready={}; t.rest--; } syncT(t); if(t.braced===p.id) t.braced=-1;}});   // a frozen army (Freeze) can't move
@@ -3161,7 +3169,7 @@ function doVolcano(pid){
   return true;
 }
 function trebTargets(i){ const pid=S.tiles[i].owner; return nbrs(i).filter(j=>{const b=S.tiles[j]; return b.owner>=0&&b.owner!==pid&&(b.troops>0||wallOn(j,i)>0);}); }
-const readyTrebs=pid=>(isMyth(pid)||isDino(pid))?[]:S.tiles.filter(t=>t.owner===pid&&(t.treb===2||t.treb2===2)&&trebTargets(t.id).length).flatMap(t=>t.treb===2&&t.treb2===2?[t.id,t.id]:[t.id]);   // a castle with 2 finished trebuchets fires twice
+const readyTrebs=pid=>(isMyth(pid)||isDino(pid)||isMamm(pid))?[]:S.tiles.filter(t=>t.owner===pid&&(t.treb===2||t.treb2===2)&&trebTargets(t.id).length).flatMap(t=>t.treb===2&&t.treb2===2?[t.id,t.id]:[t.id]);   // a castle with 2 finished trebuchets fires twice
 // one shot: 5 dice, every 4+ is a hit; a wall facing the trebuchet takes the hits first
 function fireTreb(i,j,nm){
   const t=S.tiles[i], b=S.tiles[j], pid=t.owner;
@@ -3247,7 +3255,7 @@ const FAC_BRIEF={
     lack:'Each hex is one building: a resource hex or a factory, never both.',
     plan:'Build markets early, make a few into factories near the front, then push with ranged units.'},
   mammals:{best:['Numbers and speed: cheap units that spread across the map fast','Rhinos charge, Porcupines prick every attacker with their quills','The Watering Hole and dens keep your army growing'],
-    lack:'No markets, and single units are weaker than the Dinosaurs\' giants.',
+    lack:'No markets or trebuchets, and single units are weaker than the Dinosaurs\' giants.',
     plan:'Claim land quickly, build dens, and overwhelm your enemy with a big army.'},
   mythical:{best:['Magic: Mages, Life Trees and magic domes','Minions become Minotaurs, Griffins and Dragons where a Mage stands','Flyers: only flying units can attack your Floating Castle'],
     lack:'No forts, markets, coins or trebuchets: everything runs on magic.',
@@ -3913,7 +3921,7 @@ function executeMove(from,to,n,lvl,ar){
   if(B.treb===1){ B.treb=0; B.trebDue=0; addLog('A trebuchet under construction is wrecked.',p.id); }
   if(isRobo(p.id)&&!B.castle&&bCount(B)){ const bk=!!(B.barracks||B.fort), ft=!!(B.fort&&B.barracks);
     B.market=bk?1:Math.min(ROBO_MARKETS,Math.max(1,B.market|0)); B.barracks=bk?1:0; B.fort=ft?1:0; B.wh=0; if(!bk) B.bk=0; addLog(`${p.name} turn the captured buildings into a factory.`,p.id); }
-  if(isDino(p.id)&&(B.treb||B.treb2)){ B.treb=0; B.trebDue=0; B.treb2=0; B.trebDue2=0; addLog('The Dinosaurs wreck the trebuchets they captured.',p.id); }
+  if((isDino(p.id)||isMamm(p.id))&&(B.treb||B.treb2)){ B.treb=0; B.trebDue=0; B.treb2=0; B.trebDue2=0; addLog(`The ${FACTIONS[p.faction].name} wreck the trebuchets they captured.`,p.id); }
   if(B.treb2===1){ B.treb2=0; B.trebDue2=0; addLog('A trebuchet under construction is wrecked.',p.id); }
   if(!B.treb&&B.treb2){ B.treb=B.treb2; B.trebDue=B.trebDue2; B.treb2=0; B.trebDue2=0; }   // keep the first slot filled   // a finished one changes hands with the hex
   if(B.crate){ B.crate=false; if(!isMyth(A.owner)){ p.mat=matOf(p.id)+MAT_BONUS; res.crate=MAT_BONUS; addLog(`${p.name} take a materials cache: +${MAT_BONUS} materials.`,p.id); } }   // material hex
@@ -4143,6 +4151,7 @@ function advance(kind){
   else if(kind==='treb') doStartTreb(0,ui.sel,lvl);
   else if(kind==='guard') doBuyGuard(0,ui.sel);
   else if(kind==='volc') doVolcano(0);
+  else if(kind==='forage') doForage(0);
   else if(kind==='armor') doArmor(0);
   else if(kind==='walls') ui.wallFor=ui.sel;
   else if(kind==='rnext'){ const t=S.tiles[ui.sel]; if(isRobo(0)&&roboNext(t)) doRoboUp(0,ui.sel); }
@@ -4215,7 +4224,7 @@ function aiTrebSite(pid){
 function aiBuildPlan(pid,opts){
   const own=S.tiles.filter(t=>t.owner===pid&&t.terrain==='plain');
   // when an Advancements action follows: a fort on the front line, to put a trebuchet on
-  if(opts&&opts.treb&&aiTrebSite(pid)==null&&matReach(pid,0)>=costOf('fort',opts.lvl)+TREB_COST){
+  if(opts&&opts.treb&&!isMamm(pid)&&aiTrebSite(pid)==null&&matReach(pid,0)>=costOf('fort',opts.lvl)+TREB_COST){
     const c=own.filter(t=>!t.castle&&!t.fort&&!t.treb&&bCount(t)<bMax()&&t.troops>0&&trebSpot(t.id,pid)>=2).sort((a,b)=>trebSpot(b.id,pid)-trebSpot(a.id,pid))[0];
     if(c) if(!isDino(pid)) return {k:'fort',id:c.id};
   }
@@ -4246,7 +4255,7 @@ function aiBuildPlan2(pid,opts){
   if(!own.length) return null;
   const dEn=bfs(foeTiles(pid)), dE=t=>fin(dEn[t.id]);
   const u=unlockOf(pid);
-  if(opts.treb&&aiTrebSite(pid)==null&&matReach(pid,opts.keep||0)>=costOf('fort',lvl)+TREB_COST){
+  if(opts.treb&&!isMamm(pid)&&aiTrebSite(pid)==null&&matReach(pid,opts.keep||0)>=costOf('fort',lvl)+TREB_COST){
     const c=own.filter(t=>!t.castle&&!t.fort&&!t.treb&&room(t)&&t.troops>0&&trebSpot(t.id,pid)>=2).sort((a,b)=>trebSpot(b.id,pid)-trebSpot(a.id,pid))[0];
     if(c) if(!isDino(pid)) return {k:'fort',id:c.id};
   }
@@ -4375,6 +4384,7 @@ function aiAdvance(pid,lvl){
     for(const {t} of bks) while(guardsAt(t)<GUARD_MAX*t.barracks&&p.gold>=guardCost(pid)+sp&&doBuyGuard(pid,t.id)) ids.push(t.id);
     if(!p.armor&&p.gold>=ARMOR_COST+sp&&doArmor(pid)) ids.push(S.homes[pid]);   // Armor (The Hunt)
   }
+  if(isMamm(pid)&&!p.forage&&p.gold>=FORAGE_COST+(aiSmart(pid)?4:10)&&doForage(pid)) ids.push(S.homes[pid]);   // Foraging Grounds
   const ts=aiTrebSite(pid); if(ts!=null&&aiMat(pid,trebPrice(S.tiles[ts]))&&doStartTreb(pid,ts,lvl)) ids.push(ts);
   for(let n=0;n<3+FREE_WALLS;n++){
     const free=freeWallsLeft(pid)>0;   // Reforest (Mammals): free walls go up even where the threat is smaller
@@ -5181,6 +5191,9 @@ function placeBubbles(show){
         :{k:'guard', img:UNIT_ART.alamo, sm:true, name:'Alamosaurus',
           can:!!t.barracks&&g<gm&&me.gold>=guardCost(0), note:!t.barracks?'Needs barracks':g>=gm?`${g} guarding`:`${guardCost(0)} gold`,
           label:!t.barracks?'Alamosaurus Guard: needs a barracks on this hex':g>=gm?`This barracks already has ${g} Alamosaurus guarding it`:`Station an Alamosaurus to guard this barracks for ${guardCost(0)} gold (${g} of ${gm} there now)`}; }
+    if(isMamm(0)){ if(isHomeCastle(t)&&t.owner===0) opts[1]={k:'forage', img:ART.castle_mammals.uri, sm:true, name:'Foraging', can:!me.forage&&me.gold>=FORAGE_COST, note:me.forage?'Open':`${FORAGE_COST} gold`,
+        label:me.forage?'Foraging Grounds: already open':`Foraging Grounds for ${FORAGE_COST} gold: 1 material every turn for every ${FORAGE_PER} hexes you hold`};
+      else opts.splice(1,1); }   // the Mammals build no trebuchets
     if(isDino(0)&&isHomeCastle(t)&&t.owner===0&&dk(0,'hunt','advance')>=3) opts.push({k:'armor', img:UNIT_ART.trike||UNIT_ART.bow, sm:true, name:'Armor',
       can:!me.armor&&me.gold>=ARMOR_COST, note:me.armor?'Forged':`${ARMOR_COST} gold`, label:me.armor?'Armor: already forged':`Forge Armor for ${ARMOR_COST} gold: all your units +${ARMOR_DMG} damage and +10% health`});
     [[150,1],[90,0],[30,5],[210,2],[330,4]].slice(0,opts.length).forEach(([deg,vi],i)=>{ const o=opts[i];
@@ -5488,7 +5501,7 @@ function renderTopbar(){
   el.innerHTML=`<span class="tb-crest" aria-hidden="true"><span class="px px-c-${me.faction}"></span></span>
     <span class="tb-who"><b>${(FACTIONS[me.faction]||{}).name||me.name}</b><small>Round ${S.turn} · ${turn}</small></span><i class="tb-sep" aria-hidden="true"></i>
     <span class="tb-res" title="${myth?'Magic':'Gold'} you have, and what you collect each turn"><span class="px px-${myth?'magic':'coin'}" aria-hidden="true"></span><span><b class="g">${me.gold}</b><small>+${incomeOf(0).total} a turn<span class="vh"> ${myth?'magic':'gold'}</span></small></span></span>
-    ${usesMat(0)?`<button class="tb-res" data-head="trade" title="Materials: from Harvest; tap to buy more in a Fortify (2 gold each)"><span class="px px-mat" aria-hidden="true"></span><span><b>${matOf(0)}</b><small>materials</small></span></button>`:''}
+    ${usesMat(0)?`<button class="tb-res" data-head="trade" title="Materials: from Harvest; tap to buy more in a Fortify (2 gold each)"><span class="px px-mat" aria-hidden="true"></span><span><b>${matOf(0)}</b><small>materials${forageMat(0)?` · +${forageMat(0)} a turn`:''}</small></span></button>`:''}
     <span class="tb-res" title="${!W?'Castles held':homeCounts()?`Castles held: hold ${W} to win`:`Captured castles: hold ${W} to win`}"><span class="ic ic-castle" aria-hidden="true"></span><span><b>${cas}${W?`<em> / ${W}</em>`:''}</b><small>${W?'castles to win':`castle${cas===1?'':'s'}`}</small></span></span>
     ${goalHtml(0)}
     <span class="tb-res tb-units" title="Your units on the board"><span><b>${units}</b><small>unit${units===1?'':'s'}</small></span></span>`;
@@ -5647,7 +5660,7 @@ function fxHead(){
   return '';
 }
 const fxPickNote=k=>k==='move'?'Claim and attack':isMyth(0)?(k==='build'?'Life Trees':k==='advance'?'Mages, castle, domes':'Minions, Mages, monsters')
-  :k==='build'?(isDino(0)?'Markets and barracks':'Markets, forts, barracks'):k==='advance'?(isDino(0)?'Barracks, guards, volcano, walls':'Barracks, trebuchets, walls'):'Train units';
+  :k==='build'?(isDino(0)?'Markets and barracks':'Markets, forts, barracks'):k==='advance'?(isDino(0)?'Barracks, guards, volcano, walls':isMamm(0)?'Barracks, walls, foraging':'Barracks, trebuchets, walls'):'Train units';
 function fxPickBody(){
   const f=S.play.fx, left=f.n-f.done.length;
   const btn=k=>{ const did=f.done.includes(k), no=did||left<=0;
@@ -5743,9 +5756,10 @@ function stepBody0(){
       h+=`<ul class="bkey"><li><span class="px px-barracks" aria-hidden="true"></span> <b>Barracks upgrade</b> ${BARRACKS_UP.join(' / ')} materials: ${sel.barracks&&(sel.bk||0)<3?barracksLv(0)[sel.bk||0]:'unlocks stronger units, then cheaper ones'}${sel.barracks>1?`. All ${sel.barracks} barracks here go up together`:''}</li>`
         +(isDino(0)?`<li><img src="${UNIT_ART.alamo}" alt="" style="height:1.3em;vertical-align:-.3em"> <b>Alamosaurus guard</b> ${GUARD_COST} gold each, up to ${GUARD_MAX} per barracks${sel.barracks?` (${guardsAt(sel)} of ${GUARD_MAX*sel.barracks} here)`:''}. Guards fight only when this hex is attacked, can hold it on their own, and never move. Each stomp hits up to 4 attackers. A guard that dies is gone until you hire another</li>`
           +`<li><img src="${ART.castle_dinos.uri}" alt="" style="height:1.3em;vertical-align:-.3em"> <b>Volcano</b> at your home castle, ${VOLC.map(v=>v.cost).join(' / ')} gold for levels 1 to 3: ${volcLv(0)>=3?'fully awake':`level ${volcLv(0)+1} ${volcSay(volcLv(0)+1)}`}. At the start of your turn it rains lava on an enemy hex you choose (each 4 or more is a hit of 10 damage; walls don't stop it). Lost if your home castle falls</li>`:'')
-        +(isDino(0)?'':`<li><span class="px px-${trebIc(0)}" aria-hidden="true"></span> <b>Trebuchet</b> ${matTxt(TREB_COST)} on a fort (ready at the end of your ${lvl>=3?'turn':'next turn'}), or on a castle up to 2: ${CASTLE_TREB.join(' then ')} materials, ready in ${CASTLE_TREB_TURNS-(lvl>=3?1:0)} turns. Each hits an enemy hex next to it at the start of each of your turns</li>`)
+        +(isDino(0)||isMamm(0)?'':`<li><span class="px px-${trebIc(0)}" aria-hidden="true"></span> <b>Trebuchet</b> ${matTxt(TREB_COST)} on a fort (ready at the end of your ${lvl>=3?'turn':'next turn'}), or on a castle up to 2: ${CASTLE_TREB.join(' then ')} materials, ready in ${CASTLE_TREB_TURNS-(lvl>=3?1:0)} turns. Each hits an enemy hex next to it at the start of each of your turns</li>`)
         +`<li><span class="px px-wall" aria-hidden="true"></span> <b>Walls</b> ${matTxt(wc)} each: pick which sides of this hex to wall off. A wall counts as 3 defenders attackers from that side must break first</li></ul>`;
     } else if(isDino(0)) h+=matRow()+`<p class="hint">Tap one of your hexes to upgrade a barracks <span class="px px-barracks" aria-hidden="true"></span> (materials) or hire its Alamosaurus guards (${GUARD_COST} gold each), tap your home castle to wake or stoke its volcano (${VOLC.map(v=>v.cost).join(' / ')} gold), or build walls (${matTxt(wc)} each).</p>`;
+    else if(isMamm(0)) h+=matRow()+`<p class="hint">Tap one of your hexes to upgrade a barracks <span class="px px-barracks" aria-hidden="true"></span> (${BARRACKS_UP.join(' / ')} materials)${WALLS_ON?` or build walls (${matTxt(wc)} each)`:''}. ${S.players[0].forage?`Your Foraging Grounds bring ${matTxt(forageMat(0))} a turn.`:`Tap your home castle to open the Foraging Grounds (${FORAGE_COST} gold): 1 material every turn for every ${FORAGE_PER} hexes you hold.`}</p>`;
     else h+=matRow()+`<p class="hint">Tap one of your hexes to upgrade a barracks <span class="px px-barracks" aria-hidden="true"></span> (${BARRACKS_UP.join(' / ')} materials), start a trebuchet on a fort <span class="px px-fort" aria-hidden="true"></span> (${matTxt(TREB_COST)}) or a castle (up to 2: ${CASTLE_TREB.join(' then ')} materials) or build walls (${matTxt(wc)} each).</p>`;
     if(lvl>=1&&!S.play.freeBk) h+=`<p class="hint" style="margin-top:.4em">Upgraded: your first barracks upgrade to level 1 in this action is free.</p>`;
   } else {
@@ -5894,7 +5908,7 @@ function showRules(){
       <ul class="uplist">${cardUps(0)?facOf(0).cards.map(c=>`<li><b>${c.name}</b>: ${c.actions.map(a=>`${ACTIONS[a].icon} ${actName(a,S.players[0].faction)} ${DCARD[c.id][a].map((x,i)=>`<span class="lvn">${i+1}</span>${x[0]}: ${x[1]}.`).join(' ')}`).join(' ')}</li>`).join(''):['harvest','recruit','build','move','fortify','advance'].map(a=>`<li>${ACTIONS[a].icon} <b>${actName(a,S.players[0].faction)}</b>: ${UPGRADES[a].next.map((x,i)=>`<span class="lvn">${i+1}</span>${upNext(a,0,i)}.`).join(' ')}</li>`).join('')}</ul>
       <i>Advantage</i> means rolling one extra die and keeping the best.</li>
     <li><b>Actions.</b> <span class="px px-harvest" aria-hidden="true"></span> <b>Harvest</b>: ${actionDesc('harvest',0)}. <span class="px px-recruit" aria-hidden="true"></span> <b>${actName('recruit',S.players[0].faction)}</b>: ${actionDesc('recruit',0)}. <span class="px px-build" aria-hidden="true"></span> <b>Build</b>: ${actionDesc('build',0)}. <span class="px px-move" aria-hidden="true"></span> <b>Move</b>: ${actionDesc('move',0)}. <span class="px px-fortify" aria-hidden="true"></span> <b>Fortify</b>: ${actionDesc('fortify',0)}. <span class="px px-advance" aria-hidden="true"></span> <b>Advancements</b>: ${actionDesc('advance',0)}.</li>
-    <li><b>Advancements.</b> ${isDino(0)?dinoSpecialsHtml()+'\n      ':''}${isDino(0)?'':`<span class="px px-treb" aria-hidden="true"></span> <b>Trebuchets</b> go on a hex with a fort (one per hex, ${matTxt(TREB_COST)}, finished at the end of your next turn) or on a castle (up to 2 per castle, ${matTxt(CASTLE_TREB[0])} for the first and ${CASTLE_TREB[1]} for the second, each taking ${CASTLE_TREB_TURNS} turns to finish). At the start of each of your turns it hits one enemy hex next to it (you pick if there are several): it rolls ${TREB_DICE} dice and every ${TREB_HIT} or higher does ${TREB_DMG} damage to the front of their line. It can't be damaged and doesn't defend its hex; if the enemy takes the hex they get the trebuchet, and one still being built is wrecked.`}
+    <li><b>Advancements.</b> ${isDino(0)?dinoSpecialsHtml()+'\n      ':''}${isMamm(0)?`<b>Foraging Grounds</b>: once, at your home castle, for ${FORAGE_COST} gold; then 1 material at the start of every turn for every ${FORAGE_PER} hexes you hold. The Mammals build no trebuchets.\n      `:''}${isDino(0)||isMamm(0)?'':`<span class="px px-treb" aria-hidden="true"></span> <b>Trebuchets</b> go on a hex with a fort (one per hex, ${matTxt(TREB_COST)}, finished at the end of your next turn) or on a castle (up to 2 per castle, ${matTxt(CASTLE_TREB[0])} for the first and ${CASTLE_TREB[1]} for the second, each taking ${CASTLE_TREB_TURNS} turns to finish). At the start of each of your turns it hits one enemy hex next to it (you pick if there are several): it rolls ${TREB_DICE} dice and every ${TREB_HIT} or higher does ${TREB_DMG} damage to the front of their line. It can't be damaged and doesn't defend its hex; if the enemy takes the hex they get the trebuchet, and one still being built is wrecked.`}
       <span class="px px-wall" aria-hidden="true"></span> <b>Walls</b> go on one side of your hex. Each point of strength (up to ${WALL_HP}) is ${WALL_PT} health. Melee attackers coming across that side must break it before reaching the units behind it; shooters and flyers go over it. Each trebuchet hit from that side knocks off a point first. It never attacks, and your own units pass it freely. Walls don't save an empty castle: any castle except a home castle is taken without a fight when no units are in it.
       <span class="px px-barracks" aria-hidden="true"></span> <b>Barracks upgrades</b>: a new barracks trains basic units and archers; ${isDino(0)?barracksLv(0).map((d,i)=>`level ${i+1} (${matTxt(BARRACKS_UP[i])}) ${d.charAt(0).toLowerCase()+d.slice(1)}`).join('; ')+'.':`level 1 (${matTxt(BARRACKS_UP[0])}) unlocks the ${UNITS[S.players[0].faction].barracks[2][2]}; level 2 (${matTxt(BARRACKS_UP[1])}) unlocks the ${UNITS[S.players[0].faction].barracks[3][2]}; level 3 (${matTxt(BARRACKS_UP[2])}) makes every unit bought on that hex cost 1 gold less.`}</li>
     <li><b>Gold.</b> At the start of every turn you collect +${m.castleGold} per castle${noMkt(0)?' and +1 per 2 hexes you own':`, +1 per 2 hexes you own, and +${m.marketGold} per <span class="px px-market" aria-hidden="true"></span> Market`}. ${isDino(0)?`The hunt pays too: +${HUNT.win} gold for every battle you win and +${HUNT.kill} for every enemy unit you kill in battle. `:''}Harvest adds more on top. Gold pays for ${isDino(0)?'units, Alamosaurus guards and the volcano':noMkt(0)?'units':'units and markets'}.</li>
@@ -5971,7 +5985,7 @@ function factionInfo(fid){
     <h3>Gold and materials</h3>
     <p>${NO_MKT.includes(fid)?`Gold pays for units${fid==='dinos'?', Alamosaurus guards and the volcano':''}. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>, : ${MAT_HOW}.`:`Gold pays for units and markets. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>: ${MAT_HOW}.`}</p>
     <h3>Your units</h3>${unitTable(fid)}
-    ${fid==='dinos'?`<h3>Volcano and guards</h3><p>${dinoSpecialsHtml()}</p>`:''}${fid==='robots'?`<h3>Factories</h3><p>${roboSpecialsHtml()}</p><h3>Max Power</h3><p>${MP_TXT()}</p>`:''}${fid==='mammals'?`<h3>Watering Hole</h3><p>${BUILD_INFO.wh.desc}. It costs ${matTxt(WH_COST)} and can go up in any Build.</p>`:''}
+    ${fid==='dinos'?`<h3>Volcano and guards</h3><p>${dinoSpecialsHtml()}</p>`:''}${fid==='robots'?`<h3>Factories</h3><p>${roboSpecialsHtml()}</p><h3>Max Power</h3><p>${MP_TXT()}</p>`:''}${fid==='mammals'?`<h3>Watering Hole</h3><p>${BUILD_INFO.wh.desc}. It costs ${matTxt(WH_COST)} and can go up in any Build.</p><h3>Foraging Grounds</h3><p>In Advancements, tap your home castle: ${FORAGE_COST} gold, once, then 1 material at the start of every turn for every ${FORAGE_PER} hexes you hold. The Mammals build no trebuchets.</p>`:''}
     <h3>Card abilities</h3>
     ${CARD_UPS_ON&&DCARD[f.cards[0].id]?`<p>Every card has its own upgrades for each of its actions (every 2nd time you play a card, one of its actions goes up a level):</p><ul>${f.cards.map(c=>`<li><b>${c.name}</b>: ${c.actions.map(a=>`${ACTIONS[a].icon} ${DCARD[c.id][a].map(x=>x[0]).join(', ')}`).join(' · ')}</li>`).join('')}</ul>`:nu?`<p>The first upgrade of each action on a card is a ${f.name} ability:</p><ul>${['harvest','recruit','build','move','fortify','advance'].map(a=>`<li>${ACTIONS[a].icon} <b>${nu[a].name}</b> (${ACTIONS[a].name}): ${nu[a].next.replace(/^[^:]*:\s*/,'')}</li>`).join('')}</ul>`:'<p>Coming soon.</p>'}
     <h3>How to win</h3>

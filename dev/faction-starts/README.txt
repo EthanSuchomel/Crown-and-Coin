@@ -65,3 +65,12 @@ Materials spent (mat_stats.js on a test copy that records spendMat; 360 Medium g
 patch_second12.py (Ethan, 2026-12-21): second player 12 gold (was 8), the Mythical 5 magic (was 3); 3 players unchanged.
   First seat's share of decided games: 8 gold 60%, 12 gold 50%, 16 gold 50%, 20 gold 52% (seat.py; test_second_gold_*).
   At 12 (480 games): Dinos 50%  Robots 46%  Mammals 43%  Mythical 37%
+
+patch_mammal_forage.py (Ethan, 2026-12-21 night), after patch_second12.py:
+  The Mammals build no trebuchets (canTrebAt, readyTrebs; captured ones are wrecked; texts). Foraging Grounds (Claude's
+  placeholder name): in Advancements at the home castle, 15 gold once (FORAGE_COST); then 1 material at the start of
+  every turn for every 3 hexes held (FORAGE_PER). The computer opens it in Advancements with 19+ gold.
+  check_forage.js: 12 checks pass.
+  v5 (600 Medium games): Dinos 55%  Robots 46%  Mammals 39%  Mythical 38%; first seat 270 to 266.
+  Materials (300 games): the Mammals opened it in 94% of games and got ~63 materials a game from it; they spent 66 (as
+  before), bought only 6, and ended with ~50 unspent: the computer's building plans, not materials, now limit them.
