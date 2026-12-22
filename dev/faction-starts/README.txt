@@ -74,3 +74,11 @@ patch_mammal_forage.py (Ethan, 2026-12-21 night), after patch_second12.py:
   v5 (600 Medium games): Dinos 55%  Robots 46%  Mammals 39%  Mythical 38%; first seat 270 to 266.
   Materials (300 games): the Mammals opened it in 94% of games and got ~63 materials a game from it; they spent 66 (as
   before), bought only 6, and ended with ~50 unspent: the computer's building plans, not materials, now limit them.
+
+patch_desmodus_gorilla.py (Ethan, 2026-12-21 night), on index.html and arena.html (then embed.py):
+  Desmodus dives at the enemy's shooters first (arena preferRanged; board w.dive sorts shooters first) and heals 5 for
+  every unit it kills, up to full health (arena drain in hit(); board out.heal). Gorilla 3 gold (was 4), arena and board.
+  check_desmodus.js (arena): goes for Robot Archers first; heals 15->20, 31->35.
+  Board, 600 Medium games: Dinos 58%  Mammals 44%  Robots 44%  Mythical 32% (first seat 288 to 249).
+  Arena (dev/balance/diag_mammals2/arena_diag_after.json, 144 battles): Mammals 63% (was 50%): vs Dinosaurs 48% (42),
+  vs Robots 44% (48), vs Mythical 98% (60): the Desmodus' damage now goes to Dragons 42% and Mages 39%.
