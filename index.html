@@ -1311,7 +1311,7 @@ const priceTxt=(k,n)=>inMat(k)?matTxt(n):`${n} gold`;
 const priceIc=(k,n)=>inMat(k)?`${n} ${MAT_IC}`:`${n} gold`;      // for the round buttons
 const usesMat=pid=>!!(S&&S.players&&S.players[pid])&&S.players[pid].faction!=='mythical';
 const matOf=pid=>(S&&S.players&&S.players[pid]&&S.players[pid].mat)|0;
-const marketsOf=pid=>S.tiles.reduce((n,t)=>n+(t.owner===pid?(t.market|0):0),0);
+const marketsOf=pid=>noMkt(pid)?0:S.tiles.reduce((n,t)=>n+(t.owner===pid?(t.market|0):0),0);   // the Dinosaurs and Mammals: only the home castle sells materials
 const homeMarket=pid=>{ const h=S.tiles[S.homes[pid]]; return !!h&&h.owner===pid; };
 // how many materials a side's markets sell it each turn: 3 for every market, and 3 more while it holds its home castle
 const matCap=pid=>usesMat(pid)?MAT_PER_MARKET*(marketsOf(pid)+(homeMarket(pid)?1:0)):0;
@@ -1324,7 +1324,7 @@ function buyMat(pid,n){
 }
 const spendMat=(pid,n)=>{ S.players[pid].mat=Math.max(0,matOf(pid)-n); };
 // pay for a building: markets in gold, the rest in materials
-const canPayB=(pid,k,n)=>inMat(k)?matOf(pid)>=n:S.players[pid].gold>=n;
+const canPayB=(pid,k,n)=>(k==='market'&&noMkt(pid))?false:inMat(k)?matOf(pid)>=n:S.players[pid].gold>=n;
 const payB=(pid,k,n)=>{ if(inMat(k)) spendMat(pid,n); else S.players[pid].gold-=n; };
 // materials a side could have now: what it holds plus what its markets can still sell it, keeping `keep` gold back
 const matReach=(pid,keep)=>matOf(pid)+Math.min(matLeft(pid),Math.max(0,Math.floor((S.players[pid].gold-(keep||0))/MAT_PRICE)));
@@ -1335,7 +1335,7 @@ const goldFor=(pid,mats)=>Math.max(0,mats-matOf(pid))*MAT_PRICE;
 // what materials pay for, for a faction ("barracks, barracks upgrades and walls")
 const listAnd=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:(a[0]||'');
 const matUses=fid=>listAnd(fid==='dinos'?['barracks','barracks upgrades','walls']:['forts','barracks','barracks upgrades','walls','trebuchets'].concat(fid==='mammals'?['Watering Holes']:[]));
-const canB=(pid,k,n,keep)=>inMat(k)?matReach(pid,keep)>=n:S.players[pid].gold-(keep||0)>=n;   // the computer: affordable, counting what it can buy
+const canB=(pid,k,n,keep)=>(k==='market'&&noMkt(pid))?false:inMat(k)?matReach(pid,keep)>=n:S.players[pid].gold-(keep||0)>=n;   // the computer: affordable, counting what it can buy
 const HARVEST_BASE=[null,5,5,8], HARVEST_PER=[.5,.5,1,2];   // Harvest: flat gold, and gold per hex you own, by level
 const FREE_CASTLE=[0,1,2,2], FREE_BARRACKS=[0,1,1,2];       // Recruit: free troops at each castle / barracks when the action starts
 const SECOND_PLAYER_GOLD=8;      // offsets the first-move advantage (computer vs computer with card upgrades: about 50/50)
@@ -1444,6 +1444,7 @@ function actionDescBase(a,pid,lvl){
   if(a==='recruit'){ const f=(S&&S.players&&S.players[pid])?S.players[pid].faction:DEFAULT_FACTION, b=BASIC[f], per=BASIC_PER[f]||1;
     return (lvl?`First, free ${unitPl(b)}: ${FREE_CASTLE[lvl]*per} at each castle and ${FREE_BARRACKS[lvl]*per} at each barracks. Then r`:'R')+`ecruit ${unitPl(b)} (${UNIT_STATS[b].cost} gold each) at your castles and barracks, or train other units at barracks${isDino(pid)?'':' and forts'}`; }
   if(a==='build'&&isRobo(pid)) return `Build markets (${costOf('market',lvl)} gold). Stack up to ${ROBO_MARKETS} on a hex for a resource hex, or, during Advancements, tap a market to turn it into a factory: a Barracks, then a Fortress (${matTxt(costOf('barracks',lvl))} each). Buy materials at your markets`;
+  if(a==='build'&&noMkt(pid)) return `Build as many as you can afford, paid in materials: ${isDino(pid)?'':`Forts (${matTxt(costOf('fort',lvl))}) and `}Barracks (${matTxt(costOf('barracks',lvl))}). Buy materials at your home castle`;
   if(a==='build') return `Build as many as you can afford: Markets (${costOf('market',lvl)} gold)${isDino(pid)?'':`, Forts (${matTxt(costOf('fort',lvl))})`} and Barracks (${matTxt(costOf('barracks',lvl))}). Buy materials at your markets`;
   if(a==='move'){
     const extra=[lvl>=1?'troops can climb onto mountains':'',lvl>=2?'you attack with advantage':''].filter(Boolean);
@@ -1970,7 +1971,7 @@ function mythTurnStart(p){
 }
 function mythSetup(p,i){
   p.gold=MYTH.startMagic+catchUp(i,MYTH.secondMagic,S.players.length); p.mlv=0; p.clv=0; p.mythFirst=true;   // no magic collected on the first turn (Ethan)
-  addUnits(S.tiles[HOMES[i]],'mage0',1,true); addUnits(S.tiles[HOMES[i]],'minion',4,true);
+  addUnits(S.tiles[HOMES[i]],'mage0',1,true); addUnits(S.tiles[HOMES[i]],'minotaur',2,true); addUnits(S.tiles[HOMES[i]],'minion',3,true);   // Ethan, 2026-12-21
 }
 // the special card: no actions, but every Mage makes 2 magic and every castle 5
 function mythChannel(pid){
@@ -2145,7 +2146,7 @@ function mythFactionInfo(fid){
   return `<div class="fs-head"><span class="fs-castle px-c-${fid}" aria-hidden="true"></span><div><h2 style="color:${f.ink}">${f.name}</h2><p>${f.tagline}. ${faceLine(fid)}</p></div></div>
     <h3>Magic, not gold</h3>
     <ul><li>The Mythical earn and spend only <b>magic</b> <span class="px px-magic" aria-hidden="true"></span>. Captured markets, forts and barracks do nothing for them, and they don't take bonus coins or plunder.</li>
-      <li><b>Start</b> with ${MYTH.startMagic} magic; the Floating Castle's magic starts on your second turn.</li>
+      <li><b>Start</b> with a Mage, 2 Minotaurs, 3 Minions and ${MYTH.startMagic} magic; the Floating Castle's magic starts on your second turn.</li>
       <li><b>Floating Castle</b> (home): ${MYTH.castleMagic[0]} magic and ${MYTH.minions[0]} Minions every turn. Three upgrades (${MYTH.castleUp.join(', ')} magic) raise that to ${MYTH.castleMagic.slice(1).join(', ')} magic and ${MYTH.minions.slice(1).join(', ')} Minions. Only flyers can attack it.</li>
       <li><b>Life Trees</b>: ${MYTH.treeMagic} magic a turn, or ${MYTH.treeRich} with ${MYTH.treeMinions}+ Minions on the hex.</li></ul>
     <h3>Mages</h3>
@@ -2161,11 +2162,92 @@ function mythFactionInfo(fid){
     <p>Channeling has no other actions: +${MYTH.chMage} magic for every Mage and +${MYTH.chCastle} for every castle. Mythical cards don't upgrade yet.</p>
     <h3>Your units</h3>${unitTable(fid)}
     <h3>How to win</h3>
-    ${winListHtml()}`;
+    ${winListHtml(fid)}`;
 }
 const isRobo=pid=>!!(S&&S.players&&S.players[pid]&&S.players[pid].faction==='robots');
 const isDino=pid=>!!(S&&S.players&&S.players[pid]&&S.players[pid].faction==='dinos');
 const isMamm=pid=>!!(S&&S.players&&S.players[pid]&&S.players[pid].faction==='mammals');
+// ---- Each faction's own start, way of earning and bonus win (Ethan, 2026-12-21) ----
+// The Dinosaurs and Mammals build no markets (captured ones pay them nothing); their home castle still sells them materials.
+// The Dinosaurs earn by the hunt: gold for every battle they win (attacking or defending) and every enemy unit they kill.
+// The Mammals earn by the land: gold for every hex they hold.
+const NO_MKT=['dinos','mammals'];
+const noMkt=pid=>!!(S&&S.players&&S.players[pid]&&NO_MKT.includes(S.players[pid].faction));
+const HUNT={win:5, kill:1};    // the Dinosaurs' hunt: gold for each battle won, and for each enemy unit killed in battle
+const LAND_GOLD=1;             // the Mammals: gold for every hex they hold (everyone else: 1 for every 2)
+const HOME_HATCH=2;            // the Dinosaurs' home castle hatches 2 Pachycephalosaurus every turn, from their second turn
+// bonus wins: alongside taking the home castle, holding the castles or wiping them out, reach your faction's goal and you win
+const GOAL={dinos:12, robots:5, mammals:60, mythical:8};
+const GOAL_TXT={dinos:`Win ${GOAL.dinos} battles`, robots:`Own ${GOAL.robots} fully upgraded factories`, mammals:`Hold ${GOAL.mammals}% of the land`, mythical:`Have ${GOAL.mythical} Dragons`};
+const GOAL_MORE={dinos:'attacking or defending', robots:'a factory with its barracks and fortress', mammals:'mountains and lakes don\'t count', mythical:'on the board at the same time'};
+const GOAL_WON={dinos:`won ${GOAL.dinos} battles`, robots:`built ${GOAL.robots} fully upgraded factories`, mammals:`hold ${GOAL.mammals}% of the land`, mythical:`raised ${GOAL.mythical} Dragons`};
+const lc1=x=>x.charAt(0).toLowerCase()+x.slice(1);
+const goalWin=pid=>GOAL_WON[S.players[pid].faction]||'reached their goal';
+const EARN_TXT={dinos:()=>`The hunt: +${HUNT.win} gold for every battle you win and +${HUNT.kill} for every enemy unit you kill, on top of your castles and land. No markets.`,
+  robots:()=>'Industry: your markets and factories bring in gold and sell you materials.',
+  mammals:()=>`The land: +${LAND_GOLD} gold for every hex you hold, on top of your castles. No markets.`,
+  mythical:()=>'Magic: from your Floating Castle and your Life Trees (more with 5 Minions on a tree).'};
+const START_TXT={dinos:()=>`A Megaraptor and 2 Pachycephalosaurus. Your home castle hatches ${HOME_HATCH} more Pachycephalosaurus every turn, from your second turn.`,
+  robots:()=>'A Drone and 2 Brawlers, and a factory (a market) on a hex beside your home castle.',
+  mammals:()=>'3 Gorillas and a Porcupine, and every hex around your home castle is already yours.',
+  mythical:()=>`A Mage, 2 Minotaurs, 3 Minions and ${MYTH.startMagic} magic.`};
+const landHexes=()=>S.tiles.filter(t=>t.terrain==='plain').length;
+const fullFactories=pid=>S.tiles.filter(t=>t.owner===pid&&!t.castle&&roboLv(t)===3).length;
+const dragonsOf=pid=>S.tiles.reduce((n,t)=>n+(t.owner===pid?((t.army&&t.army.dragon)|0):0),0);
+function goalOf(pid){
+  const p=S&&S.players[pid]; if(!p) return null; const f=p.faction, n=GOAL[f]; if(n==null) return null;
+  if(f==='dinos') return {have:p.bwon|0, need:n, unit:'battles won'};
+  if(f==='robots') return {have:fullFactories(pid), need:n, unit:'full factories'};
+  if(f==='mammals'){ const all=landHexes()||1, have=S.tiles.filter(t=>t.owner===pid&&t.terrain==='plain').length;
+    return {have, need:Math.ceil(all*n/100), pct:Math.floor(100*have/all), unit:'of the land'}; }
+  if(f==='mythical') return {have:dragonsOf(pid), need:n, unit:'Dragons'};
+  return null;
+}
+// the bonus-win counter: the top bar (or 'short' for the rivals' line)
+function goalHtml(pid,mode){ const g=goalOf(pid); if(!g) return '';
+  const f=S.players[pid].faction, have=g.pct!=null?g.pct+'%':g.have, need=g.pct!=null?GOAL.mammals+'%':g.need;
+  if(mode==='short') return `${have}/${need} ${g.unit}`;
+  if(mode==='old') return `<span class="st" title="Bonus win: ${GOAL_TXT[f]} (${GOAL_MORE[f]})"><span class="px px-crown" aria-hidden="true"></span><b>${have}</b> <small>of ${need} ${g.unit}</small></span>`;
+  return `<span class="tb-res tb-goal" title="Bonus win: ${GOAL_TXT[f]} (${GOAL_MORE[f]})"><span class="px px-crown" aria-hidden="true"></span><span><b>${have}<em> / ${need}</em></b><small>${g.unit}</small></span></span>`; }
+// after every move and at the end of every turn: has a side reached its goal? (the side whose turn it is first)
+function checkGoals(){
+  if(!S||S.over) return; const n=S.players.length;
+  for(let k=0;k<n;k++){ const q=S.players[(S.current+k)%n]; if(q.out) continue; const g=goalOf(q.id);
+    if(g&&g.have>=g.need){ addLog(`${q.id===0?'You':'The '+q.name} ${goalWin(q.id)}${q.id===0?' and win':' and win'}!`,q.id); endGame(q.id,'goal'); return; } }
+}
+// the hunt, after every battle: pid won it (or not) and killed these enemy units
+function hunt(pid,won,killed){
+  if(pid==null||pid<0||!S.players[pid]) return; const p=S.players[pid];
+  if(won) p.bwon=(p.bwon|0)+1;   // battles won, for every side (the Dinosaurs' bonus win)
+  if(!isDino(pid)) return;
+  const k=cnt(killed||{}), g=(won?HUNT.win:0)+k*HUNT.kill; if(g<=0) return;
+  p.gold+=g; p.hunted=(p.hunted|0)+g;
+  addLog(`${p.id===0?'Your':'The '+p.name+'\''} hunt pays ${g} gold (${[won?'a battle won':'',k?`${k} enem${k===1?'y':'ies'} killed`:''].filter(Boolean).join(', ')}).`,pid);
+}
+// the Dinosaurs' home castle hatches Pachycephalosaurus every turn (from their second turn)
+function homeHatch(p){ const h=S.tiles[S.homes[p.id]];
+  if(p.hatch&&h&&h.owner===p.id){ addUnits(h,'galli',HOME_HATCH,true); addLog(`${poss(p.id)} home castle hatches ${HOME_HATCH} Pachycephalosaurus.`,p.id); }
+  p.hatch=true; }
+// a coin or materials cache on a hex that's already yours (the Mammals start owning the hexes round their castle)
+// is taken when your units step onto it
+function ownLoot(B,p,res){ if(isMyth(p.id)) return;
+  if(B.crate){ B.crate=false; p.mat=matOf(p.id)+MAT_BONUS; res.crate=MAT_BONUS; addLog(`${p.name} take a materials cache: +${MAT_BONUS} materials.`,p.id); }
+  if(B.bounty){ B.bounty=false; p.gold+=COIN_GOLD; res.coin=COIN_GOLD; addLog(`${p.name} take a bonus coin: +${COIN_GOLD} gold.`,p.id); } }
+// each faction's own start (the Mythical: mythSetup)
+function facStart(p,i,m){
+  const h=S.tiles[HOMES[i]], add=(k,n)=>addUnits(h,k,n,true);
+  if(p.faction==='dinos'){ add('mega',1); add('galli',2); return; }
+  if(p.faction==='robots'){ add('drone',1); add('brawler',2);
+    // the factory: on a free hex beside the home castle, on the side away from the enemy
+    const foe=HOMES.filter((x,j)=>j!==i), far=t=>Math.min(...foe.map(x=>man(t.id,x)));
+    const f=nbrs(h.id).map(j=>S.tiles[j]).filter(t=>t.terrain==='plain'&&!t.castle&&t.owner<0&&!t.bounty&&!t.crate&&!(t.troops>0)).sort((a,b)=>far(b)-far(a))[0];
+    if(f){ f.owner=i; f.market=1; f.forest=false; f.fern=false; f.army={}; f.ready={}; syncT(f); }
+    return; }
+  if(p.faction==='mammals'){ add('ape',3); add('porc',1);
+    nbrs(h.id).forEach(j=>{ const t=S.tiles[j]; if(t.terrain==='plain'&&!t.castle&&t.owner<0&&!(t.troops>0)){ t.owner=i; t.army={}; t.ready={}; syncT(t); } });
+    return; }
+  addBasic(h,i,m.startTroops,true);
+}
 const namedUp=pid=>NAMED_UP[(S&&S.players&&S.players[pid])?S.players[pid].faction:DEFAULT_FACTION];
 const hasNamed=pid=>!!namedUp(pid);
 const effLvl=(pid,l)=>cardUps(pid)?0:(hasNamed(pid)&&l===1)?0:(l||0);   // the Dinosaurs' cards use their own upgrades (DCARD), not the usual effects   // the level the usual upgrade effects use: a named level 1 is its own ability
@@ -2869,14 +2951,14 @@ function newGame(fid,opts){
     const m=modsOf(i);
     p.gold=m.startGold+catchUp(i,SECOND_PLAYER_GOLD,np);
     if(p.ai) p.diff=(opts&&AI_PROF[opts.level])?opts.level:prefLevel;
-    if(p.faction==='mythical') mythSetup(p,i);   // 1 Mage, 4 Minions and 5 magic
-    else addBasic(S.tiles[HOMES[i]],i,m.startTroops,true);
+    if(p.faction==='mythical') mythSetup(p,i);   // 1 Mage, 2 Minotaurs, 3 Minions and 5 magic
+    else facStart(p,i,m);   // each faction's own start (Ethan, 2026-12-21)
   });
   ui={sel:null,battle:null,busy:false,flash:[],pick:null,notes:[],train:null};
   for(let i=1;i<np;i++){ const q=S.players[i], my=q.faction==='mythical', g=catchUp(i,my?MYTH.secondMagic:SECOND_PLAYER_GOLD,np);
     if(g) addLog(`${q.name} start with ${g} extra ${my?'magic':'gold'} to offset moving ${i===1?'second':'third'}.`); }
   if(np===3) addLog(`A new age begins. You lead the ${FACTIONS[facs[0]].name}; the ${FACTIONS[facs[1]].name} and the ${FACTIONS[facs[2]].name} oppose you. Take a side's home castle, or wipe them off the map, and they're out. The last side standing wins.`);
-  else addLog(`A new age begins. You lead the ${FACTIONS[facs[0]].name}; the ${FACTIONS[facs[1]].name} oppose you. Win by taking their home castle, holding ${winCastles()} castles, or wiping them off the map.`);
+  else addLog(`A new age begins. You lead the ${FACTIONS[facs[0]].name}; the ${FACTIONS[facs[1]].name} oppose you. Win by taking their home castle, holding ${winCastles()} castles, wiping them off the map, or your bonus win: ${lc1(GOAL_TXT[facs[0]])}.`);
   if(!(opts&&opts.online)&&S.players[1].ai) addLog(`The computer plays on ${AI_LEVEL_NAME[S.players[1].diff]||'Medium'}.`);
   if(opts&&opts.online) return;   // an online game: its first turn starts on the first player's device
   if(opts&&opts.quiet){ beginTurn(); return; }
@@ -2888,7 +2970,8 @@ function incomeOf(pid){
   if(isMyth(pid)) return mythIncome(pid);
   let tiles=0,castles=0,markets=0;
   S.tiles.forEach(t=>{if(t.owner===pid){tiles++;if(t.castle)castles++;markets+=t.market|0;}});
-  const land=Math.floor(tiles/2), m=modsOf(pid);
+  if(noMkt(pid)) markets=0;   // the Dinosaurs and Mammals have no markets: captured ones pay them nothing
+  const land=isMamm(pid)?tiles*LAND_GOLD:Math.floor(tiles/2), m=modsOf(pid);   // the Mammals live off the land: gold for every hex
   const nest=nestGold(pid);   // the Dinosaurs' Nesting
   const tusk=castles*TUSK_G[tuskLv(pid)];   // Tusks and Thorns' Harvest (Mammals): every round, more gold for each castle
   const nu=nuIncome(pid);   // Castle Tax, Tolls, Vaults (card 5 Advancements)
@@ -2946,6 +3029,7 @@ function beginTurn(){
   p.updNow=!!p.updNext; p.updNext=false; p.herd=false; p.tr=0;   // p.tr: materials bought from the markets this turn   // a Herd lasts until the herd's next turn   // a Robot Update from last turn: +1 attack and damage this turn
   if(p.updNow) addLog(`${p.name} are updated: +1 attack and +1 damage this turn.`,p.id);
   S.tiles.forEach(t=>{if(t.owner===p.id){t.ready=Object.assign({},t.army||{}); delete t.ready.alamo; if(t.frz>0){ t.ready={}; t.frz--; } syncT(t); if(t.braced===p.id) t.braced=-1;}});   // a frozen army (Freeze) can't move
+  if(isDino(p.id)) homeHatch(p);   // the home castle hatches Pachycephalosaurus (Ethan, 2026-12-21)
   if(isMyth(p.id)) mythTurnStart(p);   // dome upkeep, the Floating Castle's Minions, Mages rooted to new trees
   S.play=null; S.volley=null;
   if(mythFirst) addLog(`${p.name} begin with ${p.gold} magic; the Floating Castle's magic starts next turn.`,p.id); else
@@ -3080,13 +3164,13 @@ function showWinWarn(){
 // ---- your faction, at the start of the game (Ethan, 2026-11-24)
 const FAC_BRIEF={
   dinos:{best:['The biggest, toughest units: Triceratops, Stegosaurus and Megaraptors win straight-up fights','The Volcano at your home castle rains lava on enemy armies','Nesting grounds and Alamosaurus guards hold the land you take'],
-    lack:'No forts or trebuchets: you break castles with brute force.',
+    lack:'No forts, markets or trebuchets: you earn by hunting and break castles with brute force.',
     plan:'Build nesting grounds, grow a herd of big units, then smash through.'},
   robots:{best:['Economy: stack markets into resource hexes for more gold and materials','Factories: turn a market into a barracks, then a fortress, right where you need it','Lasers, Archers and Longbows hit hard from range, and trebuchets break walls'],
     lack:'Each hex is one building: a resource hex or a factory, never both.',
     plan:'Build markets early, make a few into factories near the front, then push with ranged units.'},
   mammals:{best:['Numbers and speed: cheap units that spread across the map fast','Rhinos charge, Porcupines prick every attacker with their quills','The Watering Hole and dens keep your army growing'],
-    lack:'Single units are weaker than the Dinosaurs\' giants.',
+    lack:'No markets, and single units are weaker than the Dinosaurs\' giants.',
     plan:'Claim land quickly, build dens, and overwhelm your enemy with a big army.'},
   mythical:{best:['Magic: Mages, Life Trees and magic domes','Minions become Minotaurs, Griffins and Dragons where a Mage stands','Flyers: only flying units can attack your Floating Castle'],
     lack:'No forts, markets, coins or trebuchets: everything runs on magic.',
@@ -3095,7 +3179,8 @@ const FAC_BRIEF={
 function showBriefing(){
   const f=S.players[0].faction, F=FACTIONS[f], b=FAC_BRIEF[f]; if(!b) return;
   openInfo(`You play the ${F.name}`,`<div class="brief"><img src="${ART['castle_'+f].uri}" alt=""><div><p class="bf-h">Best at</p><ul>${b.best.map(x=>`<li>${x}</li>`).join('')}</ul>
-    <p class="bf-h">Watch out</p><p>${b.lack}</p><p class="bf-h">How to play them</p><p>${b.plan}</p></div></div>`,[{label:'Let\'s go',primary:true}]);
+    <p class="bf-h">Watch out</p><p>${b.lack}</p><p class="bf-h">How to play them</p><p>${b.plan}</p>
+    <p class="bf-h">Your start</p><p>${START_TXT[f]()}</p><p class="bf-h">How you earn</p><p>${EARN_TXT[f]()}</p><p class="bf-h">Bonus win</p><p>${GOAL_TXT[f]} (${GOAL_MORE[f]}).</p></div></div>`,[{label:'Let\'s go',primary:true}]);
 }
 function startTurn(){
   beginTurn();
@@ -3138,6 +3223,7 @@ function knockOut(pid,by,why){
 // after every move: has someone reached 4 castles, or lost their hold, or lost all their land?
 function checkCastles(){
   if(S.over) return;
+  checkGoals(); if(S.over) return;   // a faction's bonus win (2026-12-21)
   const need=winCastles();
   if(S.players.length>2){   // 3 players: a side with no land left is out (and a castle win only on maps that have one)
     S.players.forEach(q=>{ if(!q.out&&!S.over&&!S.tiles.some(t=>t.owner===q.id)) knockOut(q.id,null,'wipe'); });
@@ -3171,6 +3257,7 @@ function mapEvents(){   // a hand-made map's own events (e.g. Control: a castle 
     S.announce={kind:'castle',id:t.id}; addLog(`Round ${S.turn}: a new castle rises at the centre of the map.`); });
 }
 function advanceTurn(){
+  checkGoals(); if(S.over) return;   // a bonus win reached during the turn (a factory, a Dragon...)
   const done=S.current;
   S.play=null; S.volley=null;
   // trebuchets being built count down at the end of their owner's turn
@@ -3679,7 +3766,7 @@ function executeMove(from,to,n,lvl,ar){
   takeUnits(A,sel);
   const res={from,to,n:cnt(sel),sent:sel,kind:'move',att:A.owner};
   if(B.owner===A.owner){ if(regrouping()&&A.owner===S.current&&S.play.fx&&S.play.fx.far>0&&!regroupTargets(from,REGROUP_REACH).includes(to)) S.play.fx.far--;   // Join Up used
-    addArmy(B,sel,regrouping()&&A.owner===S.current); return res; }   // a regroup leaves them ready to move again
+    addArmy(B,sel,regrouping()&&A.owner===S.current); ownLoot(B,p,res); return res; }   // a regroup leaves them ready to move again
   const prev=B.owner;
   res.defOwner=prev;
   if(ar&&(B.troops>0||homeGuards(B))){   // fought in the arena: what was left standing decides it
@@ -3700,6 +3787,7 @@ function executeMove(from,to,n,lvl,ar){
       if(back) addArmy(back,fled,false); res.defBack=back?back.id:null; }
     if(cnt(attEsc)) addArmy(A,attEsc,false);                            // attackers who fled go home
     const aLn=cnt(attLost), dLn=cnt(dead), how=` ${MAP_AT[res.map]}`;
+    hunt(p.id,won,dead); hunt(prev,!won&&!ar.stalemate,attLost);   // the Dinosaurs' hunt; battles won
     if(!won){
       res.won=false;
       if(cnt(attLeft)) addArmy(A,attLeft,false);                        // a stalled attack falls back
@@ -3716,6 +3804,7 @@ function executeMove(from,to,n,lvl,ar){
     Object.assign(res,b,{kind:'battle',defStart,wallStart:W,wallLost:wl,bonus:defBonus(B),advA:lvlA,advD:defAdv(B),aBonus:ao.aBonus,surprise:ao.surprise});
     loseUnits(B,realLosses(B,b.defLost));
     const aLn=cnt(b.attLost), dLn=cnt(b.defLost);
+    hunt(p.id,b.won,realLosses(B,b.defLost)); hunt(prev,!b.won,b.attLost);   // the Dinosaurs' hunt; battles won
     if(!b.won){
       res.won=false;
       if(cnt(b.attLeft)) addArmy(A,b.attLeft,false);      // survivors of a stalled attack fall back
@@ -3909,6 +3998,7 @@ function build(id,k){
   if(k==='wh'&&(!whOk(0)||t.wh)) return;   // Watering Hole: Mammals with the upgraded Build, one per hex
   if(t.castle&&k!=='market'&&k!=='wh') return;
   if(k==='fort'&&isDino(0)) return;   // the Dinosaurs build no forts
+  if(k==='market'&&noMkt(0)) return;   // the Dinosaurs and Mammals build no markets (2026-12-21)
   if(isRobo(0)&&(k!=='market'||!roboCanMarket(t))) return;   // Robots: barracks and fortresses are factory upgrades, made at the home castle
   payB(0,k,price); dinoBuilt(0,k,price); t[k]=(t[k]|0)+1; noteUnlock(0,k,t);
   addLog(`You build a ${BUILD_INFO[k].name}.`,0);
@@ -4049,7 +4139,7 @@ function aiBuildPlan(pid,opts){
     if(c) return {k:'wh',id:c.id};
   }
   const markets=own.reduce((n,t)=>n+(t.market|0),0);
-  if(markets<1+Math.floor(own.length/10)){
+  if(!noMkt(pid)&&markets<1+Math.floor(own.length/10)){
     const dEnemy=bfs(foeTiles(pid));
     const c=own.filter(t=>bCount(t)<bMax()).sort((a,b)=>fin(dEnemy[b.id])-fin(dEnemy[a.id]))[0];   // the safest hex with room; markets may stack there
     if(c) return {k:'market',id:c.id};
@@ -5030,7 +5120,7 @@ function placeBubbles(show){
     return;
   }
   const spots=[['barracks',150,1],['fort',90,0],['market',30,5]].filter(x=>!(x[0]==='fort'&&isDino(0)))   // the Dinosaurs build no forts
-    .filter(x=>!isRobo(0)||x[0]==='market');   // Robots: a market, and factory upgrades at the home castle
+    .filter(x=>!isRobo(0)||x[0]==='market').filter(x=>!(x[0]==='market'&&noMkt(0)));   // Robots: a market, and factory upgrades at the home castle; no markets for the Dinosaurs and Mammals
   if(!recruiting&&whOk(0)) spots.push(['wh',210,2]);   // Watering Hole (Mammals)
   for(const [kind,deg,vi] of spots){
     const pos=post(vi,deg);
@@ -5294,8 +5384,9 @@ function renderStats(){
     <span class="st inc" title="${myth?'Magic':'Coins'} you collect each turn"><b>+${incomeOf(0).total}</b> ${myth?'magic':'coins'} / turn</span>
     <span class="st" title="Your units on the board"><b>${units}</b> unit${units===1?'':'s'}</span>
     <span class="st have" title="${myth?'Magic':'Gold'} you have"><span class="px px-${cur1}" aria-hidden="true"></span><b>${me.gold}</b> ${myth?'magic':'coins'}</span>
-    ${usesMat(0)?`<button class="st" data-head="trade" title="Materials: tap to buy more at your markets" aria-label="Materials: ${matOf(0)}. Buy more at your markets">${MAT_IC}<b>${matOf(0)}</b> material${matOf(0)===1?'':'s'}</button>`:''}
-    <span class="st cas" title="${!winCastles()?'Castles held':homeCounts()?`Castles held: hold ${winCastles()} to win`:`Captured castles: hold ${winCastles()} to win`}"><span class="px px-c-neutral" aria-hidden="true"></span>${cas}${!winCastles()?'':` <small>of ${winCastles()}</small>`}</span>`;
+    ${usesMat(0)?`<button class="st" data-head="trade" title="Materials: tap to buy more at your ${noMkt(0)?'home castle':'markets'}" aria-label="Materials: ${matOf(0)}. Buy more at your ${noMkt(0)?'home castle':'markets'}">${MAT_IC}<b>${matOf(0)}</b> material${matOf(0)===1?'':'s'}</button>`:''}
+    <span class="st cas" title="${!winCastles()?'Castles held':homeCounts()?`Castles held: hold ${winCastles()} to win`:`Captured castles: hold ${winCastles()} to win`}"><span class="px px-c-neutral" aria-hidden="true"></span>${cas}${!winCastles()?'':` <small>of ${winCastles()}</small>`}</span>
+    ${goalHtml(0,'old')}`;
 }
 // the new look's top bar: who you are, the round, gold (or magic) with what it brings in, materials, castles
 function renderTopbar(){
@@ -5307,15 +5398,16 @@ function renderTopbar(){
   el.innerHTML=`<span class="tb-crest" aria-hidden="true"><span class="px px-c-${me.faction}"></span></span>
     <span class="tb-who"><b>${(FACTIONS[me.faction]||{}).name||me.name}</b><small>Round ${S.turn} · ${turn}</small></span><i class="tb-sep" aria-hidden="true"></i>
     <span class="tb-res" title="${myth?'Magic':'Gold'} you have, and what you collect each turn"><span class="px px-${myth?'magic':'coin'}" aria-hidden="true"></span><span><b class="g">${me.gold}</b><small>+${incomeOf(0).total} a turn<span class="vh"> ${myth?'magic':'gold'}</span></small></span></span>
-    ${usesMat(0)?`<button class="tb-res" data-head="trade" title="Materials: tap to buy more at your markets"><span class="px px-mat" aria-hidden="true"></span><span><b>${matOf(0)}</b><small>materials</small></span></button>`:''}
+    ${usesMat(0)?`<button class="tb-res" data-head="trade" title="Materials: tap to buy more at your ${noMkt(0)?'home castle':'markets'}"><span class="px px-mat" aria-hidden="true"></span><span><b>${matOf(0)}</b><small>materials</small></span></button>`:''}
     <span class="tb-res" title="${!W?'Castles held':homeCounts()?`Castles held: hold ${W} to win`:`Captured castles: hold ${W} to win`}"><span class="ic ic-castle" aria-hidden="true"></span><span><b>${cas}${W?`<em> / ${W}</em>`:''}</b><small>${W?'castles to win':`castle${cas===1?'':'s'}`}</small></span></span>
+    ${goalHtml(0)}
     <span class="tb-res tb-units" title="Your units on the board"><span><b>${units}</b><small>unit${units===1?'':'s'}</small></span></span>`;
 }
 // the rivals, top right in the new look: their castles and units, lit while it's their turn
 function rivalsHtml(){
   if(!S) return '';
   return S.players.filter(p=>p.id!==0).map(p=>{ const u=S.tiles.filter(t=>t.owner===p.id).reduce((n,t)=>n+t.troops,0), W=winCastles(), cs=W&&!homeCounts()?winCount(p.id):castleCount(p.id);
-    return `<span class="tb-rival${S.current===p.id&&!S.over?' now':''}${p.out?' out':''}" style="--pc:${p.color}"><i aria-hidden="true">${escH(p.name.charAt(0))}</i><span><b>${p.name}${S.current===p.id&&!S.over?' <em>playing</em>':''}</b><small>${p.out?'out':`${cs}${W?' / '+W+' castles':` castle${cs===1?'':'s'}`} · ${u} unit${u===1?'':'s'}`}</small></span></span>`; }).join('');
+    return `<span class="tb-rival${S.current===p.id&&!S.over?' now':''}${p.out?' out':''}" style="--pc:${p.color}"><i aria-hidden="true">${escH(p.name.charAt(0))}</i><span><b>${p.name}${S.current===p.id&&!S.over?' <em>playing</em>':''}</b><small>${p.out?'out':`${cs}${W?' / '+W+' castles':` castle${cs===1?'':'s'}`} · ${goalHtml(p.id,'short')} · ${u} unit${u===1?'':'s'}`}</small></span></span>`; }).join('');
 }
 // details of the tapped hex, floating in the board's corner
 function renderHexInfo(){
@@ -5533,12 +5625,12 @@ function stepBody0(){
         :bCount(sel)?`Choose what this market becomes: tap <b>Market</b> to add a second one and make it a <b>resource hex</b> (up to ${ROBO_MARKETS} markets), or give it a <b>barracks</b> here during Advancements to make it a defensive <b>factory</b>. Not both.`:`Tap <b>Market</b> to build a factory here. It starts as a market; your home castle can then add a barracks, then a fortress.`} Tap the hex again to zoom back out.</p>`;
     } else if(sel&&sel.owner===0&&sel.terrain==='plain'){
       const cap=bMax(), room=cap-bCount(sel);
-      h+=matRow()+`<p class="hint">${room>0?`Tap a building around the hex on the map to build it. ${room} of ${cap} spaces free.${sel.castle?' Castles take markets only.':''}`:`This hex is full (${cap} buildings). Tap another of your hexes.`} Tap the hex again to zoom back out.</p>`;
-    } else h+=matRow()+`<p class="hint">Tap one of your hexes on the map to build there. Markets cost gold; everything else costs materials, which your markets sell you.</p>`;
+      h+=matRow()+`<p class="hint">${room>0?`Tap a building around the hex on the map to build it. ${room} of ${cap} spaces free.${sel.castle?(isDino(0)?' Castles take no buildings.':isMamm(0)?' Castles take only a Watering Hole.':' Castles take markets only.'):''}`:`This hex is full (${cap} buildings). Tap another of your hexes.`} Tap the hex again to zoom back out.</p>`;
+    } else h+=matRow()+`<p class="hint">Tap one of your hexes on the map to build there. ${noMkt(0)?'Buildings cost materials, which your home castle sells you.':'Markets cost gold; everything else costs materials, which your markets sell you.'}</p>`;
     if(isMamm(0)&&S.play.rbk){ h+=sel&&sel.owner===0&&sel.barracks&&(sel.bk||0)<3?`<div class="btns" style="margin:.4em 0"><button class="primary" data-act="mfreebk">Den Raising: advance this barracks to level ${(sel.bk||0)+1} for free</button></div>`
       :`<p class="hint" style="margin:.4em 0">Den Raising: tap one of your barracks <span class="px px-barracks" aria-hidden="true"></span> to advance it a level for free.</p>`; }
     if(isRobo(0)) h+=`<ul class="bkey">${roboKeyHtml(lvl)}</ul>`; else
-    h+=`<ul class="bkey">${BUILD_KINDS.filter(k=>!(k==='fort'&&isDino(0))).concat(whOk(0)?['wh']:[]).map(k=>`<li>${BUILD_INFO[k].icon} <b>${BUILD_INFO[k].name}</b> ${priceTxt(k,costOf(k,lvl))}: ${buildDesc(k,0)}</li>`).join('')}</ul>`;
+    h+=`<ul class="bkey">${BUILD_KINDS.filter(k=>!(k==='fort'&&isDino(0))&&!(k==='market'&&noMkt(0))).concat(whOk(0)?['wh']:[]).map(k=>`<li>${BUILD_INFO[k].icon} <b>${BUILD_INFO[k].name}</b> ${priceTxt(k,costOf(k,lvl))}: ${buildDesc(k,0)}</li>`).join('')}</ul>`;
   } else if(a==='advance'){
     const lvl=curLvl(), wc=wallCost(lvl);
     if(isRobo(0)&&ui.roboUp){ const k=ui.roboUp, n=roboUpTargets(0,k).length;
@@ -5582,16 +5674,16 @@ function renderPanel(){
   if(S.over&&S.players.length>2){   // 3 players: the last side standing, or knocked out
     const w=S.winner!=null?S.players[S.winner]:null, by=me.outBy!=null?S.players[me.outBy]:null;
     P.innerHTML=`<div class="bigcard over">`+(S.over==='win'
-      ?`<p class="big">You rule the land <span class="px px-crown" aria-hidden="true"></span></p><p class="hint">${S.overWhy==='hold'?`You held ${winCastles()} castles and no rival took one back.`:`You're the last side standing.`} ${S.overWhy==='hold'?'':S.players.filter(q=>q.id!==0).map(q=>`The ${q.name} fell in round ${q.outRound||S.turn}${q.outBy===0?' to you':q.outBy!=null?' to the '+S.players[q.outBy].name:''}.`).join(' ')}</p>`
-      :`<p class="big">${me.out?'You are out':`The ${w?w.name:'enemy'} rule the land`}</p><p class="hint">${!me.out&&S.overWhy==='hold'?'':me.outWhy==='home'&&by?`The ${by.name} took your home castle`:me.outWhy==='wipe'?'You have no land left':'You were knocked out'} in round ${me.outRound||S.turn}.${w?(S.overWhy==='hold'?` The ${w.name} held ${winCastles()} castles.`:` The ${w.name} were the last side standing.`):''}</p>`)
+      ?`<p class="big">You rule the land <span class="px px-crown" aria-hidden="true"></span></p><p class="hint">${S.overWhy==='hold'?`You held ${winCastles()} castles and no rival took one back.`:S.overWhy==='goal'?`You ${goalWin(0)}.`:`You're the last side standing.`} ${S.overWhy==='hold'||S.overWhy==='goal'?'':S.players.filter(q=>q.id!==0).map(q=>`The ${q.name} fell in round ${q.outRound||S.turn}${q.outBy===0?' to you':q.outBy!=null?' to the '+S.players[q.outBy].name:''}.`).join(' ')}</p>`
+      :`<p class="big">${me.out?'You are out':`The ${w?w.name:'enemy'} rule the land`}</p><p class="hint">${!me.out&&(S.overWhy==='hold'||S.overWhy==='goal')?'':me.outWhy==='home'&&by?`The ${by.name} took your home castle`:me.outWhy==='wipe'?'You have no land left':'You were knocked out'} in round ${me.outRound||S.turn}.${w?(S.overWhy==='hold'?` The ${w.name} held ${winCastles()} castles.`:S.overWhy==='goal'?` The ${w.name} ${goalWin(w.id)}.`:` The ${w.name} were the last side standing.`):''}</p>`)
       +`<div class="bc-foot"><button class="primary" data-act="new">${NET?'Back to Play online':S.over==='win'?'Play again':'Try again'}</button></div></div>`;
     return;
   }
   if(S.over){
     const op=S.players[1].name, why=S.overWhy;
     P.innerHTML=`<div class="bigcard over">`+(S.over==='win'
-      ?`<p class="big">You rule the land <span class="px px-crown" aria-hidden="true"></span></p><p class="hint">${why==='home'?`You captured the ${op}' home castle.`:why==='wipe'?`The ${op} have no land left.`:`You held ${winCastles()} castles and the ${op} couldn't take one back.`} Round ${S.turn}.</p>`
-      :`<p class="big">The ${op} rule the land</p><p class="hint">${why==='home'?'They captured your home castle.':why==='wipe'?'You have no land left.':`They held ${winCastles()} castles and you couldn't take one back in time.`} Round ${S.turn}.</p>`)
+      ?`<p class="big">You rule the land <span class="px px-crown" aria-hidden="true"></span></p><p class="hint">${why==='goal'?`You ${goalWin(0)}.`:why==='home'?`You captured the ${op}' home castle.`:why==='wipe'?`The ${op} have no land left.`:`You held ${winCastles()} castles and the ${op} couldn't take one back.`} Round ${S.turn}.</p>`
+      :`<p class="big">The ${op} rule the land</p><p class="hint">${why==='goal'?`They ${goalWin(1)}.`:why==='home'?'They captured your home castle.':why==='wipe'?'You have no land left.':`They held ${winCastles()} castles and you couldn't take one back in time.`} Round ${S.turn}.</p>`)
       +`<div class="bc-foot"><button class="primary" data-act="new">${NET?'Back to Play online':S.over==='win'?'Play again':'Try again'}</button></div></div>`;
     return;
   }
@@ -5666,10 +5758,10 @@ function openTrade(){
   const src=[mk?`${mk} market${mk===1?'':'s'}`:'',hm?'your home castle':''].filter(Boolean).join(' and ');
   const m=$('#modal'); m.classList.remove('hidden');
   m.innerHTML=`<div class="sheet"><h3>${MAT_IC} Materials</h3>
-    <p>You have <b>${matTxt(matOf(0))}</b> and <b>${me.gold} gold</b>. Materials pay for ${matUses(S.players[0].faction)}. Units and markets cost gold.</p>
-    <p class="hint">Each market sells up to ${MAT_PER_MARKET} a turn, and your home castle counts as one, at ${MAT_PRICE} gold each.${src?` With ${src} you can buy <b>${matCap(0)}</b> a turn; <b>${left}</b> left this turn.`:' You have no markets and no home castle to buy from.'}</p>
+    <p>You have <b>${matTxt(matOf(0))}</b> and <b>${me.gold} gold</b>. Materials pay for ${matUses(S.players[0].faction)}. ${noMkt(0)?'Units':'Units and markets'} cost gold.</p>
+    <p class="hint">${noMkt(0)?`Your home castle sells up to ${MAT_PER_MARKET} a turn`:`Each market sells up to ${MAT_PER_MARKET} a turn, and your home castle counts as one`}, at ${MAT_PRICE} gold each.${src?` With ${src} you can buy <b>${matCap(0)}</b> a turn; <b>${left}</b> left this turn.`:' You have no markets and no home castle to buy from.'}</p>
     ${!mine?`<p class="hint">You can buy on your turn.</p>`:max>0?`<div class="trade-row"><button class="mvstep" data-ts="-1" aria-label="One fewer">−</button><input type="range" id="trn" min="1" max="${max}" value="${max}" aria-label="Materials to buy"><button class="mvstep" data-ts="1" aria-label="One more">+</button><output id="trv">${max}</output></div>`
-      :`<p class="hint">${left<=0?'Your markets have sold all they can this turn. More markets sell more.':`You need ${MAT_PRICE} gold for each material.`}</p>`}
+      :`<p class="hint">${left<=0?(noMkt(0)?'Your home castle has sold all it can this turn.':'Your markets have sold all they can this turn. More markets sell more.'):`You need ${MAT_PRICE} gold for each material.`}</p>`}
     <div class="btns"><button id="trc">${mine&&max>0?'Cancel':'OK'}</button>${mine&&max>0?`<button class="primary" id="trok">Buy</button>`:''}</div></div>`;
   const rng=$('#trn'), upd=()=>{ if(!rng) return; const v=+rng.value; $('#trv').textContent=v; $('#trok').textContent=`Buy ${v} for ${v*MAT_PRICE} gold`;
     m.querySelector('[data-ts="-1"]').disabled=v<=1; m.querySelector('[data-ts="1"]').disabled=v>=max; };
@@ -5699,10 +5791,11 @@ const WINS3_HTML=`<p>You start at the bottom-left castle; two rivals hold the ot
   <li><b>Be the last one left.</b> When only one side remains, it wins. There's no castle count to win by with 3 players.</li></ol>`;
 function showRules(){
   const m=modsOf(0), f=facOf(0);
-  openInfo('How to play',`${S.players.length>2?WINS3_HTML+(winCastles()?`<p><b>On this map you can also win by holding ${winCastles()} captured castles</b> (your home doesn't count): each rival then gets ${HOLD_TURNS} turns to take one back, or you win.</p>`:''):''}<p${S.players.length>2?' hidden':''}>You start at the bottom-left castle. <b>There are three ways to win:</b></p>
+  openInfo('How to play',`${S.players.length>2?WINS3_HTML+(winCastles()?`<p><b>On this map you can also win by holding ${winCastles()} captured castles</b> (your home doesn't count): each rival then gets ${HOLD_TURNS} turns to take one back, or you win.</p>`:''):''}<p${S.players.length>2?'':' hidden'}><b>Bonus win.</b> Each side can also win by reaching its own goal: the Dinosaurs win ${GOAL.dinos} battles, the Robots own ${GOAL.robots} fully upgraded factories, the Mammals hold ${GOAL.mammals}% of the land and the Mythical have ${GOAL.mythical} Dragons. Yours: <b>${lc1(GOAL_TXT[S.players[0].faction])}</b>.</p><p${S.players.length>2?' hidden':''}>You start at the bottom-left castle. <b>There are four ways to win:</b></p>
   <ol class="wins"${S.players.length>2?' hidden':''}><li><b>Take their home castle.</b> Capture the enemy's home castle and you win on the spot.</li>
   <li><b>Hold ${winCastles()} ${homeCounts()?'':'captured '}castles${homeCounts()?'':' (not counting your home)'}.</b> When a side holds ${winCastles()} ${homeCounts()?'':'captured '}castles, the other side gets ${HOLD_TURNS} turns to take one of them back. If they can't, the side with ${winCastles()} castles wins. After round ${NEW_CASTLE_ROUND} a new neutral castle appears.</li>
-  <li><b>Wipe them out.</b> If the enemy has no hexes left, you win.</li></ol>
+  <li><b>Wipe them out.</b> If the enemy has no hexes left, you win.</li>
+  <li><b>Your bonus win: ${lc1(GOAL_TXT[S.players[0].faction])}</b> (${GOAL_MORE[S.players[0].faction]}). Each side has its own: the Dinosaurs win ${GOAL.dinos} battles, the Robots own ${GOAL.robots} fully upgraded factories, the Mammals hold ${GOAL.mammals}% of the land and the Mythical have ${GOAL.mythical} Dragons. The counter is in the top bar.</li></ol>
   <p>You lead the <b>${f.emblem} ${f.name}</b>. ${f.tagline}.</p>
   <ul>
     <li><b>Cards.</b> Your faction has 5 cards. You hold 3, picked at random; the other 2 wait in reserve. Each turn you play one card and carry out its 3 actions in the order shown (you can skip any). Then that card goes into reserve and one of the 2 reserve cards, at random, takes its place.</li>
@@ -5714,11 +5807,11 @@ function showRules(){
     <li><b>Advancements.</b> ${isDino(0)?dinoSpecialsHtml()+'\n      ':''}${isDino(0)?'':`<span class="px px-treb" aria-hidden="true"></span> <b>Trebuchets</b> go on a hex with a fort (one per hex, ${matTxt(TREB_COST)}, finished at the end of your next turn) or on a castle (up to 2 per castle, ${matTxt(CASTLE_TREB[0])} for the first and ${CASTLE_TREB[1]} for the second, each taking ${CASTLE_TREB_TURNS} turns to finish). At the start of each of your turns it hits one enemy hex next to it (you pick if there are several): it rolls ${TREB_DICE} dice and every ${TREB_HIT} or higher does ${TREB_DMG} damage to the front of their line. It can't be damaged and doesn't defend its hex; if the enemy takes the hex they get the trebuchet, and one still being built is wrecked.`}
       <span class="px px-wall" aria-hidden="true"></span> <b>Walls</b> go on one side of your hex. Each point of strength (up to ${WALL_HP}) is ${WALL_PT} health. Melee attackers coming across that side must break it before reaching the units behind it; shooters and flyers go over it. Each trebuchet hit from that side knocks off a point first. It never attacks, and your own units pass it freely. Walls don't save an empty castle: any castle except a home castle is taken without a fight when no units are in it.
       <span class="px px-barracks" aria-hidden="true"></span> <b>Barracks upgrades</b>: a new barracks trains basic units and archers; ${isDino(0)?barracksLv(0).map((d,i)=>`level ${i+1} (${matTxt(BARRACKS_UP[i])}) ${d.charAt(0).toLowerCase()+d.slice(1)}`).join('; ')+'.':`level 1 (${matTxt(BARRACKS_UP[0])}) unlocks the ${UNITS[S.players[0].faction].barracks[2][2]}; level 2 (${matTxt(BARRACKS_UP[1])}) unlocks the ${UNITS[S.players[0].faction].barracks[3][2]}; level 3 (${matTxt(BARRACKS_UP[2])}) makes every unit bought on that hex cost 1 gold less.`}</li>
-    <li><b>Gold.</b> At the start of every turn you collect +${m.castleGold} per castle, +1 per 2 hexes you own, and +${m.marketGold} per <span class="px px-market" aria-hidden="true"></span> Market. Harvest adds more on top. Gold pays for ${isDino(0)?'units, markets, Alamosaurus guards and the volcano':'units and markets'}.</li>
-    <li${isMyth(0)?' hidden':''}><b>${MAT_IC} Materials.</b> ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(S.players[0].faction))} cost materials, not gold. Your markets sell them: each <span class="px px-market" aria-hidden="true"></span> Market sells up to ${MAT_PER_MARKET} a turn and your home castle counts as one, at ${MAT_PRICE} gold each, any time on your turn. Tap ${MAT_IC} at the top of the cards, or <b>Buy materials</b> during Build and Advancements. What you don't use keeps.</li>
+    <li><b>Gold.</b> At the start of every turn you collect +${m.castleGold} per castle${isMamm(0)?` and +${LAND_GOLD} per hex you own`:noMkt(0)?' and +1 per 2 hexes you own':`, +1 per 2 hexes you own, and +${m.marketGold} per <span class="px px-market" aria-hidden="true"></span> Market`}. ${isDino(0)?`The hunt pays too: +${HUNT.win} gold for every battle you win and +${HUNT.kill} for every enemy unit you kill in battle. `:''}Harvest adds more on top. Gold pays for ${isDino(0)?'units, Alamosaurus guards and the volcano':noMkt(0)?'units':'units and markets'}.</li>
+    <li${isMyth(0)?' hidden':''}><b>${MAT_IC} Materials.</b> ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(S.players[0].faction))} cost materials, not gold. ${noMkt(0)?`Your home castle sells them: up to ${MAT_PER_MARKET} a turn, at ${MAT_PRICE} gold each, any time on your turn.`:`Your markets sell them: each <span class="px px-market" aria-hidden="true"></span> Market sells up to ${MAT_PER_MARKET} a turn and your home castle counts as one, at ${MAT_PRICE} gold each, any time on your turn.`} Tap ${MAT_IC} at the top of the cards, or <b>Buy materials</b> during Build and Advancements. What you don't use keeps.</li>
     <li><b><span class="px px-fortify" aria-hidden="true"></span> Fortify</b> is a wild card. First you regroup: move your units any distance between your own hexes, as often as you like (no attacks or claiming), and they can still move again later in the turn. Then pick one of Build, Advancements and Recruit (two once Fortify is upgraded twice, all three at three upgrades). Each plays like the basic action.${hasNamed(0)?` Its first upgrade is the ${f.name}' ${namedUp(0).fortify.name}, which happens first.`:''}</li>
     <li><b>Bonus coins.</b> ${S.players.length>2?'Close to half':'A third'} of the open hexes start with a <span class="px px-coin" aria-hidden="true"></span> coin. The first side to take one of those hexes gets ${COIN_GOLD} gold, once; the coin is then gone, so retaking the hex later pays nothing. ${S.players.length>2?'Nine':'Six'} other hexes hold ${MAT_IC} materials instead: the first side to take one gets ${MAT_BONUS} materials (the Mythical, who don't use materials, get nothing).</li>
-    <li><b>Buildings.</b> ${isRobo(0)?roboSpecialsHtml()+' ':''}<span class="px px-market" aria-hidden="true"></span> Markets for income and materials, ${isDino(0)?'':'<span class="px px-fort" aria-hidden="true"></span> Forts for defense (and to hold a trebuchet), '}<span class="px px-barracks" aria-hidden="true"></span> Barracks to recruit closer to the front. A hex holds up to ${MAX_BUILDINGS} buildings in any mix, and the same kind stacks: 2 markets give +${2*m.marketGold} gold, 2 forts +${2*m.fortDefense} defense, and each barracks adds its own free troops from an upgraded Recruit. The barracks on a hex share one upgrade level. Castles take markets only. Your <b>home castle</b> always recruits your ${unitPl(basicOf(0))}, and learns from your buildings: once you've built a barracks or a fort anywhere, it can train that building's units too (barracks units up to the highest level any of your barracks has reached), and it keeps them even if those buildings are lost.</li>
+    <li><b>Buildings.</b> ${isRobo(0)?roboSpecialsHtml()+' ':''}${noMkt(0)?'':'<span class="px px-market" aria-hidden="true"></span> Markets for income and materials, '}${isDino(0)?'':'<span class="px px-fort" aria-hidden="true"></span> Forts for defense (and to hold a trebuchet), '}<span class="px px-barracks" aria-hidden="true"></span> Barracks to recruit closer to the front. A hex holds up to ${MAX_BUILDINGS} buildings in any mix, and the same kind stacks: 2 markets give +${2*m.marketGold} gold, 2 forts +${2*m.fortDefense} defense, and each barracks adds its own free troops from an upgraded Recruit. The barracks on a hex share one upgrade level. Castles take markets only. Your <b>home castle</b> always recruits your ${unitPl(basicOf(0))}, and learns from your buildings: once you've built a barracks or a fort anywhere, it can train that building's units too (barracks units up to the highest level any of your barracks has reached), and it keeps them even if those buildings are lost.</li>
     <li><b>Claiming land.</b> Walk onto a neutral hex and it turns your color. It stays yours, even with no troops on it, until the enemy walks in.</li>
     <li><b>Moving.</b> Troops move 1 hex into new land, onto a mountain, or into an attack. Through hexes you already hold (not mountains) they can travel up to 2 hexes in one move. A Move upgraded three times stretches that to 3 hexes through your land and 2 hexes anywhere else.</li>
     <li><b>Units.</b> Every unit has its Megaraptor Arena stats and price. Castles and barracks recruit your basic unit (+1, +5 or All); tap the Barracks or Fort button under one of those hexes during Recruit to train the rest. When you move, pick how many of each unit go, or send them all.${unitTable(S.players[0].faction)}</li>
@@ -5762,8 +5855,9 @@ function oppPicker3(fid,want){
 }
 // what the faction page says about who you face and how to win
 const faceLine=(fid)=>fsNP===3?(()=>{ const o=threeOpps(fid,fsOpps); return `You'll face the ${FACTIONS[o[0]].name} and the ${FACTIONS[o[1]].name}.`; })():`You'll face the ${FACTIONS[oppFor(fid,fsOpp)].name}.`;
-const winListHtml=()=>{ const need=winCastlesFor(fsNP,fsMap); return fsNP===3?`<ul><li><b>Take a rival's home castle</b> and they're out; their land turns neutral.</li><li><b>Wipe a rival off the map</b> and they're out too.</li>${need?`<li><b>Hold ${need} captured castles</b> (not counting your home) while each rival gets ${HOLD_TURNS} turns to take one back.</li>`:''}<li><b>Be the last side standing.</b></li></ul>`
-  :`<ul><li><b>Take their home castle</b> and win on the spot.</li><li><b>Hold ${need} ${fsMap&&(mapById(fsMap)||{}).castles!=null&&(mapById(fsMap)||{}).players===fsNP?'captured castles</b> (not counting your home)':'castles</b>'} for ${HOLD_TURNS} of their turns.</li><li><b>Wipe them off the map.</b></li></ul>`; };
+const goalLi=fid=>GOAL_TXT[fid]?`<li><b>Bonus win: ${lc1(GOAL_TXT[fid])}</b> (${GOAL_MORE[fid]}).</li>`:'';
+const winListHtml=fid=>{ fid=fid||fsPick; const need=winCastlesFor(fsNP,fsMap); return fsNP===3?`<ul><li><b>Take a rival's home castle</b> and they're out; their land turns neutral.</li><li><b>Wipe a rival off the map</b> and they're out too.</li>${need?`<li><b>Hold ${need} captured castles</b> (not counting your home) while each rival gets ${HOLD_TURNS} turns to take one back.</li>`:''}${goalLi(fid)}<li><b>Be the last side standing.</b></li></ul>`
+  :`<ul><li><b>Take their home castle</b> and win on the spot.</li><li><b>Hold ${need} ${fsMap&&(mapById(fsMap)||{}).castles!=null&&(mapById(fsMap)||{}).players===fsNP?'captured castles</b> (not counting your home)':'castles</b>'} for ${HOLD_TURNS} of their turns.</li><li><b>Wipe them off the map.</b></li>${goalLi(fid)}</ul>`; };
 // the opponent's faction: the one picked, if it's a different one, or else the first other faction
 const oppFor=(fid,want)=>(want&&want!==fid&&FACTIONS[want])?want:(FACTION_ORDER.find(f=>f!==fid)||fid);
 function oppPicker(fid,want,attr){
@@ -5780,14 +5874,18 @@ function factionInfo(fid){
     <ul>${f.cards.map(c=>`<li><b>${c.name}</b>: ${c.actions.map(a=>ACTIONS[a].icon+' '+actName(a,fid)).join(' → ')}</li>`).join('')}</ul>
     <p>Each turn you hold 3 of these and play one, carrying out its actions in order. Every 2nd time you play a card, you upgrade one of its actions.</p>
     <p>${{dinos:'The Dinosaurs lean on <b>Fortify</b> and <b>Harvest</b>.',robots:'The Robots lean on <b>Move</b> and <b>Advancements</b>.',mammals:'The Mammals lean on <b>Harvest</b> and <b>Recruit</b>.'}[fid]||''} <b>Fortify</b> is a wild card: regroup your army inside your land, then Build, Advancements or Recruit.</p>
+    <h3>Your start</h3>
+    <p>${START_TXT[fid]()}</p>
+    <h3>How you earn</h3>
+    <p>${EARN_TXT[fid]()}</p>
     <h3>Gold and materials</h3>
-    <p>Gold pays for units and markets${fid==='dinos'?', Alamosaurus guards and the volcano':''}. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>, which your markets sell you: up to ${MAT_PER_MARKET} a turn from each market and from your home castle, ${MAT_PRICE} gold each.</p>
+    <p>${NO_MKT.includes(fid)?`Gold pays for units${fid==='dinos'?', Alamosaurus guards and the volcano':''}. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>, which your home castle sells you: up to ${MAT_PER_MARKET} a turn, ${MAT_PRICE} gold each.`:`Gold pays for units and markets. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>, which your markets sell you: up to ${MAT_PER_MARKET} a turn from each market and from your home castle, ${MAT_PRICE} gold each.`}</p>
     <h3>Your units</h3>${unitTable(fid)}
     ${fid==='dinos'?`<h3>Volcano and guards</h3><p>${dinoSpecialsHtml()}</p>`:''}${fid==='robots'?`<h3>Factories</h3><p>${roboSpecialsHtml()}</p>`:''}${fid==='mammals'?`<h3>Watering Hole</h3><p>${BUILD_INFO.wh.desc}. It costs ${matTxt(WH_COST)} and can go up in any Build.</p>`:''}
     <h3>Card abilities</h3>
     ${CARD_UPS_ON&&DCARD[f.cards[0].id]?`<p>Every card has its own upgrades for each of its actions (every 2nd time you play a card, one of its actions goes up a level):</p><ul>${f.cards.map(c=>`<li><b>${c.name}</b>: ${c.actions.map(a=>`${ACTIONS[a].icon} ${DCARD[c.id][a].map(x=>x[0]).join(', ')}`).join(' · ')}</li>`).join('')}</ul>`:nu?`<p>The first upgrade of each action on a card is a ${f.name} ability:</p><ul>${['harvest','recruit','build','move','fortify','advance'].map(a=>`<li>${ACTIONS[a].icon} <b>${nu[a].name}</b> (${ACTIONS[a].name}): ${nu[a].next.replace(/^[^:]*:\s*/,'')}</li>`).join('')}</ul>`:'<p>Coming soon.</p>'}
     <h3>How to win</h3>
-    ${winListHtml()}`;
+    ${winListHtml(fid)}`;
 }
 function levelPicker(sel){
   return `<div class="opick lvpick" role="group" aria-label="Computer difficulty"><span class="cp-l">Computer</span>${AI_LEVELS.map(v=>`<button class="op-b lv-b" data-lvl="${v}" aria-pressed="${v===sel}" title="${AI_LEVEL_NOTE[v]}">${AI_LEVEL_NAME[v]}</button>`).join('')}<span class="lv-n">${AI_LEVEL_NOTE[sel]||''}</span></div>`;
