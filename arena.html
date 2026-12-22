@@ -625,7 +625,7 @@ html.emb.short #status{display:none}
         <tr><td>Palaeoloxodon</td><td>50 gold</td><td>100</td><td>18 to up to 5 ground units at once (stomp, then a tusk swing that shoves them back; heavy units half as far). War Trumpet at 2s: Mammals +2 damage</td><td>1.0s (Mammals 0.2s faster after War Trumpet)</td><td>110% (Mammals +15% after War Trumpet)</td><td>Its tusks</td><td>No</td></tr>
         <tr class="grp"><th colspan="8">Mythical</th></tr>
         <tr><td>Minion</td><td>1 gold</td><td>5</td><td>0.5</td><td>2.0s</td><td>60%</td><td>Melee</td><td>No</td></tr>
-        <tr><td>Mage (at most 2 per army)</td><td>15 gold</td><td>15</td><td>Chain lightning: 5 to 7 (by Mage level) to up to 20 enemies at once. Every 2s, a chance to turn a Minion into a Minotaur: 20% at level 0, 30%, 40%, 50% at level 3</td><td>3s</td><td>50%</td><td>By Mage level: a quarter of the field (5 damage), half (6), three quarters (7), the whole field (7). The bolt jumps to the next enemy within about a tenth of the field</td><td>Yes, never misses</td></tr>
+        <tr><td>Mage (at most 2 per army)</td><td>15 gold</td><td>15</td><td>Chain lightning: 2 to 5 damage (by Mage level) to up to 10, 15 or 20 enemies at once (10 at level 0, 15 at level 1, 20 at levels 2 and 3). Every 2s, a chance to turn a Minion into a Minotaur: 20% at level 0, 30%, 40%, 50% at level 3</td><td>3s</td><td>50%</td><td>By Mage level: a quarter of the field (2 damage), half (3), three quarters (4), the whole field (5). The bolt jumps to the next enemy within about a tenth of the field</td><td>Yes, never misses</td></tr>
         <tr><td>Minotaur</td><td>25 gold</td><td>35</td><td>15 to up to 5 ground units at once. Charge: its first hit kills (big special units: stunned 4s instead)</td><td>1.0s</td><td>115% (184% while charging)</td><td>Melee (hammer)</td><td>No</td></tr>
         <tr><td>Griffin</td><td>40 gold</td><td>45</td><td>25. Landing: 2 to each enemy nearby, knocked back. Screech: enemy shooters miss their next 2 shots, enemy charges stop</td><td>1.0s</td><td>130% flying, 100% on the ground</td><td>Melee, flying</td><td>Yes</td></tr>
         <tr><td>Dragon</td><td>85 gold</td><td>150</td><td>Bite 30. Fire breath: 15 to up to 15 enemies at once. Fire run: 5 a second to anyone in its fire streak, for as long as it burns and 5 seconds after</td><td>Bite 1.0s, fire breath 8s</td><td>120% flying, 90% on the ground</td><td>Melee, flying; fire breath reaches about a sixth of the field</td><td>Yes</td></tr>
@@ -740,7 +740,7 @@ const ORDER=['galli','dilo','ptero','mega','bow','quetz','alamo','robot','rarch'
 // a fresh army for each faction, picked when a side switches faction
 // Crown & Coin's Mages by level (the board sends these): reach in field units and damage. Not in the army controls.
 // and each level's chance, every 2 s, to turn a Minion into a Minotaur: 20%, 30%, 40%, 50%
-[['mage0',30,2,.2],['mage1',45,3,.3],['mage2',60,4,.4],['mage3',90,5,.5]].forEach(([k,r,d,c])=>{ TYPES[k]={...TYPES.mage,label:'Mage',range:r,dmg:d,morph:{...TYPES.mage.morph,chance:c},hidden:true,maxN:3}; ORDER.push(k); });
+[['mage0',30,2,.2,10],['mage1',45,3,.3,15],['mage2',60,4,.4,20],['mage3',90,5,.5,20]].forEach(([k,r,d,c,n])=>{ TYPES[k]={...TYPES.mage,label:'Mage',range:r,dmg:d,morph:{...TYPES.mage.morph,chance:c},lightning:{...TYPES.mage.lightning,n},hidden:true,maxN:3}; ORDER.push(k); });   // n: enemies one bolt can hit, by level (Ethan, 2026-12-21: 10, 15, 20)
 const FACTIONS=['Dinosaurs','Robots','Mammals','Mythical'];
 const DEFAULT_ARMY={Dinosaurs:{galli:15,dilo:6,ptero:5,mega:5,bow:2,quetz:1},Robots:{robot:4,rarch:28,rdrone:8,rknight:6,rlong:4,rtank:1},Mammals:{ape:14,porc:6,bat:10,rhino:3,gbat:2,eleph:1},Mythical:{minion:25,mage:2,minotaur:3,griffin:1,dragon:1}};
 const armyFor=fac=>{ const c={}; ORDER.forEach(k=>c[k]=0); return Object.assign(c,DEFAULT_ARMY[fac]); };
@@ -748,7 +748,7 @@ const COUNTS=[armyFor('Dinosaurs'),armyFor('Robots')];
 // each side fields one faction only
 let TEAM_FACTION=['Dinosaurs','Robots'];
 // Mage level per side (Mythical only): picked above the army, like the Crown & Coin upgrade
-const MLV=[2,2], MLV_NOTE=['Lightning: a quarter of the field, 5 damage · Minotaurs 20%','Half the field, 6 damage · Minotaurs 30%','Three quarters, 7 damage · Minotaurs 40%','Whole field, 7 damage · Minotaurs 50%'];
+const MLV=[2,2], MLV_NOTE=['Lightning: a quarter of the field, 2 damage, up to 10 enemies · Minotaurs 20%','Half the field, 3 damage, up to 15 enemies · Minotaurs 30%','Three quarters, 4 damage, up to 20 enemies · Minotaurs 40%','Whole field, 5 damage, up to 20 enemies · Minotaurs 50%'];
 const mlvOn=t=>!EMB&&TEAM_FACTION[t]==='Mythical';
 const capFor=(t,k)=>capOf(k);   // the level only changes the Mages' lightning and Minotaur making
 const lockNote=(t,k)=>'';   // each side picks its faction above its army

@@ -15,3 +15,4 @@ Changes and results on 2026-12-21 (Ethan's numbers):
   round9_gbat35/   + Desmodus 35 health: Mammals 52% (vs Dinos 49, Robots 45, Mythical 62)
   round10/         full round with all of the above (480 battles)
   diag_robots_mythical/  ME=Robots FOES=Mythical diag2.js: Robots win 15%; the 2 Mages kill ~17 Archers and ~7 Drones a battle and lose 8% of their health
+  mage_chain/      Mage lightning 10/15/20/20 enemies by level 0-3 (balance_mlv.js, MLV=level, Mythical pairs 2,4,5): Mythical overall old->new L0 4->4%, L1 35->30%, L2 64% (unchanged, still 20)
