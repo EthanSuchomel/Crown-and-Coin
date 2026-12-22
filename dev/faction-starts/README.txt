@@ -57,3 +57,11 @@ patch_round3.py (Ethan, 2026-12-21 night), after patch_maxpower.py:
   v4_round3_medium (600 games): Dinos 58%  Robots 45%  Mammals 39%  Mythical 34%; first seat won 321 to 210
   test_r3_nofort (480, all but the fortress change): Dinos 58  Mammals 44  Mythical 41  Robots 32
   test_r3_oldmat (480, all but the materials change): Dinos 60  Robots 45  Mammals 44  Mythical 29; first seat 221 to 205
+
+Materials spent (mat_stats.js on a test copy that records spendMat; 360 Medium games, after round 3), per game:
+  Robots 70 (3.2 a round): factory upgrades 40%, barracks upgrades 32%, trebuchets 28%; bought 23, Harvest 29, 8 left
+  Mammals 67 (3.0 a round): barracks, forts and Watering Holes 44%, trebuchets 33%, barracks upgrades 24%; bought 12, Harvest 32, 3 left
+  Dinosaurs 55 (2.4 a round): barracks upgrades 61%, nesting grounds 38%; bought 18, Harvest 28, 20 left
+patch_second12.py (Ethan, 2026-12-21): second player 12 gold (was 8), the Mythical 5 magic (was 3); 3 players unchanged.
+  First seat's share of decided games: 8 gold 60%, 12 gold 50%, 16 gold 50%, 20 gold 52% (seat.py; test_second_gold_*).
+  At 12 (480 games): Dinos 50%  Robots 46%  Mammals 43%  Mythical 37%

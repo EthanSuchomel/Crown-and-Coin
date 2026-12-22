@@ -1343,9 +1343,9 @@ const matUses=fid=>listAnd(fid==='dinos'?['barracks','barracks upgrades','walls'
 const canB=(pid,k,n,keep)=>(k==='market'&&noMkt(pid))?false:inMat(k)?matReach(pid,keep)>=n:S.players[pid].gold-(keep||0)>=n;   // the computer: affordable, counting what it can buy
 const HARVEST_BASE=[null,5,5,8], HARVEST_PER=[.5,.5,1,2];   // Harvest: flat gold, and gold per hex you own, by level
 const FREE_CASTLE=[0,1,2,2], FREE_BARRACKS=[0,1,1,2];       // Recruit: free troops at each castle / barracks when the action starts
-const SECOND_PLAYER_GOLD=8;      // offsets the first-move advantage (computer vs computer with card upgrades: about 50/50)
+const SECOND_PLAYER_GOLD=12;     // offsets the first-move advantage (Ethan, 2026-12-21: 12, was 8; computer vs computer about 50/50 again)
 // extra gold (or magic) for a seat that moves later: 2 players, the 2nd seat gets it all; 3 players, 3/4 of it per seat behind (6, 12)
-const catchUp=(i,base,np)=>np>2?Math.round(base*.75*i):(i===1?base:0);
+const catchUp=(i,base,np)=>np>2?Math.round((base===SECOND_PLAYER_GOLD?8:base===MYTH.secondMagic?3:base)*.75*i):(i===1?base:0);   // 3 players keep 6/12 gold (2/5 magic)
 const CASTLE_PLUNDER=5;
 const COIN_SHARE=1/3, COIN_GOLD=8, MAT_BONUS=4;   // MAT_BONUS: materials in a material hex (worth a coin at 2 gold each)
 const HOME_DEFENSE=4;   // a home castle's defense (other castles use castleDefense)
@@ -1926,7 +1926,7 @@ const foeCount=t=>`${t.troops} unit${t.troops===1?'':'s'}`;
 // units, plant Life Trees and raise magic domes. Mages and Minions are made at castles. Captured enemy buildings do nothing
 // for them. Unit prices and the Mage's base price are placeholders until Ethan sets them.
 const MYTH={startMagic:5, castleMagic:[1,3,6,10], castleUp:[10,15,20], minions:[1,3,5,8], mageUp:[7,9,12], mageBase:4,
-  treeMagic:3, treeRich:5, treeMinions:5, treeTurns:2, domeCost:1, domeUpkeep:1, chMage:2, chCastle:5, minionPack:2, secondMagic:3, guards:1};
+  treeMagic:3, treeRich:5, treeMinions:5, treeTurns:2, domeCost:1, domeUpkeep:1, chMage:2, chCastle:5, minionPack:2, secondMagic:5, guards:1};
 const MAGIC_VAL=3;                                  // the computer's rough worth of 1 magic, in gold
 const MAGES=['mage0','mage1','mage2','mage3'];      // a Mage keeps the level it was made at
 const isMage=k=>MAGES.includes(k);
