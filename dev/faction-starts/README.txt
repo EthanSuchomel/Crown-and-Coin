@@ -33,3 +33,17 @@ patch_starts2.py (Ethan, 2026-12-21 evening), applied after patch_starts.py:
   check.js: 31 checks pass.
   v2_medium (600 games)   Dinos 65%  Mammals 50%  Mythical 45%  Robots 20%   (17% end by a bonus win)
   v2_hard (240 games)     Dinos 65%  Mammals 60%  Mythical 28%  Robots 22%
+
+patch_maxpower.py (Ethan, 2026-12-21 night), applied after patch_starts2.py, on index.html and arena.html (then
+dev/arena-preload/embed.py re-embeds the arena):
+  The Robots' Max Power: unlock once at the home castle for 20 gold (MP_UNLOCK) in a Build, Advancements or Fortify;
+  then in a Fortify, 10 gold (MP_COST) gives one army +5 health (MP_HP) and +2 damage (MP_DMG) per unit until its next
+  battle (attack or defence). That battle spends it and the army rests (t.rest: can't move) on its next turn. One army
+  at a time; p.mp={hex,n}: n units carry it (a split leaves it with the units that stay; the whole army moving takes it;
+  units joining share the bonus out). Board battles: +2 to aPlus/dPlus and per-unit-type health divisors (hpDiv);
+  the arena: mods.plus and the new mods.hpAdd (arena MOD_ADD). Bolt and gold edge on the army's count on the map.
+  The computer unlocks it from round 3 with 30 gold and powers the army whose attack it helps most.
+  check_mp.js: 19 checks pass. mp_use.js: in 60 Medium games the computer unlocked it in about 50 (round 7-8 on
+  average) and used it ~35 times, but only ~10 powered battles happened (the computer attacks little).
+  On the board, 20 Brawlers + 10 Robot Archers vs 12 Gorillas + 4 Porcupines: 3% without it, 100% with it.
+  v3_maxpower_medium (600 games): Dinos 62%  Mammals 53%  Mythical 38%  Robots 25%

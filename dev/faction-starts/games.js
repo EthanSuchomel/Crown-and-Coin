@@ -22,7 +22,7 @@ const {chromium}=require('playwright'); const path=require('path'); const fs=req
           outp.push({a,o,win:S.over?(S.winner!=null?S.players[S.winner].faction:null):null,why:S.over?S.overWhy:'limit',turn:S.turn,
             goals:gl,hunted:S.players.map(p=>p.hunted|0),bwon:S.players.map(p=>p.bwon|0),
             hexes:S.players.map(p=>S.tiles.filter(t=>t.owner===p.id).length),castles:S.players.map(p=>castleCount(p.id)),
-            units:S.players.map(p=>S.tiles.reduce((n,t)=>n+(t.owner===p.id?t.troops:0),0)),inc:S.players.map(p=>incomeOf(p.id).total)});
+            units:S.players.map(p=>S.tiles.reduce((n,t)=>n+(t.owner===p.id?t.troops:0),0)),inc:S.players.map(p=>incomeOf(p.id).total),mp:S.players.map(p=>p.mpOn?1:0),mpUses:(S.log||[]).filter(x=>/an army of \d+ Max Power/.test(typeof x==='string'?x:(x.t||x.text||x.msg||''))).length});
         }catch(e){ outp.push({a,o,err:e.message+' '+(e.stack||'').split('\n').slice(1,3).join(' | ')}); }
       }
       return outp; },[pr,+games,level,huntJ||'-',+(roundsArg||40)]);
