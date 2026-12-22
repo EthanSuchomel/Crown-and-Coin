@@ -1314,7 +1314,12 @@ const matOf=pid=>(S&&S.players&&S.players[pid]&&S.players[pid].mat)|0;
 const marketsOf=pid=>noMkt(pid)?0:S.tiles.reduce((n,t)=>n+(t.owner===pid?(t.market|0):0),0);   // the Dinosaurs and Mammals: only the home castle sells materials
 const homeMarket=pid=>{ const h=S.tiles[S.homes[pid]]; return !!h&&h.owner===pid; };
 // how many materials a side's markets sell it each turn: 3 for every market, and 3 more while it holds its home castle
-const matCap=pid=>usesMat(pid)?MAT_PER_MARKET*(marketsOf(pid)+(homeMarket(pid)?1:0)):0;
+// (Ethan, 2026-12-21) no more buying every turn: Harvest brings 1 material for every 4 gold it brings, and during a
+// Fortify you can buy them, 2 gold each, as many as your gold covers
+const HARV_MAT=4;
+const matShop=pid=>!!(S&&S.play&&S.current===pid&&fxOn());
+const matCap=pid=>usesMat(pid)&&matShop(pid)?9999:0;
+const MAT_HOW='Materials come from Harvest (1 for every 4 gold it brings) and can be bought in a Fortify, 2 gold each';
 const matLeft=pid=>Math.max(0,matCap(pid)-((S.players[pid].tr)|0));
 function buyMat(pid,n){
   const p=S.players[pid]; n=Math.min(n|0,matLeft(pid),Math.floor(p.gold/MAT_PRICE)); if(n<1) return 0;
@@ -1357,7 +1362,7 @@ const rivalsName=pid=>{ const r=S.players.filter(q=>q.id!==pid&&!q.out); return 
 const NEW_CASTLE_ROUND=18;              // after this many rounds a new neutral castle appears   // a third of the open hexes hold a one-time 10 gold for whoever takes them first
 const HAND_SIZE=3;               // cards in hand; the rest of the faction's 5 wait in reserve
 const BUILD_INFO={
-  market:{icon:'<span class="px px-market" aria-hidden="true"></span>',name:'Market',desc:'+2 gold every turn, and sells you up to 3 materials a turn'},
+  market:{icon:'<span class="px px-market" aria-hidden="true"></span>',name:'Market',desc:'+2 gold every turn'},
   fort:{icon:'<span class="px px-fort" aria-hidden="true"></span>',name:'Fort',desc:'+1 on the defenders\' best die, per fort'},
   barracks:{icon:'<span class="px px-barracks" aria-hidden="true"></span>',name:'Barracks',desc:'Lets you recruit troops on this hex'},
   wh:{icon:'<span class="px px-wh" aria-hidden="true"></span>',name:'Watering Hole',desc:`Mammals only, one per hex (castles too): Rhinos, Desmodus and Palaeoloxodons recruited here cost ${WH_OFF} gold less`},
@@ -1443,9 +1448,9 @@ function actionDescBase(a,pid,lvl){
   }
   if(a==='recruit'){ const f=(S&&S.players&&S.players[pid])?S.players[pid].faction:DEFAULT_FACTION, b=BASIC[f], per=BASIC_PER[f]||1;
     return (lvl?`First, free ${unitPl(b)}: ${FREE_CASTLE[lvl]*per} at each castle and ${FREE_BARRACKS[lvl]*per} at each barracks. Then r`:'R')+`ecruit ${unitPl(b)} (${UNIT_STATS[b].cost} gold each) at your castles and barracks, or train other units at barracks${isDino(pid)?'':' and forts'}`; }
-  if(a==='build'&&isRobo(pid)) return `Build markets (${costOf('market',lvl)} gold). Stack up to ${ROBO_MARKETS} on a hex for a resource hex, or, during Advancements, tap a market to turn it into a factory: a Barracks, then a Fortress (${matTxt(costOf('barracks',lvl))} each). Buy materials at your markets`;
-  if(a==='build'&&noMkt(pid)) return `Build as many as you can afford, paid in materials: ${isDino(pid)?'':`Forts (${matTxt(costOf('fort',lvl))}) and `}Barracks (${matTxt(costOf('barracks',lvl))}). Buy materials at your home castle`;
-  if(a==='build') return `Build as many as you can afford: Markets (${costOf('market',lvl)} gold)${isDino(pid)?'':`, Forts (${matTxt(costOf('fort',lvl))})`} and Barracks (${matTxt(costOf('barracks',lvl))}). Buy materials at your markets`;
+  if(a==='build'&&isRobo(pid)) return `Build markets (${costOf('market',lvl)} gold). Stack up to ${ROBO_MARKETS} on a hex for a resource hex, or, during Advancements, tap a market to turn it into a factory: a Barracks, then a Fortress (${matTxt(costOf('barracks',lvl))} each). ${MAT_HOW}`;
+  if(a==='build'&&noMkt(pid)) return `Build as many as you can afford, paid in materials: ${isDino(pid)?'':`Forts (${matTxt(costOf('fort',lvl))}) and `}Barracks (${matTxt(costOf('barracks',lvl))}). ${MAT_HOW}`;
+  if(a==='build') return `Build as many as you can afford: Markets (${costOf('market',lvl)} gold)${isDino(pid)?'':`, Forts (${matTxt(costOf('fort',lvl))})`} and Barracks (${matTxt(costOf('barracks',lvl))}). ${MAT_HOW}`;
   if(a==='move'){
     const extra=[lvl>=1?'troops can climb onto mountains':'',lvl>=2?'you attack with advantage':''].filter(Boolean);
     return `Make up to ${m.movesPerAction} moves. A move sends troops ${lvl>=3?'up to 2 hexes':'to a neighboring hex'} to claim or attack, or up to ${lvl>=3?3:2} hexes through your own land (not mountains)`+(extra.length?`. With this card ${extra.join(' and ')}`:'');
@@ -1545,7 +1550,7 @@ const cardOf=(pid,cid)=>facOf(pid).cards.find(c=>c.id===cid);
 const TC=()=>modsOf(0).troopCost;
 function buildDesc(k,pid){
   const m=modsOf(pid);
-  return k==='market'?`+${m.marketGold} gold every turn, and sells you up to ${MAT_PER_MARKET} materials a turn (${MAT_PRICE} gold each)`:k==='fort'?`+${m.fortDefense} on the defenders' luck die, for each fort here`:BUILD_INFO[k].desc;
+  return k==='market'?`+${m.marketGold} gold every turn`:k==='fort'?`+${m.fortDefense} on the defenders' luck die, for each fort here`:BUILD_INFO[k].desc;
 }
 
 // ---------- Card upgrades ----------
@@ -2007,6 +2012,12 @@ function mythUpCastle(pid){ const p=S.players[pid], l=clvOf(pid);
 // moves: only flyers can attack the Floating Castle; Mages and Minions also reach 2 hexes away into new land or an attack
 // The Robots' card moves (2026-11-11): extra hexes a move can reach, each for the units that can make it
 const isFlyer=k=>!!(UNIT_STATS[k]&&UNIT_STATS[k].air);
+// the Mythical's Dragons (Ethan, 2026-12-21): a move (or a regroup) can take them to any hex you hold, however far, and
+// they can always go onto a mountain next to them (no Climb needed)
+function dragonTargets(from){ const t=S.tiles[from], pid=t.owner; if(!(pid>=0)||!isMyth(pid)||!(((t.ready||{}).dragon|0)>0)) return [];
+  const out=new Set(S.tiles.filter(x=>x.owner===pid&&x.id!==from).map(x=>x.id));
+  if(!regrouping()) for(const a of nbrs(from)) if(S.tiles[a].terrain==='mountain') out.add(a);
+  return [...out]; }
 function roboMoveExtra(from,lvl){
   const t=S.tiles[from], pid=t.owner, out=[]; if(!(pid>=0)||!isRobo(pid)||!S.play||S.current!==pid||regrouping()) return out;
   const add=(set,f,why)=>{ if(set.size) out.push({set,f,why}); };
@@ -2028,15 +2039,17 @@ function roboMoveFilter(from,to,lvl){
 function moveFilter(from,to,lvl){
   const A=S.tiles[from], B=S.tiles[to], pid=A.owner;
   if(pid>=0&&isRobo(pid)){ const rf=roboMoveFilter(from,to,lvl); if(rf) return rf; }
+  if(pid>=0&&isMyth(pid)&&dragonTargets(from).includes(to)&&!moveTargetsCore(from,lvl||0,true).includes(to)) return k=>k==='dragon';   // only Dragons fly that far, or onto a mountain
   const air=B.owner>=0&&B.owner!==pid&&isFloating(B), far=isMyth(pid)&&!regrouping()&&!moveTargetsCore(from,lvl||0,false).includes(to);
   if(air&&far) return ()=>false;
   const noMage=isMyth(pid)&&man(from,to)>1;   // Mages go 1 hex a move
   if(air) return noMage?(k=>!!UNIT_STATS[k].air&&!isMage(k)):(k=>!!UNIT_STATS[k].air);
-  if(far) return fastUnit;
+  if(far) return isMyth(pid)&&B.owner===pid?(k=>fastUnit(k)||k==='dragon'):fastUnit;   // Dragons go anywhere in your land too
   if(noMage) return k=>!isMage(k);
   return null;
 }
 function moveFilterNote(from,to){ const B=S.tiles[to];
+  if(isMyth(S.tiles[from].owner)&&dragonTargets(from).includes(to)&&!moveTargetsCore(from,curLvl(),true).includes(to)) return '<br>Only Dragons can go there: they fly to any hex you hold, and onto mountains.';
   if(isRobo(S.tiles[from].owner)&&!moveTargetsCore(from,curLvl(),false).includes(to)){ const x=roboMoveExtra(from,curLvl()).find(x=>x.set.has(to)); if(x) return '<br>'+x.why; }
   return B.owner>=0&&B.owner!==S.tiles[from].owner&&isFloating(B)?'<br>The Floating Castle can only be attacked by flyers.':(isMyth(S.tiles[from].owner)&&!moveTargetsCore(from,curLvl(),false).includes(to)?'<br>Only Minions can go this far in one move, and only onto your own land.':'<br>Mages move 1 hex at a time, so they stay behind.'); }
 // a hex holds at most 2 Mages (3 once Mages reach level 3): the extra ones stay behind
@@ -2156,7 +2169,7 @@ function mythFactionInfo(fid){
       <li>Levels (${MYTH.mageUp.join(', ')} magic, at the castle): 1 Griffins, 3 Dragons, every unit 1 magic cheaper and 3 Mages a hex. Each level also lengthens the Mage's lightning and lets it hit more enemies (10, then 15, then 20); a Mage keeps the level it was made at.</li>
       <li>Each level also needs Life Trees and captured castles when you raise it (${mageReqAll()}). Losing a castle later doesn't take the level away.</li>
       <li>Mages plant Life Trees (the Mage stays ${MYTH.treeTurns} turns) and raise magic domes (${MYTH.domeCost} magic, ${MYTH.domeUpkeep} a turn): a dome guards every side like a full wall.</li>
-      <li>A Move action has 3 moves. Mages move 1 hex; Minions move 2 but only onto your own land.</li><li>Only Mages capture castles. Minions can't take land on their own; every other unit can.</li></ul>
+      <li>A Move action has 3 moves. Mages move 1 hex; Minions move 2 but only onto your own land; Dragons fly to any hex you hold, however far, and can always go onto mountains.</li><li>Only Mages capture castles. Minions can't take land on their own; every other unit can.</li></ul>
     <h3>Your cards</h3>
     <ul>${f.cards.map(c=>`<li><b>${c.name}</b>: ${c.actions.map(a=>ACTIONS[a].icon+' '+actName(a,fid)).join(' → ')}</li>`).join('')}</ul>
     <p>The Mythical lean on <b>Advancements</b> and <b>Fortify</b>. Fortify is a wild card: regroup your army inside your land, then Build, Advancements or Recruit.</p>
@@ -2169,7 +2182,7 @@ const isRobo=pid=>!!(S&&S.players&&S.players[pid]&&S.players[pid].faction==='rob
 const isDino=pid=>!!(S&&S.players&&S.players[pid]&&S.players[pid].faction==='dinos');
 const isMamm=pid=>!!(S&&S.players&&S.players[pid]&&S.players[pid].faction==='mammals');
 // ---- Each faction's own start, way of earning and bonus win (Ethan, 2026-12-21) ----
-// The Dinosaurs and Mammals build no markets (captured ones pay them nothing); their home castle still sells them materials.
+// The Dinosaurs and Mammals build no markets (captured ones pay them nothing).
 // The Dinosaurs earn by the hunt: gold for every battle they win (attacking or defending) and every enemy unit they kill.
 // The Mammals earn by the land: 1 gold for every 2 hexes they hold (Ethan, 2026-12-21 evening: back from 1 a hex).
 const NO_MKT=['dinos','mammals'];
@@ -2184,7 +2197,7 @@ const GOAL_WON={dinos:`won ${GOAL.dinos} battles`, robots:`built ${GOAL.robots} 
 const lc1=x=>x.charAt(0).toLowerCase()+x.slice(1);
 const goalWin=pid=>GOAL_WON[S.players[pid].faction]||'reached their goal';
 const EARN_TXT={dinos:()=>`The hunt: +${HUNT.win} gold for every battle you win and +${HUNT.kill} for every enemy unit you kill, on top of your castles and land. No markets.`,
-  robots:()=>'Industry: your markets and factories bring in gold and sell you materials.',
+  robots:()=>'Industry: your markets and factories bring in gold.',
   mammals:()=>'The land: +1 gold for every 2 hexes you hold, on top of your castles. No markets.',
   mythical:()=>'Magic: from your Floating Castle and your Life Trees (more with 5 Minions on a tree).'};
 const START_TXT={dinos:()=>`A Megaraptor and 2 Pachycephalosaurus. Your home castle hatches 1 more Pachycephalosaurus on each of your first ${HATCH_TURNS} turns.`,
@@ -2360,6 +2373,7 @@ function doRoboUp(pid,i,lvl){
   spendMat(pid,c); t[k]=1; noteUnlock(pid,k,t); if(k==='barracks'&&c===0&&(p.rbkFree|0)>0) p.rbkFree--;
   addLog(`${p.name} upgrade a factory with a ${k==='fort'?'fortress':'barracks'}.`,pid);
   if(k==='barracks') roboMuster(pid,t);
+  if(k==='fort'){ addUnits(t,'rknight',ROBO_FORT_KNIGHTS,true); t.newT=S.turn; addLog(`${ROBO_FORT_KNIGHTS} Robot Knights roll out of the new fortress.`,pid); }
   return true;
 }
 // will playing this card now earn an upgrade?
@@ -2444,9 +2458,9 @@ const ownRoad=(i,pid)=>S.tiles[i].owner===pid&&S.tiles[i].terrain==='plain';
 const chargeOnly=pid=>(dk(pid,'stamp','move')>=1||dk(pid,'tusks','move')>=1||nk(pid,1,'move')>=3)&&S.play&&(S.play.moves||0)>=movesLimit(pid)-1;
 function moveTargets(from,lvl){
   lvl=lvl||0; const t=S.tiles[from], pid=t.owner, far=isMyth(pid)&&Object.keys(t.ready||{}).some(k=>t.ready[k]>0&&fastUnit(k)), co=chargeOnly(pid);
-  const ext=isRobo(pid)?[...new Set(roboMoveExtra(from,lvl).flatMap(x=>[...x.set]))]:[];
+  const dt=new Set(dragonTargets(from)), ext=isRobo(pid)?[...new Set(roboMoveExtra(from,lvl).flatMap(x=>[...x.set]))]:[...dt];
   const near=far?new Set(moveTargetsCore(from,lvl,false)):null;
-  return [...new Set(moveTargetsCore(from,lvl,far).concat(ext))].filter(i=>!co||(S.tiles[i].owner>=0&&S.tiles[i].owner!==pid)).filter(i=>!near||near.has(i)||S.tiles[i].owner===pid).filter(i=>{ const f=moveFilter(from,i,lvl), r={}; for(const k in (t.ready||{})) if(t.ready[k]>0&&(!f||f(k))) r[k]=t.ready[k]; return cnt(r)>0&&mythHas(mythNeed(pid,S.tiles[i]),r); });
+  return [...new Set(moveTargetsCore(from,lvl,far).concat(ext))].filter(i=>!co||(S.tiles[i].owner>=0&&S.tiles[i].owner!==pid)).filter(i=>!near||near.has(i)||S.tiles[i].owner===pid||dt.has(i)).filter(i=>{ const f=moveFilter(from,i,lvl), r={}; for(const k in (t.ready||{})) if(t.ready[k]>0&&(!f||f(k))) r[k]=t.ready[k]; return cnt(r)>0&&mythHas(mythNeed(pid,S.tiles[i]),r); });
 }
 // a Fortify's regroup: any of your own hexes reached through your own open land (not mountains), any distance
 function regroupTargets(from,maxD){ const pid=S.tiles[from].owner, seen=new Set([from]); let fr=[from], d=0; maxD=maxD||REGROUP_REACH;
@@ -2601,7 +2615,7 @@ Object.assign(UNIT_NOTE,{
   mage3:'Level 3: lightning reaches the whole field, does 5 and hits up to 20 enemies',
   minotaur:'Hammer hits up to 5 ground units. Charges in; its first hit kills outright (big units are stunned 4s instead)',
   griffin:'Flyer that hits flyers too. Swoops to the enemy front, knocks units back and screeches: shooters miss their next 2 shots, charges stop',
-  dragon:'Flyer that hits flyers too. Fire breath burns up to 15 enemies every 8s. Opens with a fire run over the enemy that can\'t be shot',
+  dragon:'Flies to any hex you hold in one move, and onto mountains. Flyer that hits flyers too. Fire breath burns up to 15 enemies every 8s. Opens with a fire run over the enemy that can\'t be shot',
 });
 const BASIC={dinos:'galli',robots:'brawler',mammals:'ape',mythical:'minion'};
 const BASIC_PER={dinos:1,robots:2,mammals:1,mythical:3};            // one "troop" of free or starting units: 1 Gallimimus, or 2 Brawlers (half size)
@@ -2835,8 +2849,8 @@ function winEst(att,def,o){
 // the Robots' factory, for the Build panel, How to play and the faction screen
 const roboKeyHtml=lvl=>[['market',`${BUILD_INFO.market.desc}. Every Robot building starts as one. Add more markets on its hex (up to ${ROBO_MARKETS}, ${costOf('market',lvl||0)} gold each) to make a resource hex, or upgrade it into a factory`],
   ['barracks','added to a factory from your home castle: recruits here and trains barracks units, upgraded with Advancements'],
-  ['fort','added to a factory that has a barracks, from your home castle: +1 on the defenders\' best die, trains fortress units and holds a trebuchet']]
-  .map(([k,d])=>`<li>${bldImg(k+'_robots').replace('<img','<img style="height:1.5em;vertical-align:-.4em"')} <b>${k==='market'?'Factory (market)':ROBO_NAME[k]}</b> ${priceTxt(k,costOf(k,lvl||0))}: ${d}</li>`).join('');
+  ['fort',`added to a factory that has a barracks, from your home castle: ${ROBO_FORT_KNIGHTS} Robot Knights come with it; +1 on the defenders\' best die, trains fortress units and holds a trebuchet`]]
+  .map(([k,d])=>`<li>${bldImg(k+'_robots').replace('<img','<img style="height:1.5em;vertical-align:-.4em"')} <b>${k==='market'?'Factory (market)':ROBO_NAME[k]}</b> ${priceTxt(k,costOf(k,lvl||0)+(k==='fort'?ROBO_FORT_EXTRA:0))}: ${d}</li>`).join('');
 const roboSpecialsHtml=()=>`Every Robot building starts as a market (gold), one per hex, and then takes one of two paths. A <b>resource hex</b>: build more markets on that hex, up to ${ROBO_MARKETS}. Or a defensive <b>factory</b>: during Advancements, tap your home castle, pick <b>Barracks</b> or <b>Fortress</b> (materials) and tap the market to upgrade it, first a barracks, then a fortress. Never both. Each is upgraded on its own, and factory upgrades only while you hold your home castle.<ul class="bkey">${roboKeyHtml(0)}</ul>`;
 // the Dinosaurs' volcano and Alamosaurus guards, for How to play and the faction screen
 const dinoSpecialsHtml=()=>`<img src="${ART.castle_dinos.uri}" alt="" style="height:1.3em;vertical-align:-.3em"> <b>Volcano</b>: the Dinosaurs build no forts and no trebuchets. Instead, Advancements at your home castle wake its volcano and stoke it higher: ${VOLC.map((v,i)=>`level ${i+1} (${v.cost} gold) ${volcSay(i+1)}`).join('; ')}. When it's due it erupts at the start of your turn, once, at an enemy hex with units in reach (you pick): every ${TREB_HIT} or higher does ${TREB_DMG} damage to the front of their line, and walls don't stop it. If your home castle falls, the volcano is lost.
@@ -3229,7 +3243,7 @@ const FAC_BRIEF={
   dinos:{best:['The biggest, toughest units: Triceratops, Stegosaurus and Megaraptors win straight-up fights','The Volcano at your home castle rains lava on enemy armies','Nesting grounds and Alamosaurus guards hold the land you take'],
     lack:'No forts, markets or trebuchets: you earn by hunting and break castles with brute force.',
     plan:'Build nesting grounds, grow a herd of big units, then smash through.'},
-  robots:{best:[`Max Power: unlock it at your home castle (${MP_UNLOCK} gold), then in a Fortify give one army +${MP_HP} health and +${MP_DMG} damage per unit (${MP_COST} gold) until its next battle`,'Economy: stack markets into resource hexes for more gold and materials','Factories: turn a market into a barracks, then a fortress, right where you need it','Lasers, Archers and Longbows hit hard from range, and trebuchets break walls'],
+  robots:{best:[`Max Power: unlock it at your home castle (${MP_UNLOCK} gold), then in a Fortify give one army +${MP_HP} health and +${MP_DMG} damage per unit (${MP_COST} gold) until its next battle`,'Economy: stack markets into resource hexes for more gold','Factories: turn a market into a barracks, then a fortress, right where you need it','Lasers, Archers and Longbows hit hard from range, and trebuchets break walls'],
     lack:'Each hex is one building: a resource hex or a factory, never both.',
     plan:'Build markets early, make a few into factories near the front, then push with ranged units.'},
   mammals:{best:['Numbers and speed: cheap units that spread across the map fast','Rhinos charge, Porcupines prick every attacker with their quills','The Watering Hole and dens keep your army growing'],
@@ -3350,6 +3364,11 @@ function finishTurn(pid){
   startTurn();
 }
 function resolveInstant(pid,a,lvl,raw){
+  const p=S.players[pid], g0=p.gold; let out=resolveInstant0(pid,a,lvl,raw);
+  if(a==='harvest'&&usesMat(pid)){ const m=Math.floor(Math.max(0,p.gold-g0)/HARV_MAT);   // 1 material for every 4 gold the Harvest brought
+    if(m>0){ p.mat=matOf(pid)+m; addLog(`${p.name} also gather ${matTxt(m)} (1 for every ${HARV_MAT} gold harvested).`,pid); out=(out||'')+` · +${matTxt(m)}`; } }
+  return out; }
+function resolveInstant0(pid,a,lvl,raw){
   const p=S.players[pid]; lvl=lvl||0;
   if(a==='channel') return mythChannel(pid);
   if(a==='harvest'&&p.noHarv){ const skip=p.noHarv===S.turn; if(skip||p.noHarv<S.turn) p.noHarv=0;   // taken early (Early Harvest)
@@ -3572,7 +3591,8 @@ function roboBuilt(pid,k,price){ if(k!=='market'||!S.play) return; const P=S.pla
   if(price===0&&sb>=2&&(P.freeUsed|0)<(sb>=3?2:1)) P.freeUsed=(P.freeUsed|0)+1;
   if(dk(pid,'cons','build')>=3){ P.mkB=(P.mkB|0)+1; if(P.mkB%2===0){ p.mat=matOf(pid)+1; addLog(`${p.name} salvage 1 material from their new markets (Scrap).`,pid); } } }
 // a factory upgrade's price in materials: Quick Barracks, Quick Fortress, and Home Grid next to the home castle
-function roboUpCost(pid,k,t){ let c=COSTS[k][0]; const rp=S.players[pid];
+const ROBO_FORT_EXTRA=4, ROBO_FORT_KNIGHTS=3;   // a factory's fortress: 4 more materials, and 3 Robot Knights come with it (Ethan, 2026-12-21)
+function roboUpCost(pid,k,t){ let c=COSTS[k][0]+(k==='fort'?ROBO_FORT_EXTRA:0); const rp=S.players[pid];
   if(k==='barracks'&&(rp.rbkFree|0)>0) return 0; if(k==='barracks'&&rp.rbkOff===S.turn) c--;   // Free Barracks, Cheap Barracks (the new cards)
   if(k==='barracks'&&dk(pid,'cons','advance')>=1) c--; if(k==='fort'&&dk(pid,'cons','advance')>=2) c--;
   if(t&&dk(pid,'mobil','advance')>=1&&nbrs(S.homes[pid]).includes(t.id)) c--;
@@ -4504,7 +4524,7 @@ function* aiCardGen(pid,cid){
   }
   if(!S.over) aiStock(pid);   // after its card, spare gold goes into materials for the next build
 }
-// The markets only sell so many materials a turn, so the computer keeps a store of them for its next Build or Advancements
+// Materials can only be bought in a Fortify, so the computer keeps a store of them for its next Build or Advancements
 function aiStock(pid){
   if(!usesMat(pid)) return;
   const p=S.players[pid], want=aiSmart(pid)?14:8; if(matOf(pid)>=want) return;
@@ -4526,6 +4546,7 @@ function* aiFortifyGen(pid,raw,later){
     yield {kind:'flash',ids:aiDoPick(pid,k,order.slice(i+1).concat(later))};
     f.done.push(k);
   }
+  if(!S.over) aiStock(pid);   // materials can only be bought in a Fortify: keep a store
   if(S.play.fx.mvx&&!S.over){ const f=S.play.fx; f.ph='act'; f.cur='move'; S.play.moves=0; yield* aiMoveGen(pid,0); }   // Sortie (Siege Protocol)
   S.play.fx=null;
 }
@@ -5453,7 +5474,7 @@ function renderStats(){
     <span class="st inc" title="${myth?'Magic':'Coins'} you collect each turn"><b>+${incomeOf(0).total}</b> ${myth?'magic':'coins'} / turn</span>
     <span class="st" title="Your units on the board"><b>${units}</b> unit${units===1?'':'s'}</span>
     <span class="st have" title="${myth?'Magic':'Gold'} you have"><span class="px px-${cur1}" aria-hidden="true"></span><b>${me.gold}</b> ${myth?'magic':'coins'}</span>
-    ${usesMat(0)?`<button class="st" data-head="trade" title="Materials: tap to buy more at your ${noMkt(0)?'home castle':'markets'}" aria-label="Materials: ${matOf(0)}. Buy more at your ${noMkt(0)?'home castle':'markets'}">${MAT_IC}<b>${matOf(0)}</b> material${matOf(0)===1?'':'s'}</button>`:''}
+    ${usesMat(0)?`<button class="st" data-head="trade" title="Materials: from Harvest; tap to buy more in a Fortify" aria-label="Materials: ${matOf(0)}. ${MAT_HOW}">${MAT_IC}<b>${matOf(0)}</b> material${matOf(0)===1?'':'s'}</button>`:''}
     <span class="st cas" title="${!winCastles()?'Castles held':homeCounts()?`Castles held: hold ${winCastles()} to win`:`Captured castles: hold ${winCastles()} to win`}"><span class="px px-c-neutral" aria-hidden="true"></span>${cas}${!winCastles()?'':` <small>of ${winCastles()}</small>`}</span>
     ${goalHtml(0,'old')}`;
 }
@@ -5467,7 +5488,7 @@ function renderTopbar(){
   el.innerHTML=`<span class="tb-crest" aria-hidden="true"><span class="px px-c-${me.faction}"></span></span>
     <span class="tb-who"><b>${(FACTIONS[me.faction]||{}).name||me.name}</b><small>Round ${S.turn} · ${turn}</small></span><i class="tb-sep" aria-hidden="true"></i>
     <span class="tb-res" title="${myth?'Magic':'Gold'} you have, and what you collect each turn"><span class="px px-${myth?'magic':'coin'}" aria-hidden="true"></span><span><b class="g">${me.gold}</b><small>+${incomeOf(0).total} a turn<span class="vh"> ${myth?'magic':'gold'}</span></small></span></span>
-    ${usesMat(0)?`<button class="tb-res" data-head="trade" title="Materials: tap to buy more at your ${noMkt(0)?'home castle':'markets'}"><span class="px px-mat" aria-hidden="true"></span><span><b>${matOf(0)}</b><small>materials</small></span></button>`:''}
+    ${usesMat(0)?`<button class="tb-res" data-head="trade" title="Materials: from Harvest; tap to buy more in a Fortify (2 gold each)"><span class="px px-mat" aria-hidden="true"></span><span><b>${matOf(0)}</b><small>materials</small></span></button>`:''}
     <span class="tb-res" title="${!W?'Castles held':homeCounts()?`Castles held: hold ${W} to win`:`Captured castles: hold ${W} to win`}"><span class="ic ic-castle" aria-hidden="true"></span><span><b>${cas}${W?`<em> / ${W}</em>`:''}</b><small>${W?'castles to win':`castle${cas===1?'':'s'}`}</small></span></span>
     ${goalHtml(0)}
     <span class="tb-res tb-units" title="Your units on the board"><span><b>${units}</b><small>unit${units===1?'':'s'}</small></span></span>`;
@@ -5639,7 +5660,7 @@ function fxPickBody(){
 function matRow(){
   if(!usesMat(0)) return '';
   const me=S.players[0], left=matLeft(0);
-  return `<div class="row-label matrow">${MAT_IC} <b>${matTxt(matOf(0))}</b> · <span class="px px-coin" aria-hidden="true"></span> ${me.gold} gold <button class="ghost" data-act="trade" ${left>0&&me.gold>=MAT_PRICE?'':'disabled'}>Buy materials${left>0?` (${left} left)`:''}</button></div>`;
+  return `<div class="row-label matrow">${MAT_IC} <b>${matTxt(matOf(0))}</b> · <span class="px px-coin" aria-hidden="true"></span> ${me.gold} gold ${matShop(0)?`<button class="ghost" data-act="trade" ${me.gold>=MAT_PRICE?'':'disabled'}>Buy materials (${MAT_PRICE} gold each)</button>`:''}</div>`;
 }
 function stepBody(){ return nuPanel()+stepBody0(); }
 function stepBody0(){
@@ -5695,7 +5716,7 @@ function stepBody0(){
     } else if(sel&&sel.owner===0&&sel.terrain==='plain'){
       const cap=bMax(), room=cap-bCount(sel);
       h+=matRow()+`<p class="hint">${room>0?`Tap a building around the hex on the map to build it. ${room} of ${cap} spaces free.${sel.castle?(isDino(0)?' Castles take no buildings.':isMamm(0)?' Castles take only a Watering Hole.':' Castles take markets only.'):''}`:`This hex is full (${cap} buildings). Tap another of your hexes.`} Tap the hex again to zoom back out.</p>`;
-    } else h+=matRow()+`<p class="hint">Tap one of your hexes on the map to build there. ${noMkt(0)?'Buildings cost materials, which your home castle sells you.':'Markets cost gold; everything else costs materials, which your markets sell you.'}</p>`;
+    } else h+=matRow()+`<p class="hint">Tap one of your hexes on the map to build there. ${noMkt(0)?'Buildings cost materials.':'Markets cost gold; everything else costs materials.'} ${MAT_HOW}.</p>`;
     if(isMamm(0)&&S.play.rbk){ h+=sel&&sel.owner===0&&sel.barracks&&(sel.bk||0)<3?`<div class="btns" style="margin:.4em 0"><button class="primary" data-act="mfreebk">Den Raising: advance this barracks to level ${(sel.bk||0)+1} for free</button></div>`
       :`<p class="hint" style="margin:.4em 0">Den Raising: tap one of your barracks <span class="px px-barracks" aria-hidden="true"></span> to advance it a level for free.</p>`; }
     if(isRobo(0)) h+=`<ul class="bkey">${roboKeyHtml(lvl)}</ul>`; else
@@ -5828,9 +5849,9 @@ function openTrade(){
   const m=$('#modal'); m.classList.remove('hidden');
   m.innerHTML=`<div class="sheet"><h3>${MAT_IC} Materials</h3>
     <p>You have <b>${matTxt(matOf(0))}</b> and <b>${me.gold} gold</b>. Materials pay for ${matUses(S.players[0].faction)}. ${noMkt(0)?'Units':'Units and markets'} cost gold.</p>
-    <p class="hint">${noMkt(0)?`Your home castle sells up to ${MAT_PER_MARKET} a turn`:`Each market sells up to ${MAT_PER_MARKET} a turn, and your home castle counts as one`}, at ${MAT_PRICE} gold each.${src?` With ${src} you can buy <b>${matCap(0)}</b> a turn; <b>${left}</b> left this turn.`:' You have no markets and no home castle to buy from.'}</p>
+    <p class="hint">${MAT_HOW}.${matShop(0)?' You are in a Fortify: buy as many as your gold covers.':' Buy them in your next Fortify.'}</p>
     ${!mine?`<p class="hint">You can buy on your turn.</p>`:max>0?`<div class="trade-row"><button class="mvstep" data-ts="-1" aria-label="One fewer">−</button><input type="range" id="trn" min="1" max="${max}" value="${max}" aria-label="Materials to buy"><button class="mvstep" data-ts="1" aria-label="One more">+</button><output id="trv">${max}</output></div>`
-      :`<p class="hint">${left<=0?(noMkt(0)?'Your home castle has sold all it can this turn.':'Your markets have sold all they can this turn. More markets sell more.'):`You need ${MAT_PRICE} gold for each material.`}</p>`}
+      :`<p class="hint">${left<=0?'':`You need ${MAT_PRICE} gold for each material.`}</p>`}
     <div class="btns"><button id="trc">${mine&&max>0?'Cancel':'OK'}</button>${mine&&max>0?`<button class="primary" id="trok">Buy</button>`:''}</div></div>`;
   const rng=$('#trn'), upd=()=>{ if(!rng) return; const v=+rng.value; $('#trv').textContent=v; $('#trok').textContent=`Buy ${v} for ${v*MAT_PRICE} gold`;
     m.querySelector('[data-ts="-1"]').disabled=v<=1; m.querySelector('[data-ts="1"]').disabled=v>=max; };
@@ -5877,7 +5898,7 @@ function showRules(){
       <span class="px px-wall" aria-hidden="true"></span> <b>Walls</b> go on one side of your hex. Each point of strength (up to ${WALL_HP}) is ${WALL_PT} health. Melee attackers coming across that side must break it before reaching the units behind it; shooters and flyers go over it. Each trebuchet hit from that side knocks off a point first. It never attacks, and your own units pass it freely. Walls don't save an empty castle: any castle except a home castle is taken without a fight when no units are in it.
       <span class="px px-barracks" aria-hidden="true"></span> <b>Barracks upgrades</b>: a new barracks trains basic units and archers; ${isDino(0)?barracksLv(0).map((d,i)=>`level ${i+1} (${matTxt(BARRACKS_UP[i])}) ${d.charAt(0).toLowerCase()+d.slice(1)}`).join('; ')+'.':`level 1 (${matTxt(BARRACKS_UP[0])}) unlocks the ${UNITS[S.players[0].faction].barracks[2][2]}; level 2 (${matTxt(BARRACKS_UP[1])}) unlocks the ${UNITS[S.players[0].faction].barracks[3][2]}; level 3 (${matTxt(BARRACKS_UP[2])}) makes every unit bought on that hex cost 1 gold less.`}</li>
     <li><b>Gold.</b> At the start of every turn you collect +${m.castleGold} per castle${noMkt(0)?' and +1 per 2 hexes you own':`, +1 per 2 hexes you own, and +${m.marketGold} per <span class="px px-market" aria-hidden="true"></span> Market`}. ${isDino(0)?`The hunt pays too: +${HUNT.win} gold for every battle you win and +${HUNT.kill} for every enemy unit you kill in battle. `:''}Harvest adds more on top. Gold pays for ${isDino(0)?'units, Alamosaurus guards and the volcano':noMkt(0)?'units':'units and markets'}.</li>
-    <li${isMyth(0)?' hidden':''}><b>${MAT_IC} Materials.</b> ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(S.players[0].faction))} cost materials, not gold. ${noMkt(0)?`Your home castle sells them: up to ${MAT_PER_MARKET} a turn, at ${MAT_PRICE} gold each, any time on your turn.`:`Your markets sell them: each <span class="px px-market" aria-hidden="true"></span> Market sells up to ${MAT_PER_MARKET} a turn and your home castle counts as one, at ${MAT_PRICE} gold each, any time on your turn.`} Tap ${MAT_IC} at the top of the cards, or <b>Buy materials</b> during Build and Advancements. What you don't use keeps.</li>
+    <li${isMyth(0)?' hidden':''}><b>${MAT_IC} Materials.</b> ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(S.players[0].faction))} cost materials, not gold. Every Harvest brings 1 material for every ${HARV_MAT} gold it brings, and during a Fortify you can buy them, ${MAT_PRICE} gold each, as many as your gold covers. Tap ${MAT_IC} at the top of the cards, or <b>Buy materials</b> during Build and Advancements. What you don't use keeps.</li>
     <li><b><span class="px px-fortify" aria-hidden="true"></span> Fortify</b> is a wild card. First you regroup: move your units any distance between your own hexes, as often as you like (no attacks or claiming), and they can still move again later in the turn. Then pick one of Build, Advancements and Recruit (two once Fortify is upgraded twice, all three at three upgrades). Each plays like the basic action.${hasNamed(0)?` Its first upgrade is the ${f.name}' ${namedUp(0).fortify.name}, which happens first.`:''}</li>
     <li><b>Bonus coins.</b> ${S.players.length>2?'Close to half':'A third'} of the open hexes start with a <span class="px px-coin" aria-hidden="true"></span> coin. The first side to take one of those hexes gets ${COIN_GOLD} gold, once; the coin is then gone, so retaking the hex later pays nothing. ${S.players.length>2?'Nine':'Six'} other hexes hold ${MAT_IC} materials instead: the first side to take one gets ${MAT_BONUS} materials (the Mythical, who don't use materials, get nothing).</li>
     ${isRobo(0)?`<li><b>Max Power.</b> ${MP_TXT()}</li>`:''}<li><b>Buildings.</b> ${isRobo(0)?roboSpecialsHtml()+' ':''}${noMkt(0)?'':'<span class="px px-market" aria-hidden="true"></span> Markets for income and materials, '}${isDino(0)?'':'<span class="px px-fort" aria-hidden="true"></span> Forts for defense (and to hold a trebuchet), '}<span class="px px-barracks" aria-hidden="true"></span> Barracks to recruit closer to the front. A hex holds up to ${MAX_BUILDINGS} buildings in any mix, and the same kind stacks: 2 markets give +${2*m.marketGold} gold, 2 forts +${2*m.fortDefense} defense, and each barracks adds its own free troops from an upgraded Recruit. The barracks on a hex share one upgrade level. Castles take markets only. Your <b>home castle</b> always recruits your ${unitPl(basicOf(0))}, and learns from your buildings: once you've built a barracks or a fort anywhere, it can train that building's units too (barracks units up to the highest level any of your barracks has reached), and it keeps them even if those buildings are lost.</li>
@@ -5948,7 +5969,7 @@ function factionInfo(fid){
     <h3>How you earn</h3>
     <p>${EARN_TXT[fid]()}</p>
     <h3>Gold and materials</h3>
-    <p>${NO_MKT.includes(fid)?`Gold pays for units${fid==='dinos'?', Alamosaurus guards and the volcano':''}. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>, which your home castle sells you: up to ${MAT_PER_MARKET} a turn, ${MAT_PRICE} gold each.`:`Gold pays for units and markets. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>, which your markets sell you: up to ${MAT_PER_MARKET} a turn from each market and from your home castle, ${MAT_PRICE} gold each.`}</p>
+    <p>${NO_MKT.includes(fid)?`Gold pays for units${fid==='dinos'?', Alamosaurus guards and the volcano':''}. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>, : ${MAT_HOW}.`:`Gold pays for units and markets. ${(s=>s.charAt(0).toUpperCase()+s.slice(1))(matUses(fid))} cost <b>materials</b>: ${MAT_HOW}.`}</p>
     <h3>Your units</h3>${unitTable(fid)}
     ${fid==='dinos'?`<h3>Volcano and guards</h3><p>${dinoSpecialsHtml()}</p>`:''}${fid==='robots'?`<h3>Factories</h3><p>${roboSpecialsHtml()}</p><h3>Max Power</h3><p>${MP_TXT()}</p>`:''}${fid==='mammals'?`<h3>Watering Hole</h3><p>${BUILD_INFO.wh.desc}. It costs ${matTxt(WH_COST)} and can go up in any Build.</p>`:''}
     <h3>Card abilities</h3>

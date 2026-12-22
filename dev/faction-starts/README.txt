@@ -47,3 +47,13 @@ dev/arena-preload/embed.py re-embeds the arena):
   average) and used it ~35 times, but only ~10 powered battles happened (the computer attacks little).
   On the board, 20 Brawlers + 10 Robot Archers vs 12 Gorillas + 4 Porcupines: 3% without it, 100% with it.
   v3_maxpower_medium (600 games): Dinos 62%  Mammals 53%  Mythical 38%  Robots 25%
+
+patch_round3.py (Ethan, 2026-12-21 night), after patch_maxpower.py:
+  Dragons: a move or regroup can take them to any hex you hold, and onto a mountain next to them (no Climb);
+  dragonTargets/moveFilter: such targets are Dragons-only. Robots' factory fortress: +4 materials (ROBO_FORT_EXTRA) and
+  3 Robot Knights (ROBO_FORT_KNIGHTS). Materials: no per-turn buying; Harvest gives 1 material for every 4 gold it
+  brings (HARV_MAT); in a Fortify you can buy any number at 2 gold (matShop/matCap); the computer stocks up in a Fortify.
+  check_r3.js: 14 checks pass (check.js and checks.js updated for the new materials rule).
+  v4_round3_medium (600 games): Dinos 58%  Robots 45%  Mammals 39%  Mythical 34%; first seat won 321 to 210
+  test_r3_nofort (480, all but the fortress change): Dinos 58  Mammals 44  Mythical 41  Robots 32
+  test_r3_oldmat (480, all but the materials change): Dinos 60  Robots 45  Mammals 44  Mythical 29; first seat 221 to 205

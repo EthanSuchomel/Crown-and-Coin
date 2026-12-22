@@ -59,7 +59,7 @@ const {chromium}=require('playwright'); const path=require('path');
       ok('C3 Move L3: a volley helps the shooters', fb1.ev.volley===1&&fb1.aHp>=fb0.aHp, [Math.round(fb0.aHp),Math.round(fb1.aHp)]); }
     // ----- card 4 Harvest -----
     p=setup('dinos'); const tiles=S.tiles.filter(t=>t.owner===0).length; play(4,'harvest',3); g0=p.gold; mm=matOf(0); resolveInstant(0,'harvest',0,0);
-    const plain=harvestGold(0,0); ok('C4 Harvest L3: 2 gold a hex and Quarry', p.gold-g0===plain+2*tiles&&matOf(0)-mm===Math.floor(tiles/3), [p.gold-g0,plain,tiles]);
+    const plain=harvestGold(0,0); ok('C4 Harvest L3: 2 gold a hex and Quarry', p.gold-g0===plain+2*tiles&&matOf(0)-mm===Math.floor(tiles/3)+Math.floor((p.gold-g0)/HARV_MAT), [p.gold-g0,plain,tiles,matOf(0)-mm]);   // + Harvest's own materials (1 for every 4 gold, 2026-12-21)
     p=setup('mythical'); const i0=incomeOf(0).total; p.up={[facOf(0).cards[3].id]:[1,0,0]}; const i1=incomeOf(0).total; p.up[facOf(0).cards[3].id]=[2,0,0]; const i2=incomeOf(0).total;
     ok('C4 Harvest (Mythical): castle magic +1, then +3', i1-i0===1&&i2-i0===3, [i0,i1,i2]);
     // ----- card 4 Build -----

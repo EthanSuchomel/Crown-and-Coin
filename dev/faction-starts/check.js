@@ -29,7 +29,7 @@ const {chromium}=require('playwright'); const path=require('path');
     build(own.id,'market'); ok('Dinosaurs cannot build a market',!(own.market|0));
     ok('Mammals cannot pay for a market',!canB(1,'market',1)&&!canPayB(1,'market',1));
     own.market=2; ok('a captured market pays the Dinosaurs nothing',incomeOf(0).markets===0);
-    ok('Dinosaurs buy materials only at the home castle',matCap(0)===MAT_PER_MARKET,matCap(0));
+    ok('no buying materials outside a Fortify (2026-12-21 night)',matCap(0)===0,matCap(0));
     own.market=0;
     // the hunt
     fresh('dinos','robots'); S.current=0; const H=S.tiles[S.homes[0]], T=S.tiles[nbrs(H.id).find(j=>S.tiles[j].terrain==='plain'&&!S.tiles[j].castle)];
