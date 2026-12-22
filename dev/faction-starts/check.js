@@ -5,19 +5,24 @@ const {chromium}=require('playwright'); const path=require('path');
   const r=await pg.evaluate(()=>{ const out=[]; const ok=(n,c,x)=>out.push((c?'PASS ':'FAIL ')+n+(x!==undefined?'  '+JSON.stringify(x):''));
     const fresh=(f,o)=>{ newGame(f,{opp:o,quiet:true}); S.players.forEach(p=>p.ai=true); };
     // starts
-    fresh('dinos','robots'); let h=S.tiles[S.homes[0]]; ok('Dinosaurs start: Megaraptor + 2 Pachys',h.army.mega===1&&h.army.galli===2&&cnt(h.army)===3,h.army);
-    ok('no hatch on the first turn (newGame has begun it)',h.army.galli===2&&S.players[0].hatch===true,h.army.galli);
-    S.current=0; beginTurn(); ok('home castle hatches 2 Pachys from the second turn',h.army.galli===4,h.army.galli);
+    fresh('dinos','robots'); let h=S.tiles[S.homes[0]]; ok('Dinosaurs start: Megaraptor + 2 Pachys (+1 hatched on turn 1)',h.army.mega===1&&h.army.galli===3&&cnt(h.army)===4,h.army);
+    ok('turn 1 hatches 1 Pachy (newGame has begun it)',h.army.galli===3,h.army.galli);
+    S.current=0; beginTurn(); ok('only once a round',h.army.galli===3,h.army.galli);
+    for(let k=2;k<=7;k++){ S.turn=k; S.current=0; beginTurn(); }
+    ok('1 Pachy on each of the first 5 turns, then none',h.army.galli===7,h.army.galli);
     let rh=S.tiles[S.homes[1]], rf=S.tiles.filter(t=>t.owner===1&&t.id!==S.homes[1]);
     ok('Robots start: Drone + 2 Brawlers',rh.army.drone===1&&rh.army.brawler===2&&cnt(rh.army)===3,rh.army);
-    ok('Robots start: one factory hex beside the castle',rf.length===1&&rf[0].market===1&&nbrs(rh.id).includes(rf[0].id),rf.map(t=>[t.id,t.market]));
+    ok('Robots start: one factory with its barracks beside the castle',rf.length===1&&rf[0].market===1&&rf[0].barracks===1&&roboLv(rf[0])===2&&nbrs(rh.id).includes(rf[0].id),rf.map(t=>[t.id,t.market,t.barracks]));
+    ok('the Robots\' home castle can train barracks units',unlockOf(1).bk>=0,unlockOf(1));
     fresh('mammals','mythical'); h=S.tiles[S.homes[0]];
     ok('Mammals start: 3 Gorillas + a Porcupine',h.army.ape===3&&h.army.porc===1&&cnt(h.army)===4,h.army);
     const ring=nbrs(h.id).map(j=>S.tiles[j]).filter(t=>t.terrain==='plain'&&!t.castle);
     ok('Mammals own every hex round the home castle',ring.every(t=>t.owner===0)&&ring.length>=3,ring.length);
     const mh=S.tiles[S.homes[1]]; ok('Mythical start: Mage, 2 Minotaurs, 3 Minions',mh.army.mage0===1&&mh.army.minotaur===2&&mh.army.minion===3,mh.army);
+    const tr=S.tiles.filter(t=>t.owner===1&&t.tree); ok('Mythical start: a Life Tree beside the castle',tr.length===1&&nbrs(mh.id).includes(tr[0].id)&&!tr[0].root,tr.map(t=>t.id));
+    ok('the tree makes magic',mythIncome(1).treeM===MYTH.treeMagic,mythIncome(1));
     // income
-    const inc=incomeOf(0); ok('Mammals: 1 gold a hex + 3 a castle',inc.total===inc.tiles+3,inc);
+    const inc=incomeOf(0); ok('Mammals: 1 gold for every 2 hexes + 3 a castle',inc.total===Math.floor(inc.tiles/2)+3,inc);
     // no markets
     fresh('dinos','mammals'); S.current=0; S.players[0].ai=false; S.players[0].gold=50; const own=S.tiles.find(t=>t.owner===-1&&t.terrain==='plain'&&!t.castle);
     own.owner=0; S.play={card:facOf(0).cards.find(c=>c.actions.includes('build')).id,step:0}; S.play.step=facOf(0).cards.find(c=>c.id===S.play.card).actions.indexOf('build');
@@ -28,7 +33,7 @@ const {chromium}=require('playwright'); const path=require('path');
     own.market=0;
     // the hunt
     fresh('dinos','robots'); S.current=0; const H=S.tiles[S.homes[0]], T=S.tiles[nbrs(H.id).find(j=>S.tiles[j].terrain==='plain'&&!S.tiles[j].castle)];
-    T.owner=1; T.army={brawler:2}; T.ready={}; syncT(T); H.army.mega=20; H.ready.mega=20; syncT(H);
+    T.owner=1; T.bounty=false; T.crate=false; T.army={brawler:2}; T.ready={}; syncT(T); H.army.mega=20; H.ready.mega=20; syncT(H);
     const gb=S.players[0].gold; const res=executeMove(H.id,T.id,{mega:20},0);
     ok('the hunt pays 5 for the win and 1 for each kill',res.won&&S.players[0].gold===gb+HUNT.win+2*HUNT.kill,{won:res.won,gold:S.players[0].gold-gb});
     ok('battles won counted',S.players[0].bwon===1,S.players[0].bwon);

@@ -25,3 +25,11 @@ results/ (50 games per ordered pair = 600 games, Medium, 40-round limit, unless 
   test_roboold   Robots' old start             Dinos 73%  Mammals 64% Mythical 34% Robots 16%
   test_robo3     Robot markets pay 3 gold      Dinos 71%  Mammals 63% Mythical 27% Robots 25%
   test_both      hatch 1 + Robot markets 3     Mammals 67% Dinos 56% Robots 32% Mythical 31%
+
+patch_starts2.py (Ethan, 2026-12-21 evening), applied after patch_starts.py:
+  Mammals back to 1 gold for every 2 hexes; Dinosaurs' home castle hatches 1 Pachycephalosaurus on each of rounds 1-5
+  (once a round); the Robots' starting factory has its barracks (roboLv 2, home castle learns barracks units);
+  the Mythical start with a Life Tree on the free hex beside the Floating Castle farthest from the enemy (open land first).
+  check.js: 31 checks pass.
+  v2_medium (600 games)   Dinos 65%  Mammals 50%  Mythical 45%  Robots 20%   (17% end by a bonus win)
+  v2_hard (240 games)     Dinos 65%  Mammals 60%  Mythical 28%  Robots 22%
