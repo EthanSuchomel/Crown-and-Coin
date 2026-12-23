@@ -82,3 +82,10 @@ patch_desmodus_gorilla.py (Ethan, 2026-12-21 night), on index.html and arena.htm
   Board, 600 Medium games: Dinos 58%  Mammals 44%  Robots 44%  Mythical 32% (first seat 288 to 249).
   Arena (dev/balance/diag_mammals2/arena_diag_after.json, 144 battles): Mammals 63% (was 50%): vs Dinosaurs 48% (42),
   vs Robots 44% (48), vs Mythical 98% (60): the Desmodus' damage now goes to Dragons 42% and Mages 39%.
+
+patch_desmodus_targets.py (Ethan, 2026-12-22): the Desmodus goes for shooters, Dragons and Griffins first, not the Mages
+  (arena prio; board dive order). check_desmodus.js: 3 checks pass (Robot Archers first; heals; vs Mythical: Griffin
+  and Dragon, never the Mage).
+  Arena (144): Mammals 44%: vs Dinosaurs 46%, vs Robots 48%, vs Mythical 38% (98% with the Mage dive, 60% before any
+  dive); vs Mythical its damage goes to Dragons 81%, Griffins 12%, Mages 2%.
+  Board (600 Medium): Dinos 54%  Robots 47%  Mammals 44%  Mythical 34%; first seat 288 to 249.

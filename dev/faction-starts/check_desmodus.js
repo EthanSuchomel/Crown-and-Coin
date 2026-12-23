@@ -14,4 +14,12 @@ const {chromium}=require('playwright'); const path=require('path');
   const dive=r.firstTargets.length&&r.firstTargets.every(k=>k==='rarch'), heal=r.heals.length&&r.heals.every(([a,b])=>b===Math.min(r.max,a+5)||a<=0);
   console.log((dive?'PASS ':'FAIL ')+'the Desmodus goes for the Robot Archers (shooters) first  '+JSON.stringify(r.firstTargets));
   console.log((heal?'PASS ':'FAIL ')+'it heals 5 (up to its full health) for every kill  '+JSON.stringify(r.heals));
+  // against the Mythical: Dragons and Griffins first, not the Mages
+  await pg.reload(); await pg.waitForTimeout(2500);
+  const m=await pg.evaluate(()=>{ window.requestAnimationFrame=()=>0;
+    TEAM_FACTION=['Mammals','Mythical']; COUNTS[0]=armyFor('Mammals'); COUNTS[1]=armyFor('Mythical'); Object.keys(COUNTS[0]).forEach(k=>COUNTS[0][k]=0); Object.keys(COUNTS[1]).forEach(k=>COUNTS[1][k]=0);
+    COUNTS[0].gbat=2; COUNTS[0].ape=10; COUNTS[1].mage=1; COUNTS[1].griffin=1; COUNTS[1].dragon=1; COUNTS[1].minion=6; MAP='open'; HOLD_SEL=0; AI_TEAMS=[0,1]; AI_LV='medium'; ART_OK=true; build(); STANCE=['attack','attack'];
+    const tg=[]; let n=0; while(!over&&clock<40&&n<1200){ aiOrders(); update(1/30); n++; F.filter(f=>f.key==='gbat'&&!f.dead&&f.target).forEach(f=>{ if(!tg.length||tg[tg.length-1]!==f.target.key) tg.push(f.target.key); }); if(tg.length>=4) break; }
+    return tg; });
+  console.log((m.length&&!m.includes('mage')&&m.every(k=>k==='griffin'||k==='dragon')?'PASS ':'FAIL ')+'against the Mythical it goes for Dragons and Griffins, not the Mage  '+JSON.stringify(m));
   console.log('errors',errs.length,errs.slice(0,2)); await b.close(); })();
